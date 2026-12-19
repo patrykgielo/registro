@@ -864,7 +864,8 @@ class ServiceFormPerTabSaveTest extends TestCase
 
         $updates = [];
         DB::listen(function ($query) use (&$updates): void {
-            if (str_starts_with(strtolower($query->sql), 'update "services"')) {
+            // Engine-agnostic: SQLite quotes `update "services"`, MySQL (CI) `` update `services` ``.
+            if (preg_match('/^update\s+[`"]?services[`"]?\s/i', $query->sql) === 1) {
                 $updates[] = $query->sql;
             }
         });
