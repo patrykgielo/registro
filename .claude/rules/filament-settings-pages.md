@@ -312,7 +312,7 @@ Settings Pages NIE używają Eloquent modeli, więc Filament FileUpload:
 
 ```php
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use App\Support\Media\SvgLogoSanitizer;
+use App\Support\Media\LogoUploadStorer;
 
 FileUpload::make('appearance.header_logo')
     ->disk('public')
@@ -321,41 +321,13 @@ FileUpload::make('appearance.header_logo')
     ->image()
     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
     ->maxSize(1024)
-    ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-        $mimeType = $file->getMimeType();
-
-        // Magic bytes validation for raster images
-        if ($mimeType !== 'image/svg+xml') {
-            $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-            $validSignatures = [
-                "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                "RIFF",                      // WebP
-                "\xFF\xD8\xFF",              // JPEG
-            ];
-            $isValid = false;
-            foreach ($validSignatures as $signature) {
-                if (str_starts_with($magicBytes, $signature)) {
-                    $isValid = true;
-                    break;
-                }
-            }
-            if (!$isValid) {
-                throw new \Exception('Invalid image format');
-            }
-        }
-
-        // Store file
-        $path = $file->storePublicly('settings/logos', 'public');
-
-        // SVG Sanitization (XSS prevention) — ONLY via the shared class, never an inline Sanitizer:
-        // tests swap the container binding to prove each upload field goes through it.
-        if ($mimeType === 'image/svg+xml') {
-            app(SvgLogoSanitizer::class)->sanitizeStoredFile($path);
-        }
-
-        return $path;
-    }),
+    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
 ```
+
+`LogoUploadStorer` robi check sygnatury -> zapis -> `SvgLogoSanitizer` (jedno miejsce). Reguły na `FileUpload`
+(`->rules()`) NIE biegną na tych stronach (nikt nie waliduje schematu) — nie dodawaj ich, to martwy kod. Strona woła
+`assertLogoUploadsAcceptable()` (`ValidatesLogoUploads`) PRZED `saveSettingsGroup()`. **Nowe pole logo trzeba dopisać
+do zahardkodowanej listy ścieżek w `ValidatesLogoUploads`** (celowo nie wyliczana dynamicznie). Szczegóły: `app/docs/features/svg-logo-sanitization.md`.
 
 Nowe pole z SVG = nowy przypadek w `tests/Feature/Filament/SystemSettingsLogoSvgSanitizationTest.php`
 (albo analogiczny test strony) — inaczej usunięcie wywołania przejdzie niezauważone.
