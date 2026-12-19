@@ -155,7 +155,8 @@ teraz bezwarunkowo, osobno od `SeedOrganizationDefaults::execute()` (który zost
 dwa niemal-równoczesne pierwsze egzemplarze tej samej pary (usługa, oddział) mogły OBA uznać się
 za pierwsze i obie dopełnić kotwicę. Warunek wstępny zmierzony, nie założony: gołe
 `ServiceUnit::create()` (domyślne zachowanie panelu — żaden panel nie włącza
-`databaseTransactions()`) autocommituje INSERT egzemplarza ZANIM obserwator w ogóle otworzy
+`databaseTransactions()`; transakcje per strona z ADR-016 obejmują tylko zapis formularza
+produktu, nie akcje `UnitsRelationManager`) autocommituje INSERT egzemplarza ZANIM obserwator w ogóle otworzy
 własną transakcję, co czyni „dwa procesy jednocześnie nie widzą siebie nawzajem" matematycznie
 nieosiągalnym dla dwóch OSOBNYCH takich wywołań — realny wyścig wymaga wywołującego z już
 otwartą transakcją otaczającą (masowe tworzenie, przyszły panel z `databaseTransactions(true)`) —

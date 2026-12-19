@@ -13,12 +13,12 @@
 | Środowisko | Stan |
 |---|---|
 | `develop` | **tak** |
-| `staging` | **nie** |
-| UAT (`registrolabs.com`) | **nie** — chodzi z `v0.13.0-rc25`, sprzed tej pracy |
+| `staging` | **tak** — pierwszy tag z tą pracą: `v0.13.0-rc26` (2026-08-30) |
+| UAT (`registrolabs.com`) | **tak** — chodzi z `v0.13.0-rc42`, które ją zawiera |
 | Produkcja | maszyna PreProd niekupiona |
 
-Klient tego jeszcze nie widzi. Wejdzie na UAT dopiero przy najbliższym tagu `rc*`
-ciętym ze `staging`.
+Na UAT od `v0.13.0-rc26`. Status sprawdzony 2026-12-20 (`git tag --contains` na commitach
+#227 i #234).
 
 ---
 
