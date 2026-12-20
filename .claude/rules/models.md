@@ -855,3 +855,15 @@ podzapytanie niesie własne `organization_id = :org`. Wzorzec: `ServiceGridQuery
 i rezerwacje), `ContentGridDiagnostics::promotionHints()`. Tabela pośrednia bez `organization_id`
 (`promotion_service`) jest bezpieczna tylko dzięki warunkom po obu stronach (`promotions.organization_id` ORAZ
 `services.organization_id`) i walidacji formularza; test integralności wstawia cross-tenant wiersz surowym SQL.
+
+## `MenuItem` i wskazanie `LinkRef` (Faza 2 oferty, 2026-12-20)
+
+`MenuItem` (`menu_items`: `location` = `MenuLocation` z `BOTH`, `label`, `url`, `url_ref`, `sort`, `is_active`) to pozycje
+menu inne niż strony CMS; `NavigationService::compose()` scala je ze stronami `show_in_menu` na jednej skali liczb
+(`menu_items.sort` = `pages.menu_order`). `url_ref` = `{type, id}` (`App\Support\Cms\LinkRef`: `page`, `catalogue`,
+`rental_category`, `product`, `promotion`) rozwiązywane przy renderze przez `LinkResolver` — cel usunięty/ukryty/obcy =
+element NIE renderuje się, nigdy `#` i nigdy 500. Brak FK do celu (polimorficzny). Zapytania `LinkResolver`,
+`LinkTargetSearch`, `NavigationService` (pozycje menu) i komendy `cms:relativize-links` mają **jawny
+`organization_id` + `withoutGlobalScope('organization')`** — scope modelu nie działa w konsoli/kolejce. Na MySQL kolumna
+JSON zwraca klucze w innej kolejności niż zapisano (`id` przed `type`): asercje na tablicy ze wskazaniem = `assertEquals`.
+Opis: `app/docs/features/oferta-na-stronie/linki-i-menu.md`.

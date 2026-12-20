@@ -10,6 +10,7 @@ use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Category;
 use App\Models\Post;
@@ -140,6 +141,8 @@ class PostResource extends BaseResource
 
                 Section::make('Zaawansowane bloki (opcjonalnie)')
                     ->schema([
+                        LinkWarning::component(),
+
                         Forms\Components\Builder::make('content')
                             ->label('Dodatkowe bloki')
                             ->blocks(BuilderBlocks::allBlocks('posts'))

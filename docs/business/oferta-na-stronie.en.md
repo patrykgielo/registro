@@ -53,14 +53,23 @@ they drop out of the section by themselves. Discounts and struck-through prices 
 
 ## 2. Links picked from a list, catalogue in the menu
 
-> **Status: PLANNED (Phase 2).** Relative paths (`/wypozyczalnia`) in buttons — Phase 0.
+> **Status: READY TO SHIP (Phase 2).**
 
-In a button's "Link" field you start typing a name — "Ren…", "Compac…" — and the panel suggests
-matching pages, categories, products and promotions. You pick one, the address fills itself in
-and does not depend on the domain, so it works the same on the test and production site.
+In a button (Hero, CTA, CTA Banner) and in the "See all" link you start typing in the
+**"Find on the site"** field ("Znajdź w serwisie") — "Wyp…",
+"Zagęsz…" — and the panel suggests matching pages, catalogue, categories, products and promotions.
+You pick one, the address fills itself in and does not depend on the domain. When a page's or
+product's address changes, the link follows it without editing the button. For an outside site,
+a phone number or an e-mail address use **"Enter your own address"** ("Wpisz własny adres").
 
-The header and footer menu will accept **link** items: the rental catalogue, a chosen category or
-an external address — without creating empty pages.
+If the chosen page, product or promotion is switched off or deleted, the button disappears from the
+site and the panel shows a warning with the reason next to the field — a customer never lands on an
+empty page.
+
+You build the header and footer menu in **Content → Menu** ("Treść → Menu"): add an item, type a
+label, pick the target with the same suggesting field (catalogue, category, product, promotion,
+page or an external address), the place (header, footer or both) and the order. Pages marked
+"Show in menu" stay in the menu as before; the "Menu" list shows a preview of the whole.
 
 ## 3. Wording that fits the business
 

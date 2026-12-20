@@ -41,7 +41,7 @@ name or products.
 |---|---|---|---|
 | Homepage | `strona-glowna` | No | `hero` + `text_block` (+ `content_grid` if the tenant has active services) + `feature_list` + `cta_banner`. Layout: `full-width` (see "Layout choice" below). |
 | About | `o-nas` | Yes (header) | Always created — the one universal, industry-agnostic menu entry, so the menu is never empty even for tenants with no rental catalogue. |
-| Rental link | `wypozyczalnia` | Yes (header), only if `$org->supportsRentals()` | Menu-only stand-in — see "Rental menu link" below. |
+| Rental link | — (a `MenuItem`, not a page) | Yes (header), only if `$org->supportsRentals()` | Menu entry pointing at the rental catalogue — see "Rental menu link" below. |
 
 The homepage is registered as the tenant's homepage via the `cms.homepage_page_id` setting (see
 "Setting write" below) — the same mechanism `PageResource`'s "Set as homepage" action uses.
@@ -129,18 +129,18 @@ ordering is genuinely load-bearing. `SeedWebsiteCommandTest::test_force_flag_res
 only pins the end state (old homepage page gone, new one seeded, setting repointed) — identical
 under either ordering — so it does not, and cannot, prove this dependency for the console path.
 
-## Rental menu link (`wypozyczalnia`)
+## Rental menu link (a `MenuItem`)
 
-Menu items are exclusively `Page` rows (`NavigationService`/`cms-page-menu.md`) — there is no
-"menu item" model. The public rental catalogue is served by `RentalController` at `/wypozyczalnia`
-(`routes/web.php`), registered **ahead of** the CMS catch-all `page.show` route. A `Page` with
-`slug = 'wypozyczalnia'` and `show_in_menu = true` therefore produces a working, correctly-styled
-menu entry whose link (`NavigationService` builds it from `route('page.show', $page->slug)`)
-always resolves to `RentalController`, never to the CMS page itself — the page's `content`/`body`
-are irrelevant and left empty. `wypozyczalnia` is **not** in `Page::RESERVED_SLUGS` (that list is
-enforced only in the Filament form, not the model), and this link is only created when
-`$org->supportsRentals()` is true — item-rental is the first vertical, not the only one
-(`auto_detailing`/`general_services` tenants get the universal `o-nas` menu entry instead).
+Since offer phase 2 the catalogue entry is a **`MenuItem`** (`label` "Wypożyczalnia", header, `sort 10`,
+`url '/wypozyczalnia'`, `url_ref {catalogue, rentals}`), not a stand-in page, and the seeded hero / banner buttons carry the
+same pointer (`/wypozyczalnia` → `catalogue:rentals`, `/uslugi` → `catalogue:services`). Only created when
+`$org->supportsRentals()` is true (`auto_detailing`/`general_services` tenants get the universal `o-nas` entry only).
+`purge()` (`--force`) deletes the tenant's menu items together with its pages, so a re-seed never stacks duplicates.
+
+**Tenants seeded BEFORE this change** keep their stand-in page `wypozyczalnia` (`show_in_menu`, `menu_order 10`) — it still
+works only because `/wypozyczalnia` is registered ahead of the CMS catch-all route, and nothing migrates it. When such a tenant
+adds a catalogue menu item by hand, `NavigationService` drops the stand-in page as a duplicate (same address; the menu item
+wins) — one entry, not two.
 
 ## Homepage placeholder (`home-fallback.blade.php`)
 

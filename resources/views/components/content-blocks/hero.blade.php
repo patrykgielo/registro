@@ -8,7 +8,18 @@
     $backgroundColor = $data['background_color'] ?? '#0891b2';
     $title = $data['title'] ?? '';
     $subtitle = $data['subtitle'] ?? '';
-    $ctaButtons = $data['cta_buttons'] ?? [];
+    // Buttons whose stored pointer is no longer reachable (deleted / hidden target) are dropped, not
+    // rendered as dead links; buttons without a pointer behave as before (LinkResolver). The href is
+    // computed HERE, beside the stored button and never inside it: nothing read from stored JSON (a key
+    // like `__href` included) may reach an href without passing LinkTarget::href().
+    $links = app(\App\Support\Cms\LinkResolver::class);
+    $ctaButtons = collect(is_array($data['cta_buttons'] ?? null) ? $data['cta_buttons'] : [])
+        ->filter(fn ($button) => is_array($button))
+        ->map(fn (array $button) => ['button' => $button, 'href' => $links->href($button, 'url')])
+        ->filter(fn (array $entry) => $entry['href'] !== null)
+        ->map(fn (array $entry) => ['button' => $entry['button'], 'href' => \App\Support\Cms\LinkTarget::href($entry['href'])])
+        ->values()
+        ->all();
     $overlayOpacity = $data['overlay_opacity'] ?? 50;
 
     // Layout options (from BlockStyling)
@@ -85,8 +96,10 @@
         @if(!empty($ctaButtons))
             <div class="flex flex-col sm:flex-row gap-4 justify-center items-center mt-12 animate-fade-in-up"
                  style="animation-delay: 0.3s;">
-                @foreach($ctaButtons as $button)
+                @foreach($ctaButtons as $ctaEntry)
                     @php
+                        $button = $ctaEntry['button'];
+                        $buttonHref = $ctaEntry['href'];
                         $buttonStyle = $button['style'] ?? 'primary';
                         $buttonClass = match($buttonStyle) {
                             'primary' => 'px-8 py-4 bg-white/20 backdrop-blur-xl rounded-full text-white font-semibold text-lg shadow-[0_8px_24px_rgba(0,0,0,0.15),0_0_40px_rgba(255,255,255,0.1)] hover:bg-white/30 hover:shadow-[0_12px_32px_rgba(0,0,0,0.2),0_0_60px_rgba(255,255,255,0.15)] hover:scale-105 active:scale-95 transition-all duration-300 border border-white/30',
@@ -95,7 +108,7 @@
                         };
                     @endphp
 
-                    <a href="{{ \App\Support\Cms\LinkTarget::href($button['url'] ?? null) }}" class="{{ $buttonClass }}">
+                    <a href="{{ $buttonHref }}" class="{{ $buttonClass }}">
                         {{ $button['text'] }}
                     </a>
                 @endforeach

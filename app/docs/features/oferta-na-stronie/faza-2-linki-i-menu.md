@@ -1,6 +1,6 @@
 # Oferta na stronie — Faza 2: linki z autosugestią i pozycje menu typu „link"
 
-Status: projekt (nie wdrożone). Stan kodu: worktree `app-offer`, gałąź `feature/offer-phase2-link-autosuggest` (zawiera fazy 0 i 1), Laravel 12.73, Filament 4.17.
+Status: **zaimplementowane** na gałęzi `feature/offer-phase2-link-autosuggest` (odstępstwa od projektu: sekcja „Stan wdrożenia” na końcu). Stan kodu przy pisaniu projektu: worktree `app-offer`, gałąź `feature/offer-phase2-link-autosuggest` (zawiera fazy 0 i 1), Laravel 12.73, Filament 4.17.
 Ścieżki względne do korzenia repo. Zależności: Faza 0 pkt 0.2 (`App\Support\Cms\LinkTarget`, `App\Rules\SafeLinkTarget`, `BuilderBlocks::linkField()`) i Faza 1 pkt 1.5/1.6 (`query.see_all_url`).
 
 ## Cel biznesowy
@@ -211,3 +211,72 @@ Testy: w `LinkResolverTest` (diagnoza = ta sama klasyfikacja co `href() === null
 6. **Typy wskazań w v1.** Rekomendacja: strona, katalog, kategoria wypożyczeń, produkt, promocja (dokładnie lista z briefu); **bez oddziałów** (brak trasy publicznej — wskazanie byłoby zawsze nierozwiązywalne) i bez wpisów/portfolio (rejestr typów pozwala dodać je jednym `case`, gdy ktoś poprosi).
 7. **Kształt UI pola linku.** Rekomendacja: Select „Wyszukaj…" + zawsze widoczne pole adresu (readOnly po wyborze, akcja „Wpisz własny adres") zamiast przełącznika trybów — zachowuje ścieżkę błędu `…url`, nie wymaga hydratacji trybu i pokazuje właścicielowi, co faktycznie się zapisało. Układ i ikony do dopracowania przez `frontend-ui-architect` po schemacie. Alternatywa: `ToggleButtons` „Z serwisu / Własny adres" (czyściej wizualnie, ale zmienia ścieżkę błędu i dodaje stan trybu do hydratacji).
 8. **Limit podpowiedzi.** Rekomendacja: 10 na grupę (brief proponował 20; przy 5 grupach 100 opcji w liście jest nieczytelne, a wpisanie kolejnych liter zawęża).
+
+## Stan wdrożenia (2026-12-20)
+
+Wdrożone 2.1–2.5 według projektu i decyzji 1–8 (wszystkie zgodnie z rekomendacjami). Opis stanu kodu:
+[linki-i-menu.md](linki-i-menu.md). Odstępstwa i doprecyzowania:
+
+- **Select nie jest „wirtualny + Hidden”.** Pole `<pole>_ref` jest prawdziwym, dehydratowanym `Select`em wiązanym wprost z
+  kluczem JSON; tablica `{type,id}` ↔ tekst `type:id` przechodzi przez własny `LinkRefStateCast` (domyślny
+  `OptionStateCast` Filamenta zamienia niescalarne wartości na `null` — pierwszy zapis kasował wskazanie; wykryte testem
+  „otwórz i zapisz”). Skutek: błąd walidacji wskazania pojawia się pod samym Selectem, a nie pod polem adresu.
+- **Zweryfikowane w vendorze** (dwa punkty oznaczone w projekcie jako niezweryfikowane): (1) `preload()` jest leniwe —
+  przy `hasDynamicOptions` opcje nie są renderowane inline, tylko pobierane przez `getOptionsForJs()` (Renderless) przy
+  każdym otwarciu listy (`Select.php`, komentarz w `render`), więc 6 bloków z linkami nie kosztuje nic przy samym otwarciu
+  strony; (2) projekt twierdził, że pola `dehydrated(false)` nie są walidowane — **to nieprawda w tej wersji**:
+  `isValidatedWhenNotDehydrated` domyślnie `true`. Nie zmienia to projektu (reguła i tak wisi na dehydratowanym polu).
+- **API resolvera**: `LinkResolver` ma `resolve()` zwracające `LinkResolution` (status `Ok|Hidden|Missing`, ścieżka także
+  dla ukrytego celu, powód po polsku) — z niego korzystają render, picker, menu, audyt i komenda.
+- **Komenda 2.3** zapisuje przez `Model::withoutEvents()` + `save()` w transakcji, z ponownym odczytem rekordu pod
+  `lockForUpdate` (bez zdarzeń: modele `Service`/`Page` mają ciężkie hooki — cena, mapa strony, cache menu — a zmiana
+  dotyczy wyłącznie `content`; cache menu nie zależy od treści bloków). `updated_at` się zmienia. Raport obcych hostów to
+  tylko licznik (bez adresów).
+- **Ostrzeżenie w edytorze (2.5)** objęło także formularz produktu (`ServiceResource`, zakładka bloków), Pages, Posts,
+  Promotions i PortfolioItems — jedna klasa `LinkWarning`.
+- **Menu**: „Tak wygląda menu” to podtytuł listy (`getSubheading`), nie widget; kolumna „Cel” liczy każdy wiersz osobno
+  (≤ 2 zapytania na wiersz, lista menu ma kilka–kilkanaście pozycji).
+- **MySQL**: kolumna JSON zwraca klucze w innej kolejności (`id`, `type`) — testy porównują wskazania przez `assertEquals`.
+- **Nie zrobione / do decyzji**: `LinkTargetSearch` dopasowuje po nazwie bez-diakrytycznie tylko na MySQL (kolacja
+  `utf8mb4_unicode_ci`); na SQLite w testach — wyłącznie ASCII-wielkość liter. Panelowy podgląd menu nie ma drag&drop
+  (decyzja 3). Wpisy `ServiceAreaWaitlist*` (10 testów) padają offline z przyczyn niezależnych od tej fazy.
+
+### Poprawki po code review (2026-12-20)
+
+- **`LinkPicker` na kolumnie (zasób „Menu"):** pusty Select nie trafia do zapisanych danych (to samo, co w Builderze trzyma
+  stary blok bez zmian), a na kolumnie brak klucza = zostaje stary `url_ref`, który wygrywa z nowym adresem przy renderze.
+  `CreateMenuItem`/`EditMenuItem` jawnie zapisują `url_ref = null`. Reguła ogólna: każde użycie `LinkPicker` poza Builderem
+  (kolumna) wymaga `mutateFormDataBefore{Create,Save}()` z `$data['url_ref'] ??= null`.
+- **Koszt w edytorze:** `LinkPicker::warm($livewire)` ładuje wszystkie wskazania formularza (`content` albo `url_ref` kolumny)
+  jednym przebiegiem — po jednym zapytaniu na TYP, niezależnie od liczby bloków; z niego korzystają etykiety, podpowiedzi,
+  reguła i zapis. `LinkRefBelongsToTenant` pyta resolver (`belongsToAnotherTenant()`: zapytanie o właściciela tylko dla
+  wskazań „brak", jedno na typ). Test `LinkPickerQueryCountTest` (6 bloków × 2 wskazania: +1 zapytanie na otwarcie, +0 na zapis,
+  bez zapytań o `organizations` — te robi fallback sesji w teście jednostkowym Livewire, nie żądanie produkcyjne).
+- **Menu:** strona główna (`/`) jest aktywna na ścieżce `/` (`'/'.ltrim(path, '/')`); `RevertCatalogImport` (kasuje przez
+  `DB::table`, bez zdarzeń modelu) czyści też cache menu organizacji obok mapy strony.
+- **Drobiazgi:** liczba mnoga w ostrzeżeniu (1 / 2–4 / 5+); wskazanie nieznanego typu bez adresu nie renderuje żadnego linku
+  „Zobacz wszystkie" (nie `#`); nieużywany `ios/footer.blade.php` czyta `href`; komenda `cms:relativize-links` czyta rekordy
+  `lazyById(200)` i po `--apply` czyści cache mapy strony zmienionej organizacji.
+
+### Przegląd bezpieczeństwa (2026-12-20)
+
+Bez uwag krytycznych i wysokich. Naniesione:
+- **M1 (średnie):** hero i cta-banner dokładały do zapisanego przycisku klucz `__href` operatorem `+` — w PHP wygrywa wartość
+  LEWA, więc `__href` zapisany w JSON-ie (seeder, import, baza) nadpisywał wynik resolvera i trafiał do `href` bez filtra
+  (zapisany XSS przez `javascript:`). Teraz adres liczy się obok przycisku (`['button' => …, 'href' => …]`) i zawsze przechodzi
+  `LinkTarget::href()`; żaden klucz z danych nie jest czytany jako adres. Test z wrogim `__href` (`javascript:`, `data:`,
+  wyjście z atrybutu, tablica, `null`, liczba).
+- **L2:** `LinkResolver` rozwiązuje najwyżej `MAX_REFS_PER_REQUEST` = 200 różnych wskazań na żądanie, po 100 identyfikatorów
+  w jednym zapytaniu; wskazanie ponad limit traktowane jak niedostępne (nic się nie renderuje).
+- **L3:** `cms:relativize-links` odmawia `--host` razem z `--all` i wartości niebędących samą nazwą hosta (schemat, port, ścieżka).
+- **L4:** zapis komendy idzie bez zdarzeń modelu, a żaden z pięciu modeli nie używa traitu `Auditable` — dlatego komenda pisze
+  **jawny wiersz `audit_logs`** (`App\Models\AuditLog`, `event = updated`, `user_agent = 'artisan cms:relativize-links'`,
+  `organization_id` jawnie) na każdy zmieniony rekord, w tej samej transakcji; stare/nowe wartości zawierają wyłącznie zmienione
+  pola linków.
+- **L5:** wyrażenia w `LinkRef` (i `OwnHosts`) kotwiczone `\A…\z`; `$` przepuszczał końcowy newline (`"page\n"`).
+- **L6:** `organization_id` usunięte z `MenuItem::$fillable`; tenant ustawia trait (panel) albo `forceFill`/jawne przypisanie
+  (seeder, fabryka).
+- **L1 (przyjęte bez zmian):** `LinkRefBelongsToTenant` odróżnia „cudzy obiekt" (błąd) od „usunięty" (przechodzi), więc admin
+  tenanta może sondować, czy dany identyfikator istnieje GDZIEKOLWIEK. Ujawnia to wyłącznie fakt istnienia liczby (nie nazwę,
+  nie treść), identyfikatory są kolejne i bez tego pytania; komunikat jest ogólny. Akceptowane świadomie.
+

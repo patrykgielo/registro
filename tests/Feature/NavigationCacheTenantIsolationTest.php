@@ -81,7 +81,7 @@ class NavigationCacheTenantIsolationTest extends TestCase
      */
     private function navCacheKey(string $location, int $tenantId): string
     {
-        return "navigation.pages.{$location}.{$tenantId}";
+        return "navigation.menu.v2.{$location}.{$tenantId}";
     }
 
     public function test_navigation_menu_does_not_leak_between_tenants_on_shared_cache(): void
@@ -177,5 +177,28 @@ class NavigationCacheTenantIsolationTest extends TestCase
         $response = $this->get('http://registro.local/')->assertOk();
 
         $response->assertDontSee('Strona Root A', false);
+    }
+
+    public function test_menu_items_do_not_leak_between_tenants_or_onto_the_root_domain(): void
+    {
+        $orgA = $this->makeOrgWithFooterPage('nav-items-a', 'Strona Items A');
+        $orgB = $this->makeOrgWithFooterPage('nav-items-b', 'Strona Items B');
+
+        foreach ([[$orgA, 'Link Tenanta A'], [$orgB, 'Link Tenanta B']] as [$org, $label]) {
+            \App\Models\MenuItem::factory()->both()->create([
+                'organization_id' => $org->id,
+                'label' => $label,
+                'url' => 'https://example.com/'.$org->slug,
+            ]);
+        }
+
+        $this->get("http://{$orgA->slug}.registro.local/")->assertOk()->assertSee('Link Tenanta A', false);
+
+        $response = $this->get("http://{$orgB->slug}.registro.local/")->assertOk();
+        $response->assertSee('Link Tenanta B', false);
+        $response->assertDontSee('Link Tenanta A', false);
+
+        // The root domain has no tenant: nothing of any tenant's menu items, even with A's bucket warm.
+        $this->get('http://registro.local/')->assertOk()->assertDontSee('Link Tenanta A', false)->assertDontSee('Link Tenanta B', false);
     }
 }

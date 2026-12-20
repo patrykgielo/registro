@@ -74,7 +74,7 @@
                     <ul class="space-y-2">
                         @foreach($navigation->getMenuItems('footer') as $item)
                         <li>
-                            <a href="{{ $item['url'] }}"
+                            <a href="{{ $item['href'] }}"
                                class="text-base text-dark-muted hover:text-[#0AB1EA] transition-colors duration-200">
                                 {{ $item['label'] }}
                             </a>

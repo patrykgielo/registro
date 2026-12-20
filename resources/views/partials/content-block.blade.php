@@ -84,9 +84,9 @@
             @if(!empty($blockData['description']))
                 <p class="text-gray-700 mb-6 leading-relaxed">{{ $blockData['description'] }}</p>
             @endif
-            @if(!empty($blockData['button_url']))
+            @if(!empty($blockData['button_url']) && ($ctaHref = app(\App\Support\Cms\LinkResolver::class)->href($blockData, 'button_url')) !== null)
                 <a
-                    href="{{ \App\Support\Cms\LinkTarget::href($blockData['button_url'] ?? null) }}"
+                    href="{{ $ctaHref }}"
                     class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold transition-all hover:scale-105 active:scale-95 shadow-md @if($blockData['style'] ?? 'default' === 'primary') bg-blue-600 text-white hover:bg-blue-700 @elseif($blockData['style'] ?? 'default' === 'accent') bg-green-600 text-white hover:bg-green-700 @else bg-gray-600 text-white hover:bg-gray-700 @endif"
                 >
                     {{ $blockData['button_text'] ?? __('services.show.learn_more') }}

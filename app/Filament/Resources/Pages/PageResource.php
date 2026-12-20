@@ -11,6 +11,7 @@ use App\Filament\Resources\Pages\Pages\CreatePage;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Page;
 use BackedEnum;
@@ -107,6 +108,8 @@ class PageResource extends BaseResource
                     ->key('page-blocks-section', isInheritable: false)
                     ->description('Z tych bloków składa się strona: nagłówek, siatka produktów, wezwanie do działania…')
                     ->schema([
+                        LinkWarning::component(),
+
                         Forms\Components\Builder::make('content')
                             ->label('Bloki')
                             ->blocks(BuilderBlocks::allBlocks('pages'))

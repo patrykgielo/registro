@@ -53,14 +53,23 @@ same znikają z sekcji. Rabat i cena przekreślona to Faza 8.
 
 ## 2. Linki wybierane z listy i katalog w menu
 
-> **Status: PLANOWANE (Faza 2).** Ścieżki względne (`/wypozyczalnia`) w przyciskach — Faza 0.
+> **Status: GOTOWE DO WDROŻENIA (Faza 2).**
 
-W polu „Link" przycisku zaczynasz pisać nazwę — „Wyp…", „Zagęsz…" — a panel podpowiada pasujące
-strony, kategorie, produkty i promocje. Wybierasz z listy, adres wpisuje się sam i nie zależy od
-domeny, więc działa tak samo na stronie testowej i produkcyjnej.
+W przycisku (Hero, CTA, CTA Banner) i w linku „Zobacz wszystkie” zaczynasz pisać w polu
+**„Znajdź w serwisie”** — „Wyp…”, „Zagęsz…” — a panel podpowiada
+pasujące strony, katalog, kategorie, produkty i promocje. Wybierasz z listy, adres wpisuje się sam
+i nie zależy od domeny. Gdy zmienisz adres strony albo produktu, link prowadzi pod nowy adres bez
+poprawiania przycisku. Do strony spoza serwisu, numeru telefonu albo adresu e-mail użyj
+**„Wpisz własny adres”**.
 
-Menu nagłówka i stopki przyjmie pozycje typu **link**: katalog wypożyczalni, wybraną kategorię
-albo adres zewnętrzny — bez tworzenia pustych stron.
+Jeśli wskazana strona, produkt albo promocja zostanie wyłączona lub usunięta, przycisk znika ze
+strony, a w panelu przy tym polu pojawia się ostrzeżenie z powodem — klient nigdy nie trafi na
+pustą stronę.
+
+Menu nagłówka i stopki budujesz w **Treść → Menu**: dodajesz pozycję, wpisujesz etykietę,
+wybierasz cel tym samym polem z podpowiedziami (katalog, kategoria, produkt, promocja, strona albo
+adres zewnętrzny), miejsce (nagłówek, stopka albo oba) i kolejność. Strony z zaznaczonym „Pokaż
+w menu” zostają w menu jak dotąd; lista „Menu” pokazuje podgląd całości.
 
 ## 3. Nazewnictwo dopasowane do branży
 

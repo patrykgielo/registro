@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Filament\Forms\Components\LinkPicker;
 use App\Rules\SafeLinkTarget;
 use App\Support\ContentGrid\ContentGridDiagnostics;
 use App\Support\ContentGrid\GridCategoryOptions;
@@ -286,7 +287,7 @@ class BuilderBlocks
                                         ->default('Dowiedz się więcej')
                                         ->maxLength(100),
 
-                                    self::linkField('button_url', 'Link przycisku'),
+                                    LinkPicker::make('button_url', 'Link przycisku'),
 
                                     Forms\Components\Select::make('style')
                                         ->label('Styl')
@@ -480,8 +481,7 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            self::linkField('url', 'URL')
-                                                ->required(),
+                                            LinkPicker::make('url', 'Link przycisku', required: true),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -778,8 +778,7 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            self::linkField('url', 'URL')
-                                                ->required(),
+                                            LinkPicker::make('url', 'Link przycisku', required: true),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -1098,10 +1097,13 @@ class BuilderBlocks
                         ->helperText('Od 1 do '.ServiceGridCriteria::MAX_QUERY_ITEMS.' — tyle kart pokaże strona.')
                         ->live(onBlur: true),
 
-                    self::linkField('see_all_url', 'Link „Zobacz wszystkie"')
-                        ->helperText('Pokazywany pod listą. Wpisz adres strony (https://…) albo ścieżkę, np. /wypozyczalnia.')
-                        ->columnSpanFull()
-                        ->live(onBlur: true),
+                    LinkPicker::make(
+                        'see_all_url',
+                        'Link „Zobacz wszystkie"',
+                        helperText: 'Pokazywany pod listą. Wybierz stronę powyżej albo wpisz adres (https://…) lub ścieżkę, np. /wypozyczalnia.',
+                        live: true,
+                    )
+                        ->columnSpanFull(),
 
                     Forms\Components\TextInput::make('see_all_label')
                         ->label('Podpis linku')

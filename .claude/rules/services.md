@@ -164,6 +164,13 @@ tenanta z samego rekordu (`$model->organization_id`), nie z ambient kontekstu �
 odpalić się z konsoli/kolejki/seedera, gdzie "bieżący" tenant nie istnieje, a rekord i tak ma
 swój własny, poprawny `organization_id`.
 
+**Zmiana KSZTAŁTU wpisu = nowy klucz (2026-12-20).** `NavigationService` przeszedł z `{label,url,active}` na
+`{label,href}`; nowy kod czytałby stary wpis (do 30 min po wdrożeniu) i rzucał 500 na każdej stronie publicznej.
+Dlatego klucz niesie wersję: `navigation.menu.v2.{location}.{tenant|none}` (`CACHE_VERSION`). Stary klucz wygasa sam;
+`clearCache()` i obserwatorzy znają tylko nowy — test najpierw NAPEŁNIA cache, potem zmienia dane. W cache trzymaj
+ścieżki względne i nic zależnego od żądania (`active` liczy widok): host i „aktywna pozycja" cache'owane przez pierwsze
+żądanie to błąd cudzego żądania.
+
 **Martwy `Cache::forget()` jest gorszy niż jego brak** — wygląda jak działająca inwalidacja, więc
 nikt go nie podejrzewa przy debugowaniu stale cache. Dwa znalezione przykłady: `forget('home.page')`
 w `PageObserver` (nic nigdy nie zapisywało pod tym kluczem — usunięty) i

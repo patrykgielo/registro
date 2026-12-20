@@ -11,6 +11,7 @@ use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\ServiceLocationStock;
 use App\Models\ServiceUnit;
+use App\Services\NavigationService;
 use App\Support\Catalog\AutoIncrementResetPlanner;
 use App\Support\Catalog\CatalogImportConfig;
 use Closure;
@@ -364,9 +365,15 @@ class RevertCatalogImport
         }
     }
 
+    /**
+     * The deleting transaction uses the query builder, so no model event fires: neither the sitemap nor the
+     * cached menu (an entry may point at a category / product that just disappeared) would learn about it.
+     * Both are forgotten in the same idempotent step.
+     */
     protected function forgetSitemap(int $organizationId): void
     {
         Cache::forget("sitemap:{$organizationId}");
+        app(NavigationService::class)->clearCache($organizationId);
     }
 
     /** Test seam around the one deleting transaction. */

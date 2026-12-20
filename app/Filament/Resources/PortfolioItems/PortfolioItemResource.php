@@ -9,6 +9,7 @@ use App\Filament\Resources\PortfolioItems\Pages\CreatePortfolioItem;
 use App\Filament\Resources\PortfolioItems\Pages\EditPortfolioItem;
 use App\Filament\Resources\PortfolioItems\Pages\ListPortfolioItems;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Category;
 use App\Models\PortfolioItem;
@@ -145,6 +146,8 @@ class PortfolioItemResource extends BaseResource
 
                 Section::make('Dodatkowe bloki (opcjonalnie)')
                     ->schema([
+                        LinkWarning::component(),
+
                         Forms\Components\Builder::make('content')
                             ->label('Dodatkowe bloki')
                             ->blocks(BuilderBlocks::allBlocks('portfolio'))

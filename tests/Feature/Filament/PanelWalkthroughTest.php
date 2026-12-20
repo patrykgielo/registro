@@ -13,6 +13,7 @@ use App\Models\CarBrand;
 use App\Models\CarModel;
 use App\Models\EmailTemplate;
 use App\Models\Location;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Organization;
 use App\Models\Page;
@@ -552,6 +553,16 @@ class PanelWalkthroughTest extends TestCase
                 'organization_id' => $org->id,
                 'title' => 'Realizacja istniejąca',
             ]),
+            // WITH a pointer: the no-op save must not lose or rewrite it (the Select/StateCast shape trap).
+            'MenuItemResource' => MenuItem::unguarded(fn () => MenuItem::create([
+                'organization_id' => $org->id,
+                'location' => 'header',
+                'label' => 'Pozycja istniejąca',
+                'url' => '/wypozyczalnia',
+                'url_ref' => ['type' => 'catalogue', 'id' => 'rentals'],
+                'sort' => 10,
+                'is_active' => true,
+            ])),
             default => null,
         };
     }
@@ -661,6 +672,7 @@ class PanelWalkthroughTest extends TestCase
                 'body' => '<p>Treść promocji</p>',
             ]),
             'PortfolioItemResource' => PortfolioItem::create(['organization_id' => $org->id, 'title' => 'Nowa realizacja '.uniqid()]),
+            'MenuItemResource' => MenuItem::unguarded(fn () => MenuItem::create(['organization_id' => $org->id, 'label' => 'Nowa pozycja '.uniqid(), 'url' => 'https://example.org/nowa'])),
             default => null,
         };
     }
