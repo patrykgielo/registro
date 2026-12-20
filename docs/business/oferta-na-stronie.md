@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 gotowe do wdrożenia, fazy 2–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -26,7 +26,7 @@ Na kartach produktów wyróżniasz wybrane pozycje przełącznikiem **„Polecan
 
 ## 1. Sekcje algorytmiczne — produkty dobierane regułą
 
-> **Status: GOTOWE DO WDROŻENIA (Faza 1).**
+> **Status: WDROŻONE (Faza 1)** — dostępne z najbliższym wydaniem.
 
 W bloku **Siatka treści** (typ treści: Produkty) wybierasz **Sposób wyboru → „Automatycznie — według kryteriów"** i ustawiasz:
 

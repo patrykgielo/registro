@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 ready to ship, phases 2–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -26,7 +26,7 @@ highlight chosen items with the **"Featured"** ("Polecane") toggle on the produc
 
 ## 1. Algorithmic sections — products chosen by a rule
 
-> **Status: READY TO SHIP (Phase 1).**
+> **Status: BUILT (Phase 1)** — available with the next release.
 
 In the **Content grid** block (content type: Products) you choose **Selection → "Automatic — by criteria"** and set:
 
