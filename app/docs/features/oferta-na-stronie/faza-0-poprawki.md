@@ -187,6 +187,31 @@ Picker stron/produktów z podpowiedziami (autosuggest po nazwie) — **Faza 2**,
 - `app/docs/features/oferta-na-stronie/README.md` (indeks faz) i ten dokument po wdrożeniu przesunięty do statusu „wdrożone".
 - Dokumentacja biznesowa (osobno od technicznej, wg `CLAUDE.md`): `docs/business/` — jak ustawić linki w przyciskach i układ strony głównej, para `.md` + `.en.md`, wpisy w `docs/business/README.md`, `README.en.md` i `nav` w `docs-site/mkdocs.yml`; bez numerów zgłoszeń i bez języka „błąd".
 
+## Stan wdrożenia (2026-12-20)
+
+Wdrożone 0.1–0.7 zgodnie ze specyfikacją. Odstępstwa i doprecyzowania:
+
+- **0.1** — galerie pokazują teraz 1 kolumnę na telefonie i 2 na tablecie (wcześniej N kolumn
+  na każdym ekranie). Opis pola „Kolumny" mówi to wprost.
+- **0.2** — walidacja adresu bezwzględnego jest odporna na Unicode (domeny IDN, polskie znaki
+  w ścieżce, podkreślnik w hoście — tak jak dawna reguła `url`). `tel:` bez spacji (opis pola);
+  `mailto:` wymaga adresata. Test strony z seedera używa tenanta `both`, bo `booking_type` ma
+  ograniczenie CHECK i tenant „neutralny" nie istnieje. Osłona `LinkTarget::href()` objęła też
+  blok CTA na stronie usługi (`services/show.blade.php`), znaleziony w code review.
+- **0.5** — przełącznik w produkcie: zakładka SEO i konwersja → sekcja „Wyróżnienie na liście" →
+  „Polecane". Kolumny z licznikami zostają w bazie (bez migracji niszczącej).
+- **0.6** — `areaServed` z pola produktu, inaczej z miast aktywnych oddziałów, inaczej pominięte.
+  **Dane:** migracja z 2025-12-08 wpisała `area_served = 'Poznań'` wszystkim istniejącym
+  produktom; ta wartość nadal trafia do JSON-LD, dopóki właściciel nie zdecyduje o korekcie
+  (osobne zadanie w ClickUp).
+
+Weryfikacja w przeglądarce (podgląd gałęzi na tenancie `firma`): lista funkcji 4 kolumny w jednym
+rzędzie (1920 px); „Podobne produkty" pod nagrzewnicą olejową = trzy nagrzewnice olejowe; JSON-LD
+`provider.name` = nazwa firmy, `areaServed` pominięte (oddział bez miasta — uzupełnij adres
+oddziału); edytor strony: „Sekcje strony" zaraz pod podstawowymi informacjami, rozwinięte; pola
+URL przycisków jako tekst (przeglądarka nie blokuje ścieżki względnej). Mapa strony zawiera
+`/uslugi`, `/wypozyczalnia` i 9 kategorii.
+
 ## Poza zakresem
 
 - Podpowiadanie stron/produktów po nazwie w polach linków (Faza 2).

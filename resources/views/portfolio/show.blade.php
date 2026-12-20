@@ -85,13 +85,13 @@
 
                 @elseif($block['type'] === 'gallery')
                     <div class="mb-8">
-                        <div class="grid grid-cols-{{ $block['data']['columns'] ?? 3 }} gap-4">
+                        <x-cms.columns-grid :columns="$block['data']['columns'] ?? null" gap="4">
                             @foreach($block['data']['images'] as $image)
                                 <img src="{{ Storage::url($image) }}"
                                      alt=""
                                      class="w-full h-64 object-cover rounded-lg">
                             @endforeach
-                        </div>
+                        </x-cms.columns-grid>
                     </div>
 
                 @elseif($block['type'] === 'video')
@@ -115,7 +115,7 @@
                             <p class="text-gray-700 mb-6">{{ $block['data']['description'] }}</p>
                         @endif
                         @if(!empty($block['data']['button_url']))
-                            <a href="{{ $block['data']['button_url'] }}"
+                            <a href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}"
                                class="inline-block px-6 py-3 rounded-lg font-semibold @if($block['data']['style'] === 'primary') bg-blue-600 text-white hover:bg-blue-700 @elseif($block['data']['style'] === 'accent') bg-green-600 text-white hover:bg-green-700 @else bg-gray-600 text-white hover:bg-gray-700 @endif">
                                 {{ $block['data']['button_text'] ?? __('services.show.learn_more') }}
                             </a>

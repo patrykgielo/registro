@@ -65,10 +65,9 @@ return [
         'flexible' => 'Elastyczny',
         'price' => 'Cena',
         'area' => 'Obszar obsługi',
-        'default_area' => 'Poznań',
     ],
     'card' => [
-        'popular' => 'Najpopularniejsze',
+        'featured' => 'Polecane',
         'details' => 'Zobacz Szczegóły',
     ],
     'cms' => [

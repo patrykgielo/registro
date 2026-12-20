@@ -5,7 +5,6 @@
 
     $contentType = $data['content_type'] ?? 'services';
     $contentItemIds = $data['content_items'] ?? [];
-    $columns = (string) ($data['columns'] ?? '3');
     $heading = $data['heading'] ?? '';
     $subheading = $data['subheading'] ?? '';
 
@@ -62,12 +61,6 @@
     // Text classes based on dark variant
     $headingClasses = $isDark ? 'text-white' : 'text-gray-900';
     $subheadingClasses = $isDark ? 'text-white/80' : 'text-gray-600';
-
-    $gridClass = match($columns) {
-        '2' => 'grid-cols-1 md:grid-cols-2',
-        '4' => 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
-        default => 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
-    };
 @endphp
 
 {{-- Nothing visible to render (every picked item deactivated / unpublished / deleted, or none picked):
@@ -91,7 +84,7 @@
         </div>
     @endif
 
-    <div class="grid {{ $gridClass }} gap-8">
+    <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
         @foreach($items as $item)
             @if($contentType === 'services')
                 <x-ios.service-card :service="$item" :variant="$serviceCardVariant" />
@@ -111,6 +104,6 @@
                 <x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />
             @endif
         @endforeach
-    </div>
+    </x-cms.columns-grid>
 </x-blocks.partials.section-wrapper>
 @endif

@@ -5,7 +5,6 @@
 
     $features = $data['features'] ?? [];
     $layout = $data['layout'] ?? 'grid';
-    $columns = $data['columns'] ?? '3';
     $image = $data['image'] ?? null;
     $heading = $data['heading'] ?? '';
     $subheading = $data['subheading'] ?? '';
@@ -24,12 +23,6 @@
             };
         }
     }
-
-    $gridClass = match($columns) {
-        '2' => 'grid-cols-1 md:grid-cols-2',
-        '4' => 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4',
-        default => 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
-    };
 @endphp
 
 <x-blocks.partials.section-wrapper :data="$data">
@@ -90,7 +83,7 @@
                 </div>
             @else
                 {{-- Grid layout --}}
-                <div class="grid {{ $gridClass }} gap-8">
+                <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
                     @foreach($features as $feature)
                         <div class="text-center">
                             <div class="w-16 h-16 bg-primary-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -100,7 +93,7 @@
                             <p class="text-gray-600">{{ $feature['description'] ?? '' }}</p>
                         </div>
                     @endforeach
-                </div>
+                </x-cms.columns-grid>
             @endif
         @endif
 </x-blocks.partials.section-wrapper>

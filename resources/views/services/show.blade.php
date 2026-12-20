@@ -883,7 +883,7 @@
                             <p class="text-text-secondary mb-6">{{ $block['data']['description'] }}</p>
                         @endif
                         @if(!empty($block['data']['button_url']))
-                            <x-ui.button href="{{ $block['data']['button_url'] }}" icon-right="arrow-right">
+                            <x-ui.button href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}" icon-right="arrow-right">
                                 {{ $block['data']['button_text'] ?? __('services.show.learn_more') }}
                             </x-ui.button>
                         @endif

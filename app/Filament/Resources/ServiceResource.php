@@ -625,9 +625,8 @@ class ServiceResource extends BaseResource
 
                                         Forms\Components\TextInput::make('area_served')
                                             ->label('Obszar obsługi (Local SEO)')
-                                            ->default('Poznań')
                                             ->maxLength(255)
-                                            ->helperText('Miasto/region obsługi usługi'),
+                                            ->helperText('Miasto/region; zostaw puste, aby użyć miast Twoich oddziałów'),
 
                                         Forms\Components\DateTimePicker::make('published_at')
                                             ->label('Data publikacji')
@@ -637,44 +636,16 @@ class ServiceResource extends BaseResource
                                     ->columns(2)
                                     ->collapsed(),
 
-                                // Sekcja 6: Conversion Optimization
-                                Section::make('Optymalizacja konwersji')
-                                    ->description('Social proof, popularność i wskaźniki pilności dla zwiększenia konwersji')
+                                // Sekcja 6: Wyróżnienie na liście. Oceny i liczniki rezerwacji nie są
+                                // wpisywane ręcznie (kolumny zostają w bazie, formularz ich nie dotyka).
+                                Section::make('Wyróżnienie na liście')
+                                    ->description('Ręczny wybór sprzedawcy: plakietka na kafelku produktu')
                                     ->schema([
-                                        Grid::make(3)
-                                            ->schema([
-                                                Forms\Components\TextInput::make('average_rating')
-                                                    ->label('Średnia ocena')
-                                                    ->numeric()
-                                                    ->minValue(0)
-                                                    ->maxValue(5)
-                                                    ->step(0.1)
-                                                    ->suffix('★')
-                                                    ->default(0)
-                                                    ->helperText('Ocena 0-5 gwiazdek'),
-
-                                                Forms\Components\TextInput::make('total_reviews')
-                                                    ->label('Liczba opinii')
-                                                    ->numeric()
-                                                    ->minValue(0)
-                                                    ->default(0)
-                                                    ->helperText('Całkowita liczba opinii'),
-
-                                                Forms\Components\Toggle::make('is_popular')
-                                                    ->label('Usługa popularna')
-                                                    ->helperText('Pokaż badge "Najpopularniejsze"')
-                                                    ->default(false),
-                                            ]),
-
-                                        Forms\Components\TextInput::make('booking_count_week')
-                                            ->label('Rezerwacje w tym tygodniu')
-                                            ->numeric()
-                                            ->minValue(0)
-                                            ->helperText('Dla wiadomości pilności: "Zarezerwowano X razy w tym tygodniu"')
-                                            ->default(0),
-                                    ])
-                                    ->columns(2)
-                                    ->collapsed(),
+                                        Forms\Components\Toggle::make('is_popular')
+                                            ->label('Polecane')
+                                            ->helperText('Pokaż plakietkę „Polecane" na kafelku i pozwól wybrać produkt w sekcjach „tylko polecane"')
+                                            ->default(false),
+                                    ]),
                             ]),
                     ]),
             ]);

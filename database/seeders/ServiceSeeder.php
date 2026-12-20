@@ -34,11 +34,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 1,
-                // Conversion optimization fields
-                'average_rating' => 4.7,
-                'total_reviews' => 89,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 12,
                 'features' => [
                     'Mycie nadwozia pianą aktywną',
                     'Czyszczenie felg i opon',
@@ -64,11 +61,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 2,
-                // Conversion optimization fields
-                'average_rating' => 4.9,
-                'total_reviews' => 156,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => true,
-                'booking_count_week' => 24,
                 'features' => [
                     'Mycie 2-faz. pianą aktywną',
                     'Czyszczenie kokpitu i plastików',
@@ -94,11 +88,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 3,
-                // Conversion optimization fields
-                'average_rating' => 4.8,
-                'total_reviews' => 112,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => true,
-                'booking_count_week' => 18,
                 'features' => [
                     'Pomiar grubości lakieru',
                     'Usuwanie zarysowań 2-3 etapy',
@@ -124,11 +115,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 4,
-                // Conversion optimization fields
-                'average_rating' => 4.9,
-                'total_reviews' => 78,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 9,
                 'features' => [
                     'Ochrona na 3-5 lat',
                     'Efekt hydrofobowy (perling)',
@@ -154,11 +142,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 5,
-                // Conversion optimization fields
-                'average_rating' => 4.6,
-                'total_reviews' => 64,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 7,
                 'features' => [
                     'Wosk premium Carnauba',
                     'Aplikacja na gorąco',
@@ -184,11 +169,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 6,
-                // Conversion optimization fields
-                'average_rating' => 4.8,
-                'total_reviews' => 93,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 15,
                 'features' => [
                     'Ekstraktor parowy Kärcher',
                     'Usuwanie trudnych plam',
@@ -214,11 +196,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 7,
-                // Conversion optimization fields
-                'average_rating' => 4.5,
-                'total_reviews' => 52,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 6,
                 'features' => [
                     'Bezpieczne środki czyszczące',
                     'Usuwanie tłuszczu i oleju',
@@ -244,11 +223,8 @@ class ServiceSeeder extends Seeder
                 'area_served' => 'Poznań',
                 'is_active' => true,
                 'sort_order' => 8,
-                // Conversion optimization fields
-                'average_rating' => 5.0,
-                'total_reviews' => 47,
+                // Seller's own pick ("Polecane"); no fake ratings or booking counters
                 'is_popular' => false,
-                'booking_count_week' => 5,
                 'features' => [
                     'Korekta + powłoka ceramiczna',
                     'Kompleksowe pranie wnętrza',

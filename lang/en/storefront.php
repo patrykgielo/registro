@@ -65,10 +65,9 @@ return [
         'flexible' => 'Flexible',
         'price' => 'Price',
         'area' => 'Service area',
-        'default_area' => 'Poznan',
     ],
     'card' => [
-        'popular' => 'Most popular',
+        'featured' => 'Featured',
         'details' => 'View details',
     ],
     'cms' => [

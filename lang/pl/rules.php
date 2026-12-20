@@ -11,6 +11,10 @@ return [
         'length' => 'PESEL musi składać się z 11 cyfr.',
         'checksum' => 'Nieprawidłowy numer PESEL (błąd sumy kontrolnej).',
     ],
+    'link_target' => [
+        'invalid' => 'Wpisz adres strony (https://…), ścieżkę (np. /wypozyczalnia), #kotwicę, mailto: albo tel: (bez spacji).',
+        'too_long' => 'Adres linku może mieć najwyżej :max znaków.',
+    ],
     'regon' => [
         'length' => 'REGON musi składać się z 9 lub 14 cyfr.',
         'checksum' => 'Nieprawidłowy numer REGON (błąd sumy kontrolnej).',

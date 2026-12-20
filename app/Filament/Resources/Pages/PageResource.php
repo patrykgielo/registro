@@ -103,20 +103,25 @@ class PageResource extends BaseResource
                     ])
                     ->columns(2),
 
-                Section::make('Zdjęcie wyróżniające')
+                Section::make('Sekcje strony')
+                    ->key('page-blocks-section', isInheritable: false)
+                    ->description('Z tych bloków składa się strona: nagłówek, siatka produktów, wezwanie do działania…')
                     ->schema([
-                        Forms\Components\FileUpload::make('featured_image')
-                            ->label('Zdjęcie wyróżniające')
-                            ->image()
-                            ->imageEditor()
-                            ->imageEditorAspectRatios(['16:9'])
-                            ->directory('pages/featured')
-                            ->maxSize(6144)
-                            ->extraAttributes(['class' => 'no-edit-icon'])
-                            ->helperText('Maksymalny rozmiar: 6MB'),
-                    ]),
+                        Forms\Components\Builder::make('content')
+                            ->label('Bloki')
+                            ->blocks(BuilderBlocks::allBlocks('pages'))
+                            ->collapsible()
+                            ->collapsed(false)
+                            ->blockNumbers(false)
+                            ->reorderable()
+                            ->addActionLabel('Dodaj blok')
+                            ->columnSpanFull(),
+                    ])
+                    // A classic text page ("Regulamin"): text and no blocks. Everything else opens with the blocks.
+                    ->collapsed(fn (?Page $record): bool => $record !== null && blank($record->content) && filled($record->body)),
 
-                Section::make('Główna treść')
+                Section::make('Tekst strony')
+                    ->key('page-body-section', isInheritable: false)
                     ->schema([
                         Forms\Components\RichEditor::make('body')
                             ->label('Treść strony')
@@ -129,23 +134,23 @@ class PageResource extends BaseResource
                             ])
                             ->columnSpanFull()
                             ->extraInputAttributes(['style' => 'min-height: 20rem;'])
-                            ->helperText('Opcjonalne. Dla landing pages z blokami Hero możesz zostawić puste.'),
-                    ]),
-
-                Section::make('Zaawansowane bloki (opcjonalnie)')
-                    ->schema([
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
-                            ->blocks(BuilderBlocks::allBlocks('pages'))
-                            ->collapsible()
-                            ->collapsed(false)
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj galerie, wideo, przyciski CTA'),
+                            ->helperText('Opcjonalny tekst. Na stronie głównej i w układzie pełnej szerokości wyświetla się pod blokami, w pozostałych układach nad nimi. Strona złożona z bloków nie potrzebuje go.'),
                     ])
-                    ->collapsed(),
+                    // A page made of blocks and no text: the editor would only be a big empty box.
+                    ->collapsed(fn (?Page $record): bool => $record !== null && filled($record->content) && blank($record->body)),
+
+                Section::make('Zdjęcie wyróżniające')
+                    ->schema([
+                        Forms\Components\FileUpload::make('featured_image')
+                            ->label('Zdjęcie wyróżniające')
+                            ->image()
+                            ->imageEditor()
+                            ->imageEditorAspectRatios(['16:9'])
+                            ->directory('pages/featured')
+                            ->maxSize(6144)
+                            ->extraAttributes(['class' => 'no-edit-icon'])
+                            ->helperText('Maksymalny rozmiar: 6MB'),
+                    ]),
 
                 Section::make('SEO')
                     ->schema([

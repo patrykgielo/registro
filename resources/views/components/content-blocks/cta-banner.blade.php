@@ -167,7 +167,7 @@
                                 : $secondaryButtonClasses;
                         @endphp
 
-                        <a href="{{ $button['url'] ?? '#' }}" class="{{ $buttonClass }}">
+                        <a href="{{ \App\Support\Cms\LinkTarget::href($button['url'] ?? null) }}" class="{{ $buttonClass }}">
                             {{ $button['text'] ?? '' }}
                             @if(($button['style'] ?? 'primary') === 'primary')
                                 <x-heroicon-m-arrow-right class="w-5 h-5 inline ml-2" />

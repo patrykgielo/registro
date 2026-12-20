@@ -11,6 +11,10 @@ return [
         'length' => 'PESEL must consist of 11 digits.',
         'checksum' => 'Invalid PESEL number (checksum error).',
     ],
+    'link_target' => [
+        'invalid' => 'Enter a page address (https://…), a path (e.g. /wypozyczalnia), an #anchor, mailto: or tel: (no spaces).',
+        'too_long' => 'The link may be at most :max characters long.',
+    ],
     'regon' => [
         'length' => 'REGON must consist of 9 or 14 digits.',
         'checksum' => 'Invalid REGON number (checksum error).',

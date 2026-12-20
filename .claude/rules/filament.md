@@ -270,3 +270,16 @@ Zmiany, które realnie dotykają kodu/testów:
 - Assety: `public/{css,js,fonts}/filament/**` i `public/vendor/livewire/**` są w gicie — po każdym bumpie
   `php artisan filament:assets && php artisan livewire:publish --assets`; `filament:assets` NIE kasuje starych czcionek
   `inter-*.woff2` (hash w nazwie), więc osierocone pliki trzeba usunąć ręcznie (zostają tylko te z `index.css`).
+
+## Pole linku: nie `->url()` (2026-12-20)
+
+**Problem.** Przyciski bloków (Hero, CTA, CTA Banner) odrzucały `/wypozyczalnia`, a strona główna
+z `SeedTenantWebsite` (zapisuje ścieżki względne) nie przechodziła walidacji przy pierwszym zapisie.
+**Przyczyna.** `TextInput::url()` to dwie rzeczy naraz: reguła `url` po stronie serwera i
+`type="url"` w HTML — przeglądarka odrzuca ścieżkę względną, zanim żądanie wyjdzie.
+**Rozwiązanie.** `BuilderBlocks::linkField()` = zwykły tekst + reguła `App\Rules\SafeLinkTarget`
+(dozwolone: `/ścieżka` bez `//`, `http(s)://`, `#kotwica`, `mailto:`, `tel:`); przy renderze
+zawsze `App\Support\Cms\LinkTarget::href()` — JSON bloku da się zmienić z pominięciem formularza.
+**Zapobieganie.** Nowe pole linku w panelu = `linkField()`, nigdy `->url()` (wyjątek: pola, które
+z definicji są zewnętrzne, np. adres filmu). Testy: `SeededHomepageIsSavableTest`,
+`BuilderLinkFieldsTest`, `CmsLinkRenderGuardTest`.

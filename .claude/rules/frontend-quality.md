@@ -164,3 +164,14 @@ branżowo-neutralna, albo jej po prostu nie ma — nigdy nie wymyślaj nowego co
 - [ ] `:focus-visible` style obecne
 - [ ] `prefers-reduced-motion` obsługiwane
 - [ ] Dynamiczne klasy Tailwind w safelist
+
+## Kolumny w blokach CMS: tylko `x-cms.columns-grid` (2026-12-20)
+
+**Problem.** „Lista funkcji" z 4 kolumnami renderowała 3 + 1; galerie miały 4 kolumny na telefonie.
+**Przyczyna.** Filament zapisuje klucz opcji `'4'` jako liczbę `4` (PHP rzutuje numeryczne klucze
+tablicy), a widok robił `match` na stringach; galerie składały klasę `grid-cols-{{ n }}`, której
+Tailwind JIT nie widzi w źródłach i która nie ma wariantów responsywnych.
+**Rozwiązanie.** `App\Support\Cms\GridColumns::normalize()` + komponent `x-cms.columns-grid`
+z dosłownymi klasami (1 kolumna → `md:` 2 → `lg:` N).
+**Zapobieganie.** Żadnych dynamicznych klas Tailwind w widokach — pilnuje
+`tests/Feature/Cms/NoDynamicGridColsInViewsTest.php`.

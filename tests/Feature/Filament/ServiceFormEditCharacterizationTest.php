@@ -51,7 +51,7 @@ class ServiceFormEditCharacterizationTest extends TestCase
         'service_type', 'name', 'slug', 'icon', 'excerpt', 'is_active', 'sort_order',
         'featured_image', 'hero_overlay_color', 'hero_overlay_opacity', 'body', 'content',
         'meta_title', 'meta_description', 'area_served', 'published_at',
-        'average_rating', 'total_reviews', 'is_popular', 'booking_count_week', 'features',
+        'is_popular', 'features',
     ];
 
     private const RENTAL_ONLY_FIELDS = [
@@ -235,7 +235,7 @@ class ServiceFormEditCharacterizationTest extends TestCase
     public function test_the_unbound_columns_are_the_ones_no_form_field_writes(): void
     {
         $this->assertEqualsCanonicalizing(
-            ['description', 'booking_count_month', 'booking_count_total', 'view_count_today', 'view_count_week', 'stats_reset_daily', 'stats_reset_weekly'],
+            ['description', 'booking_count_month', 'booking_count_total', 'view_count_today', 'view_count_week', 'stats_reset_daily', 'stats_reset_weekly', 'average_rating', 'total_reviews', 'booking_count_week'], // the last three left the form in phase 0.5
             $this->unboundColumns(),
             'the services table gained or lost a column the form does not bind: the no-op-save tests fill and compare it automatically, review that it should survive a save',
         );
@@ -492,10 +492,7 @@ class ServiceFormEditCharacterizationTest extends TestCase
             'meta_title' => ['meta_title', 'Nowy meta tytuł', 'Nowy meta tytuł'],
             'meta_description' => ['meta_description', 'Nowy meta opis', 'Nowy meta opis'],
             'area_served' => ['area_served', 'Wrocław', 'Wrocław'],
-            'average_rating' => ['average_rating', 4.5, '4.5'],
-            'total_reviews' => ['total_reviews', 12, 12],
             'is_popular' => ['is_popular', true, true],
-            'booking_count_week' => ['booking_count_week', 5, 5],
         ];
 
         $rentalOnly = [
@@ -660,9 +657,6 @@ class ServiceFormEditCharacterizationTest extends TestCase
             'sort_order' => null,
             'price_threshold_days' => 366,
             'quantity_total' => 0,
-            'average_rating' => 5.1,
-            'total_reviews' => -1,
-            'booking_count_week' => -1,
             'features' => [$feature($chars(101)), $feature(''), $feature('c'), $feature('d'), $feature('e')],
             'metadata.specs' => [
                 ['label' => $chars(101), 'value' => 'v', 'unit' => 'u'],
@@ -672,7 +666,7 @@ class ServiceFormEditCharacterizationTest extends TestCase
         ]);
         $this->saveForm($component);
 
-        foreach (['name', 'slug', 'excerpt', 'meta_title', 'meta_description', 'brand', 'area_served', 'price_per_day', 'sort_order', 'price_threshold_days', 'quantity_total', 'average_rating', 'total_reviews', 'booking_count_week', 'features'] as $field) {
+        foreach (['name', 'slug', 'excerpt', 'meta_title', 'meta_description', 'brand', 'area_served', 'price_per_day', 'sort_order', 'price_threshold_days', 'quantity_total', 'features'] as $field) {
             $this->assertTrue($this->hasErrorOn($component, 'data.'.$field), "no validation error on data.{$field}; got: ".implode(', ', $component->errors()->keys()));
         }
 
@@ -703,7 +697,6 @@ class ServiceFormEditCharacterizationTest extends TestCase
             'area_served' => $chars(255),
             'price_per_day_long' => 100, // equal to price_per_day: lte
             'price_threshold_days' => 365,
-            'average_rating' => 5,
             'features' => array_map(fn (string $text): array => ['feature' => $text], $features),
             'metadata.specs' => $specs,
         ]);
@@ -719,7 +712,6 @@ class ServiceFormEditCharacterizationTest extends TestCase
         $this->assertSame($chars(255), $fresh->area_served);
         $this->assertSame('100.00', $fresh->price_per_day_long);
         $this->assertSame(365, $fresh->price_threshold_days);
-        $this->assertSame('5.0', $fresh->average_rating);
         $this->assertSame($features, $fresh->features);
         $this->assertSame($this->ksortDeep($specs), $this->ksortDeep($fresh->metadata['specs']));
     }
@@ -735,7 +727,6 @@ class ServiceFormEditCharacterizationTest extends TestCase
             'threshold without a long rate is rejected' => [['price_per_day_long' => null], 'price_per_day_long', []],
             'threshold 0 is rejected' => [['price_threshold_days' => 0], 'price_threshold_days', []],
             'quantity is required for a single-location tenant' => [['quantity_total' => null], 'quantity_total', []],
-            'average_rating below 0 is rejected' => [['average_rating' => -0.1], 'average_rating', []],
             'threshold 1 is accepted' => [['price_threshold_days' => 1], null, ['price_threshold_days' => 1]],
             'long rate and threshold both empty are accepted' => [['price_per_day_long' => null, 'price_threshold_days' => null], null, ['price_per_day_long' => null, 'price_threshold_days' => null]],
         ];
@@ -905,11 +896,11 @@ class ServiceFormEditCharacterizationTest extends TestCase
         $this->assertSame(5, $this->reload($service)->quantity_total);
     }
 
-    public function test_e5_known_gap_a_stale_form_save_overwrites_counters_changed_meanwhile(): void
+    public function test_e5_a_stale_form_save_no_longer_touches_counters_changed_meanwhile(): void
     {
-        // KNOWN GAP (stage 1 will change this): same mechanism as above for the "Optymalizacja konwersji" fields -
-        // every dehydrated field is written back from the state read at mount, so whatever changed in the database
-        // meanwhile (an import, a review job, another admin) is overwritten by the stale value.
+        // Phase 0.5 closed this former known gap: the form no longer carries average_rating / total_reviews /
+        // booking_count_week, so a save writes none of them back and whatever changed in the database
+        // meanwhile (an import, a review job) survives.
         $service = $this->rentalService(['booking_count_week' => 3, 'total_reviews' => 10, 'average_rating' => 4.0]);
         $page = $this->openEdit($service);
 
@@ -918,9 +909,9 @@ class ServiceFormEditCharacterizationTest extends TestCase
         $this->saveForm($page)->assertHasNoFormErrors();
 
         $fresh = $this->reload($service);
-        $this->assertSame(3, $fresh->booking_count_week, 'the newer value (9) was overwritten');
-        $this->assertSame(10, $fresh->total_reviews, 'the newer value (20) was overwritten');
-        $this->assertSame('4.0', $fresh->average_rating, 'the newer value (4.8) was overwritten');
+        $this->assertSame(9, $fresh->booking_count_week);
+        $this->assertSame(20, $fresh->total_reviews);
+        $this->assertSame('4.8', $fresh->average_rating);
     }
 
     public function test_e5_a_freshly_opened_form_after_an_inline_stock_edit_saves_without_reverting_it(): void

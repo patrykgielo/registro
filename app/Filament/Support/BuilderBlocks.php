@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Rules\SafeLinkTarget;
 use App\Support\ContentGridResolver;
 use App\Support\TenantFeature;
 use Filament\Actions;
@@ -146,7 +147,8 @@ class BuilderBlocks
                                             '3' => '3 kolumny',
                                             '4' => '4 kolumny',
                                         ])
-                                        ->default('3'),
+                                        ->default('3')
+                                        ->helperText('Na telefonie zawsze 1 kolumna, na tablecie 2.'),
                                 ]),
 
                             Tabs\Tab::make('Wygląd')
@@ -275,9 +277,7 @@ class BuilderBlocks
                                         ->default('Dowiedz się więcej')
                                         ->maxLength(100),
 
-                                    Forms\Components\TextInput::make('button_url')
-                                        ->label('Link przycisku')
-                                        ->url(),
+                                    self::linkField('button_url', 'Link przycisku'),
 
                                     Forms\Components\Select::make('style')
                                         ->label('Styl')
@@ -471,10 +471,8 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            Forms\Components\TextInput::make('url')
-                                                ->label('URL')
-                                                ->required()
-                                                ->url(),
+                                            self::linkField('url', 'URL')
+                                                ->required(),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -556,6 +554,7 @@ class BuilderBlocks
                                             '4' => '4',
                                         ])
                                         ->default('3')
+                                        ->helperText('Na telefonie zawsze 1 kolumna, na tablecie 2.')
                                         ->required(),
 
                                     Forms\Components\TextInput::make('heading')
@@ -662,6 +661,7 @@ class BuilderBlocks
                                             '4' => '4',
                                         ])
                                         ->default('3')
+                                        ->helperText('Na telefonie zawsze 1 kolumna, na tablecie 2.')
                                         ->visible(fn ($get) => $get('layout') === 'grid'),
 
                                     Forms\Components\FileUpload::make('image')
@@ -727,10 +727,8 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            Forms\Components\TextInput::make('url')
-                                                ->label('URL')
-                                                ->required()
-                                                ->url(),
+                                            self::linkField('url', 'URL')
+                                                ->required(),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -833,6 +831,24 @@ class BuilderBlocks
             self::basicBlocks($directory),
             self::advancedBlocks($directory)
         );
+    }
+
+    /**
+     * A link target field (button URL). NOT `->url()`: that adds an absolute-only
+     * rule and switches the input to type="url", so the browser rejects a path
+     * like `/wypozyczalnia` before the form is submitted. See App\Support\Cms\LinkTarget.
+     * Every new link field in a block must be built with this helper.
+     */
+    public static function linkField(string $name, string $label): Forms\Components\TextInput
+    {
+        return Forms\Components\TextInput::make($name)
+            ->label($label)
+            ->type('text')
+            ->inputMode('url')
+            ->rule(new SafeLinkTarget)
+            ->maxLength(2048)
+            ->placeholder('/wypozyczalnia lub https://…')
+            ->helperText('Adres strony (https://…), ścieżka (/wypozyczalnia), #kotwica, mailto: lub tel: (bez spacji)');
     }
 
     /**

@@ -239,7 +239,7 @@ trait ServiceFormTestSupport
             $type = $types[$column] ?? '';
 
             $values[$column] = match (true) {
-                str_contains($type, 'int'), str_contains($type, 'decimal') => 7,
+                str_contains($type, 'int'), str_contains($type, 'decimal'), $type === 'numeric' => 7, // SQLite reports DECIMAL as `numeric`
                 $type === 'date' => '2026-02-03',
                 str_contains($type, 'text'), str_contains($type, 'char') => 'nie z formularza',
                 default => $this->fail("`services.{$column}` ({$type}) is bound by no form field and this helper cannot build a non-default value for it: extend fillUnboundColumns()."),
