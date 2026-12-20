@@ -11,6 +11,8 @@ use App\Models\PortfolioItem;
 use App\Models\Post;
 use App\Models\Promotion;
 use App\Models\Service;
+use App\Support\ContentGrid\ServiceGridCriteria;
+use App\Support\ContentGrid\ServiceGridQuery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -46,7 +48,9 @@ class ContentGridResolver
 
         foreach (self::CONTENT_TYPES as $key => $config) {
             if ($tenant === null || $tenant->hasModule($config['module'])) {
-                $options[$key] = $config['label'];
+                $options[$key] = $key === 'services' && $tenant?->usesRentalTerminology()
+                    ? 'Produkty'
+                    : $config['label'];
             }
         }
 
@@ -145,7 +149,7 @@ class ContentGridResolver
      * MUST stay equivalent to the scopes in visibleQuery() — the contract test compares the
      * two for every type, including the date boundaries.
      */
-    private static function isVisible(string $type, Model $item): bool
+    public static function isVisible(string $type, Model $item): bool
     {
         $now = now();
 
@@ -171,6 +175,51 @@ class ContentGridResolver
             'locations' => $item->city ? "{$item->name} ({$item->city})" : $item->name,
             default => $item->title,
         };
+    }
+
+    /**
+     * Is this block an automatic ("query") one? Only `services` blocks can be, and a block with no
+     * `mode` key is the manual picker - every block saved before the automatic mode existed has none.
+     */
+    public static function isQueryMode(mixed $type, mixed $blockData): bool
+    {
+        return $type === 'services' && is_array($blockData) && ($blockData['mode'] ?? null) === 'query';
+    }
+
+    /**
+     * The criteria of an automatic block, or null when the block is manual - or when its stored
+     * `query` is not a key => value map. Corrupt data must render NOTHING, never "every product".
+     */
+    public static function queryCriteria(mixed $type, mixed $blockData): ?ServiceGridCriteria
+    {
+        if (! self::isQueryMode($type, $blockData)) {
+            return null;
+        }
+
+        $query = $blockData['query'] ?? null;
+
+        if (! is_array($query) || $query === [] || array_is_list($query)) {
+            return null;
+        }
+
+        return ServiceGridCriteria::fromBlockData($query);
+    }
+
+    /**
+     * Entry point for the block view: the VISIBLE items of a block, manual or automatic.
+     * Both modes end in the same visibility gate (see ServiceGridQuery / visibleQuery()).
+     */
+    public static function resolve(mixed $type, mixed $blockData): Collection
+    {
+        if (self::isQueryMode($type, $blockData)) {
+            $criteria = self::queryCriteria($type, $blockData);
+
+            return $criteria === null
+                ? collect()
+                : ServiceGridQuery::resolve($criteria, TenantFeature::currentTenant());
+        }
+
+        return self::resolveItems($type, is_array($blockData) ? ($blockData['content_items'] ?? []) : []);
     }
 
     /**

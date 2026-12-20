@@ -72,6 +72,7 @@ return [
     ],
     'cms' => [
         'view_details' => 'View details',
+        'see_all' => 'See all',
         'promo_cta' => 'Take advantage of this promotion today!',
         'book_visit' => 'Arrange a visit',
         'promo_badge' => 'PROMOTION',

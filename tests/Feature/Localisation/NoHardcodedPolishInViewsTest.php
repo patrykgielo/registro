@@ -58,6 +58,7 @@ class NoHardcodedPolishInViewsTest extends TestCase
         'Admin panel stays Polish — product owner decision (localisation.md).' => [
             'filament/components/google-maps-picker.blade.php',
             'filament/components/location-map-picker.blade.php',
+            'filament/content-grid/diagnosis.blade.php',
             'filament/pages/analytics-overview.blade.php',
             'filament/pages/maintenance-settings.blade.php',
             'filament/pages/maintenance.blade.php',

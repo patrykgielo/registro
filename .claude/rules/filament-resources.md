@@ -640,3 +640,18 @@ porównanie atrybutów **przed i po zapisie bez zmian** (`fresh()` diff) — pat
 leży w bazie (`JSON_TYPE(JSON_EXTRACT(kolumna,'$.klucz'))`), a nie ten, który zakładasz.
 Jeśli mogą występować oba, znormalizuj na modelu (`NormalizesSpecsShape` na `Service`),
 nie w komponencie — model chroni też API, konsolę i seedery.
+
+## `Select::relationship()->multiple()` przepuszcza cudze identyfikatory — dodaj własną regułę (2026-12-20)
+
+`PromotionResource` „Produkty objęte promocją": po usunięciu własnej reguły `ownProductsRule()` test z cudzym
+`service_id` **przeszedł walidację** i dotarł do zapisu pivotu — w przeciwieństwie do pojedynczego Selecta
+(sekcja wyżej) relacja `BelongsToMany` nie broni się sama. Pole wielokrotne wskazujące na zasób tenanta zawsze
+dostaje regułę liczącą identyfikatory przez model ze scope'em (`count(whereIn) === count(ids)`) i test z cudzym id.
+
+## Nowe pole `mode` w istniejących blokach Buildera (2026-12-20)
+
+Blok zapisany przed dodaniem pola nie ma klucza. `required()`/`visible()` zależne od niego (`$get('mode')`) bez
+`afterStateHydrated` → domyślna wartość, dają stronę, której nie da się zapisać. Zasada: brak klucza = tryb
+dotychczasowy, hydratacja ustawia go jawnie, test otwiera i zapisuje STARY blok bez klucza
+(`ContentGridModeEditorTest`). `->default()` nie działa przy hydratacji zapisanych danych. Ta sama klasa błędu co
+`ContentGridHiddenItemSaveTest`.

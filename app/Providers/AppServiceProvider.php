@@ -123,6 +123,11 @@ class AppServiceProvider extends ServiceProvider
         // ad-hoc "one instance per request" anyway, since the whole
         // container dies with the request regardless of binding type.
         $this->app->scoped(LocationContext::class);
+
+        // The editor's diagnostics memoise per request (Filament evaluates a closure several times
+        // per Livewire request); scoped = the memo is dropped with the request, never shared.
+        $this->app->scoped(\App\Support\ContentGrid\ContentGridDiagnostics::class);
+        $this->app->scoped(\App\Support\ContentGrid\GridCategoryOptions::class);
     }
 
     /**

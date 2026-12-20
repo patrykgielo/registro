@@ -5,12 +5,21 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Rules\SafeLinkTarget;
+use App\Support\ContentGrid\ContentGridDiagnostics;
+use App\Support\ContentGrid\GridCategoryOptions;
+use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
 use App\Support\TenantFeature;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Centralized builder blocks for CMS content types.
@@ -525,14 +534,56 @@ class BuilderBlocks
                                         ->options(fn () => ContentGridResolver::availableContentTypes(TenantFeature::currentTenant()))
                                         ->required()
                                         ->live()
-                                        ->afterStateUpdated(fn ($set) => $set('content_items', [])),
+                                        ->afterStateUpdated(function ($set) {
+                                            $set('content_items', []);
+                                            $set('mode', 'manual');
+                                        }),
+
+                                    // Only products can be picked automatically. A block saved before this
+                                    // field existed has NO `mode` key: afterStateHydrated turns that into
+                                    // 'manual', otherwise every existing page would stop saving.
+                                    Forms\Components\Select::make('mode')
+                                        ->label('Sposób wyboru')
+                                        ->options([
+                                            'manual' => 'Ręcznie — wybieram produkty',
+                                            'query' => 'Automatycznie — według kryteriów',
+                                        ])
+                                        ->default('manual')
+                                        ->selectablePlaceholder(false)
+                                        ->live()
+                                        ->afterStateHydrated(function (Forms\Components\Select $component, mixed $state, Get $get, Set $set): void {
+                                            $mode = in_array($state, ['manual', 'query'], true) ? $state : 'manual';
+                                            $component->state($mode);
+
+                                            if ($mode === 'query') {
+                                                self::fillGridQueryDefaults($get, $set);
+                                            }
+                                        })
+                                        // Switching an existing manual block to automatic: its `query` group has
+                                        // never been filled, and `->default()` only applies to NEW blocks - an
+                                        // empty required "Liczba produktów" would block the save.
+                                        ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                            if ($state === 'query') {
+                                                self::fillGridQueryDefaults($get, $set);
+                                            }
+                                        })
+                                        ->helperText('Automatycznie: lista sama się aktualizuje (nowe produkty, promocje, najczęściej zamawiane).')
+                                        ->visible(fn ($get) => $get('content_type') === 'services'),
 
                                     Forms\Components\Select::make('content_items')
                                         ->label('Wybierz elementy')
                                         ->options(fn ($get) => ContentGridResolver::optionsForType($get('content_type')))
                                         ->multiple()
                                         ->searchable()
-                                        ->required(),
+                                        ->visible(fn ($get) => self::gridIsManual($get))
+                                        ->required(fn ($get) => self::gridIsManual($get)),
+
+                                    Group::make(self::contentGridQuerySchema())
+                                        ->statePath('query')
+                                        ->columnSpanFull()
+                                        ->visible(fn ($get) => self::gridIsAutomatic($get)),
+
+                                    self::contentGridDiagnosis(),
 
                                     Forms\Components\Select::make('service_card_variant')
                                         ->label('Styl kart')
@@ -544,7 +595,7 @@ class BuilderBlocks
                                         ->default('auto')
                                         ->selectablePlaceholder(false)
                                         ->helperText('Wybierz styl kart lub pozostaw automatyczny')
-                                        ->visible(fn ($get) => in_array($get('content_type'), ['services', 'rental_items'])),
+                                        ->visible(fn ($get) => $get('content_type') === 'services'),
 
                                     Forms\Components\Select::make('columns')
                                         ->label('Kolumny')
@@ -831,6 +882,275 @@ class BuilderBlocks
             self::basicBlocks($directory),
             self::advancedBlocks($directory)
         );
+    }
+
+    /**
+     * Manual picks are used for every type except a `services` block switched to "Automatycznie".
+     * A missing `mode` means manual (blocks saved before the automatic mode existed).
+     */
+    private static function gridIsManual(Get $get): bool
+    {
+        return ! self::gridIsAutomatic($get);
+    }
+
+    private static function gridIsAutomatic(Get $get): bool
+    {
+        return $get('content_type') === 'services' && $get('mode') === 'query';
+    }
+
+    /**
+     * Options for the automatic block's category filter: ALL of the tenant's categories, inactive ones
+     * marked. Filament rejects a stored value that is not among the options, so an inactive category
+     * picked earlier must stay selectable or the whole page becomes unsaveable.
+     *
+     * @return array<int, string>
+     */
+    private static function gridCategoryOptions(): array
+    {
+        // Memoised per request: Filament evaluates options() and the hydration hook for every block.
+        return app(GridCategoryOptions::class)->all();
+    }
+
+    /**
+     * Fill the keys of the `query` group that are missing (or blank where a blank is not a valid
+     * value), leaving everything the admin already chose untouched.
+     */
+    private static function fillGridQueryDefaults(Get $get, Set $set): void
+    {
+        $current = $get('query');
+        $current = is_array($current) && ! array_is_list($current) ? $current : [];
+
+        $defaults = [
+            'category_ids' => [],
+            'price_min' => null,
+            'price_max' => null,
+            'only_new' => false,
+            'new_days' => ServiceGridCriteria::DEFAULT_NEW_DAYS,
+            'only_promo' => false,
+            'only_featured' => false,
+            'only_in_stock' => false,
+            'sort' => ServiceGridCriteria::SORT_MANUAL,
+            'limit' => ServiceGridCriteria::DEFAULT_LIMIT,
+            'see_all_url' => null,
+            'see_all_label' => null,
+        ];
+
+        // Blank is "not set" only for the fields that cannot be blank.
+        foreach (['new_days', 'sort', 'limit'] as $required) {
+            if (($current[$required] ?? null) === null || $current[$required] === '') {
+                unset($current[$required]);
+            }
+        }
+
+        $set('query', $current + $defaults);
+    }
+
+    /**
+     * Fields of the `query` group of an automatic "Siatka treści" block. The JSON of the block becomes
+     * `{"mode":"query","query":{...}}`; the criteria are interpreted by ServiceGridCriteria, which
+     * treats the stored array as untrusted.
+     *
+     * @return array<int, \Filament\Schemas\Components\Component>
+     */
+    private static function contentGridQuerySchema(): array
+    {
+        return [
+            // Editor-only: how many stored category ids were dropped on load. Held in form state for the
+            // diagnostics below, never written to the saved block (dehydrated(false)).
+            Forms\Components\Hidden::make('categories_pruned')->dehydrated(false),
+
+            Section::make('Co pokazać')
+                ->description('Z jakiej części oferty ma pochodzić lista.')
+                ->icon('heroicon-o-magnifying-glass')
+                ->compact()
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    // Categories exist only for rentals. On load, ids of categories deleted since the block was
+                    // saved are dropped (they would fail the options check and block saving the whole page);
+                    // how many were dropped is shown in the diagnostics below.
+                    Forms\Components\Select::make('category_ids')
+                        ->label('Kategorie')
+                        ->multiple()
+                        ->searchable()
+                        ->options(fn () => self::gridCategoryOptions())
+                        ->placeholder('Wszystkie kategorie')
+                        ->helperText('Puste = wszystkie kategorie. Przy kilku wybranych produkt pasuje, gdy należy do którejkolwiek z nich.')
+                        ->columnSpanFull()
+                        ->live()
+                        ->visible(fn () => TenantFeature::currentTenant()?->supportsRentals() ?? false)
+                        ->afterStateHydrated(function (Forms\Components\Select $component, mixed $state, $set): void {
+                            $stored = is_array($state) ? array_values($state) : [];
+
+                            if ($stored === []) {
+                                if (! is_array($state)) {
+                                    $component->state([]);
+                                }
+
+                                return;
+                            }
+
+                            $existing = array_keys(self::gridCategoryOptions());
+                            $kept = array_values(array_filter($stored, fn ($id) => in_array((int) $id, $existing, true)));
+
+                            if (count($kept) !== count($stored)) {
+                                $component->state($kept);
+                                $set('categories_pruned', count($stored) - count($kept));
+                            } elseif (! is_array($state)) {
+                                $component->state([]);
+                            }
+                        }),
+
+                    Forms\Components\TextInput::make('price_min')
+                        ->label('Cena od (zł)')
+                        ->helperText('Wypożyczenia: cena za dobę. Puste = bez dolnej granicy.')
+                        ->numeric()
+                        ->minValue(0)
+                        ->live(onBlur: true)
+                        ->rules([fn (Get $get) => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                            $max = $get('price_max');
+                            if (is_numeric($value) && is_numeric($max) && (float) $value > (float) $max) {
+                                $fail('Cena „od" nie może być większa niż „do".');
+                            }
+                        }]),
+
+                    Forms\Components\TextInput::make('price_max')
+                        ->label('Cena do (zł)')
+                        ->helperText('Puste = bez górnej granicy. Produkty bez ceny lub „na zapytanie" są wtedy pomijane.')
+                        ->numeric()
+                        ->minValue(0)
+                        ->live(onBlur: true)
+                        // The same check on this field, so the error shows on - and disappears from - BOTH.
+                        ->rules([fn (Get $get) => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                            $min = $get('price_min');
+                            if (is_numeric($value) && is_numeric($min) && (float) $min > (float) $value) {
+                                $fail('Cena „do" nie może być mniejsza niż „od".');
+                            }
+                        }]),
+                ]),
+
+            Section::make('Zawęź')
+                ->description('Każdy włączony przełącznik zmniejsza listę — zostają tylko produkty spełniające wszystkie warunki naraz.')
+                ->icon('heroicon-o-funnel')
+                ->compact()
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    Group::make([
+                        Forms\Components\Toggle::make('only_new')
+                            ->label('Tylko nowe')
+                            ->helperText('Liczy się data publikacji produktu (a gdy jej brak - data dodania).')
+                            ->live(),
+
+                        Forms\Components\TextInput::make('new_days')
+                            ->label('Nowe = dodane w ostatnich … dniach')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(ServiceGridCriteria::MAX_NEW_DAYS)
+                            ->default(ServiceGridCriteria::DEFAULT_NEW_DAYS)
+                            ->live(onBlur: true)
+                            ->visible(fn (Get $get) => (bool) $get('only_new')),
+                    ]),
+
+                    Forms\Components\Toggle::make('only_promo')
+                        ->label('Tylko w promocji')
+                        ->helperText('Produkty przypisane do aktywnej, ważnej promocji (Promocje → Produkty objęte promocją).')
+                        ->live(),
+
+                    Forms\Components\Toggle::make('only_featured')
+                        ->label('Tylko polecane')
+                        ->helperText('Produkty z zaznaczonym „Polecane" w formularzu produktu.')
+                        ->live(),
+
+                    Forms\Components\Toggle::make('only_in_stock')
+                        ->label('Tylko produkty z ilością na stanie')
+                        ->helperText('Nie uwzględnia rezerwacji na wybrane daty.')
+                        ->live(),
+                ]),
+
+            Section::make('Kolejność i liczba')
+                ->description('Jak ułożyć produkty, ile ich pokazać i dokąd prowadzi link pod listą.')
+                ->icon('heroicon-o-bars-arrow-down')
+                ->compact()
+                ->columns(['default' => 1, 'sm' => 2])
+                ->schema([
+                    Forms\Components\Select::make('sort')
+                        ->label('Kolejność')
+                        ->options([
+                            ServiceGridCriteria::SORT_MANUAL => 'Ręczna kolejność produktów',
+                            ServiceGridCriteria::SORT_NEWEST => 'Najnowsze',
+                            ServiceGridCriteria::SORT_PRICE_ASC => 'Cena rosnąco',
+                            ServiceGridCriteria::SORT_PRICE_DESC => 'Cena malejąco',
+                            ServiceGridCriteria::SORT_POPULAR => 'Najczęściej zamawiane (ostatnie 90 dni)',
+                        ])
+                        ->default(ServiceGridCriteria::SORT_MANUAL)
+                        ->selectablePlaceholder(false)
+                        ->helperText('„Ręczna kolejność" = taka, jak na liście produktów.')
+                        ->live(),
+
+                    Forms\Components\TextInput::make('limit')
+                        ->label('Liczba produktów')
+                        ->numeric()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(ServiceGridCriteria::MAX_QUERY_ITEMS)
+                        ->default(ServiceGridCriteria::DEFAULT_LIMIT)
+                        ->required()
+                        ->helperText('Od 1 do '.ServiceGridCriteria::MAX_QUERY_ITEMS.' — tyle kart pokaże strona.')
+                        ->live(onBlur: true),
+
+                    self::linkField('see_all_url', 'Link „Zobacz wszystkie"')
+                        ->helperText('Pokazywany pod listą. Wpisz adres strony (https://…) albo ścieżkę, np. /wypozyczalnia.')
+                        ->columnSpanFull()
+                        ->live(onBlur: true),
+
+                    Forms\Components\TextInput::make('see_all_label')
+                        ->label('Podpis linku')
+                        ->placeholder('Zobacz wszystkie')
+                        ->helperText('Puste = „Zobacz wszystkie".')
+                        ->columnSpanFull()
+                        ->maxLength(ServiceGridCriteria::MAX_LABEL_LENGTH),
+                ]),
+        ];
+    }
+
+    /**
+     * The live read-out under the criteria: how many products match, where the list shrinks, what is
+     * missing in the data. It informs, it never blocks a save - and it must never break the editor, so
+     * any failure renders nothing.
+     */
+    private static function contentGridDiagnosis(): Html
+    {
+        return Html::make(function (Get $get) {
+            // First and cheapest check: a manual / non-product block costs nothing here.
+            if (! self::gridIsAutomatic($get)) {
+                return '';
+            }
+
+            $tenant = TenantFeature::currentTenant();
+
+            if ($tenant === null) {
+                return '';
+            }
+
+            try {
+                $state = $get('query');
+                $state = is_array($state) ? $state : [];
+
+                $diagnosis = app(ContentGridDiagnostics::class)->for(
+                    ServiceGridCriteria::fromBlockData($state),
+                    $tenant,
+                    (int) ($state['categories_pruned'] ?? 0),
+                );
+
+                return view('filament.content-grid.diagnosis', ['diagnosis' => $diagnosis]);
+            } catch (\Throwable $e) {
+                Log::warning('Content grid diagnostics failed: '.$e->getMessage());
+
+                return '';
+            }
+        })
+            ->visible(fn (Get $get) => self::gridIsAutomatic($get))
+            ->columnSpanFull();
     }
 
     /**
