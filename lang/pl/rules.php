@@ -20,6 +20,8 @@ return [
         'checksum' => 'Nieprawidłowy numer REGON (błąd sumy kontrolnej).',
     ],
     'logo_image' => [
+        'max_size' => 'Logo może mieć najwyżej :max, a ten plik jest większy. Wybierz mniejszy plik albo zmniejsz rozmiar tego i spróbuj ponownie.',
+        'unreadable' => 'Nie udało się odczytać tego pliku. Wybierz go jeszcze raz i zapisz ponownie.',
         'signature' => 'Logo musi być plikiem SVG albo prawdziwym obrazem PNG, WebP lub JPEG. Zawartość tego pliku nie pasuje do żadnego z tych typów.',
     ],
 ];

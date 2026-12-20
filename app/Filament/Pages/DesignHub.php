@@ -169,9 +169,9 @@ class DesignHub extends Page implements HasForms
                     ->visibility('public')
                     ->image()
                     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                    ->maxSize(1024)
+                    ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                     ->imagePreviewHeight('80')
-                    ->helperText('Logo dla nagłówka strony. SVG, PNG, WebP lub JPEG, max 1MB.')
+                    ->helperText('Logo dla nagłówka strony. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
                     ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => $this->processLogoUpload($file, $component->getStatePath())),
 
                 FileUpload::make('appearance.footer_logo')
@@ -181,9 +181,9 @@ class DesignHub extends Page implements HasForms
                     ->visibility('public')
                     ->image()
                     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                    ->maxSize(1024)
+                    ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                     ->imagePreviewHeight('80')
-                    ->helperText('Logo dla stopki strony. SVG, PNG, WebP lub JPEG, max 1MB.')
+                    ->helperText('Logo dla stopki strony. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
                     ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => $this->processLogoUpload($file, $component->getStatePath())),
 
                 TextInput::make('appearance.logo_alt')
