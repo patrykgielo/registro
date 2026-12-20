@@ -42,6 +42,7 @@ plugins:
             Purchase Process (funnel view): Proces zakupowy (widok lejka)
             Onboarding & Registration: Onboarding i rejestracja
             Admin Business Overview: Przegląd biznesowy administratora
+            Offer on the Website: Oferta na stronie
             Development: Rozwój
             Database Schema: Schemat bazy danych
             Status Machines: Maszyny stanów
@@ -115,6 +116,7 @@ nav:
       - Purchase Process (funnel view): business/purchase-process.md
       - Onboarding & Registration: business/onboarding-registration.md
       - Admin Business Overview: business/admin-business-overview.md
+      - Offer on the Website: business/oferta-na-stronie.md
   - Development:
       - Database Schema: architecture/database-schema.md
       - Status Machines: architecture/status-machines.md

@@ -35,6 +35,7 @@ co zmieniło się podczas migracji.
 | [Proces zakupowy (widok lejka)](purchase-process.md) | Pełny lejek sprzedażowy: katalog → strona produktu → checkout → P24 → potwierdzenie |
 | [Onboarding i rejestracja](onboarding-registration.md) | Kreator rejestracji firmy (nowy tenant), rejestracja klienta, role, trial/subskrypcja |
 | [Przegląd biznesowy dla administratora](admin-business-overview.md) | Co na co dzień robi administrator/pracownik: potwierdzanie, anulowanie, zwrot środków, zarządzanie kaucją |
+| [Oferta na stronie](oferta-na-stronie.md) | **Planowane (fazy 1-8).** Sekcje produktów dobierane regułą, linki z listy, kafle kategorii, zaufanie, rekomendacje, promocje z ceną |
 
 Surowe tabele referencyjne przejść stanów (state-transition) dla wszystkich
 encji (zamówienia, rezerwacje, wynajmy, koszyki, płatności) znajdziesz w
