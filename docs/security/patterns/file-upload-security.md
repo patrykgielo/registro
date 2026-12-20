@@ -545,7 +545,8 @@ at SettingsManager.php:315
 #### Layer 1: saveUploadedFileUsing() + SVG Sanitization
 
 ```php
-use App\Support\Media\SvgLogoSanitizer;
+use App\Support\Media\LogoUploadStorer;
+use Filament\Forms\Components\FileUpload;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 FileUpload::make('appearance.header_logo')
@@ -554,29 +555,21 @@ FileUpload::make('appearance.header_logo')
     ->visibility('public')
     ->image()
     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-    ->maxSize(1024)
-    ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-        $mimeType = $file->getMimeType();
-
-        // Raster magic bytes (PNG / JPEG / strict WebP): RasterImageSignature via LogoUploadStorer.
-        // NOT a bare "RIFF" prefix - WAV and AVI start with RIFF too. Rejection = ValidationException on the field.
-        // See app/docs/features/svg-logo-sanitization.md (the real code is LogoUploadStorer::store()).
-        if ($mimeType !== 'image/svg+xml' && RasterImageSignature::detect($file->getRealPath()) === null) {
-            throw ValidationException::withMessages(['data.appearance.header_logo' => __('rules.logo_image.signature')]);
-        }
-
-        // Store file
-        $path = $file->storePublicly('settings/logos', 'public');
-
-        // SVG Sanitization - CRITICAL for XSS prevention. Only via the shared class
-        // (app/docs/features/svg-logo-sanitization.md), never an inline Sanitizer.
-        if ($mimeType === 'image/svg+xml') {
-            app(SvgLogoSanitizer::class)->sanitizeStoredFile($path);
-        }
-
-        return $path;
-    }),
+    ->maxSize(LogoUploadStorer::MAX_KILOBYTES) // a browser hint only on settings pages
+    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
 ```
+
+`LogoUploadStorer::store()` is the server side of all of this, in one place:
+
+1. **Size** - at most `LogoUploadStorer::MAX_KILOBYTES` (1 MB, SVG included). A temp file that can no longer be
+   read (purged by Livewire, disk error) is refused on the field, not a 500.
+2. **Raster magic bytes** (PNG / JPEG / strict WebP) via `RasterImageSignature` - NOT a bare `RIFF` prefix, WAV and AVI
+   start with RIFF too.
+3. **Store**, then **SVG sanitisation** via the shared `SvgLogoSanitizer` (never an inline `Sanitizer`).
+
+Rejections are `ValidationException`s keyed to the field. The settings pages also call
+`ValidatesLogoUploads::assertLogoUploadsAcceptable()` before saving, so one bad logo stops the other from being stored.
+Details: `app/docs/features/svg-logo-sanitization.md`.
 
 #### Layer 2: extractFilePath() - Safe Array Access
 
@@ -653,7 +646,7 @@ private function validateFilePath(string $path): ?string
 - [x] ✅ File existence verification
 - [x] ✅ Use `reset()` not `$array[0]` for UUID-keyed arrays
 - [x] ✅ MIME type whitelist
-- [x] ✅ File size limit (1MB for logos)
+- [x] ✅ File size limit (1MB for logos, enforced server-side by `LogoUploadStorer::assertAcceptable()`)
 
 ### Required Package
 

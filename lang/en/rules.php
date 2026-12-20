@@ -16,6 +16,8 @@ return [
         'checksum' => 'Invalid REGON number (checksum error).',
     ],
     'logo_image' => [
+        'max_size' => 'The logo may be at most :max. This file is larger — reduce its size and upload it again.',
+        'unreadable' => 'This file could not be read. Choose it again and save once more.',
         'signature' => 'The logo must be an SVG file or a genuine PNG, WebP or JPEG image. The content of this file does not match any of these types.',
     ],
 ];

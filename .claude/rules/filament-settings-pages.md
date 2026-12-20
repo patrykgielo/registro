@@ -320,11 +320,14 @@ FileUpload::make('appearance.header_logo')
     ->visibility('public')
     ->image()
     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-    ->maxSize(1024)
+    ->maxSize(LogoUploadStorer::MAX_KILOBYTES) // ta sama liczba, którą sprawdza serwer
     ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
 ```
 
-`LogoUploadStorer` robi check sygnatury -> zapis -> `SvgLogoSanitizer` (jedno miejsce). Reguły na `FileUpload`
+`LogoUploadStorer` robi limit rozmiaru -> check sygnatury -> zapis -> `SvgLogoSanitizer` (jedno miejsce).
+`->maxSize()` na tych stronach to tylko podpowiedź dla przeglądarki — serwer pilnuje limitu w `assertAcceptable()`,
+więc w `->maxSize()` pola logo zawsze stała `LogoUploadStorer::MAX_KILOBYTES`, nigdy liczba; podpowiedź pod polem
+(`->helperText()`) też z `LogoUploadStorer::maxSizeLabel()`, nie „max 1MB" na sztywno. Reguły na `FileUpload`
 (`->rules()`) NIE biegną na tych stronach (nikt nie waliduje schematu) — nie dodawaj ich, to martwy kod. Strona woła
 `assertLogoUploadsAcceptable()` (`ValidatesLogoUploads`) PRZED `saveSettingsGroup()`. **Nowe pole logo trzeba dopisać
 do zahardkodowanej listy ścieżek w `ValidatesLogoUploads`** (celowo nie wyliczana dynamicznie). Szczegóły: `app/docs/features/svg-logo-sanitization.md`.

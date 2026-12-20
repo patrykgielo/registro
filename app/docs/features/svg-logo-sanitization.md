@@ -55,7 +55,7 @@ returned `''` and an empty file was kept). Real uploads never hit it: a 0-byte f
   - `tests/Feature/Security/SvgLogoSanitizerTest.php`: the class contract (reject list incl. empty,
     delete on reject, disk argument) + DesignHub spy.
 
-## Raster signature check (PNG / WebP / JPEG)
+## Size limit and raster signature check (PNG / WebP / JPEG)
 
 In front of the sanitiser, one shared implementation (it used to be copied into the same three callers):
 
@@ -63,7 +63,7 @@ In front of the sanitiser, one shared implementation (it used to be copied into 
 |---|---|
 | `App\Support\Media\RasterImageSignature::detect($path)` | magic bytes: PNG, JPEG, WebP strict (`RIFF` + 4 bytes + `WEBP`; a bare `RIFF` is also WAV/AVI). Returns `png`/`webp`/`jpeg`/`null` |
 | `App\Rules\LogoImageSignature` | the one decision (`accepts()`), also a `ValidationRule`; message `rules.logo_image.signature` (pl + en). Judges only an uploaded file; SVG (by MIME) and stored string paths pass. NOT attached to the page `FileUpload`s (see below) |
-| `App\Support\Media\LogoUploadStorer::store($file, $statePath)` | check -> `storePublicly('settings/logos','public')` -> SVG sanitise. Rejection = `ValidationException` keyed to `$statePath`; an SVG the sanitiser refuses is still `\Exception(REJECTED_MESSAGE)` |
+| `App\Support\Media\LogoUploadStorer::store($file, $statePath)` | `assertAcceptable()` (size first, then signature) -> `storePublicly('settings/logos','public')` -> SVG sanitise. Size limit = `LogoUploadStorer::MAX_KILOBYTES` (1024), message `rules.logo_image.max_size` (pl + en, limit interpolated via `maxSizeLabel()`), SVG included. A size read that throws (temp file purged by Livewire after 24 h, disk error) fails closed with `rules.logo_image.unreadable` on the field, not a 500. Rejection = `ValidationException` keyed to `$statePath`; an SVG the sanitiser refuses is still `\Exception(REJECTED_MESSAGE)` |
 | `App\Filament\Traits\ValidatesLogoUploads::assertLogoUploadsAcceptable()` | page-level pre-check, called FIRST in `saveAppearanceSettings()` / `saveBrandIdentitySettings()` |
 
 Why the pre-check exists: these pages never validate their schema, so a rule on a `FileUpload`
@@ -74,7 +74,21 @@ Why the pre-check exists: these pages never validate their schema, so a rule on 
 `livewire.temporary_file_upload.rules`. `saveSettingsGroup()` uses per-field `getState()` and stores every
 pending upload (`callBeforeStateDehydrated()`) before validating anything, so without the pre-check a rejected
 footer logo would leave the header logo already stored. The same applies to `maxSize()` / `acceptedFileTypes()`:
-client-side hints on these pages.
+client-side hints on these pages. That is why the server enforces the size itself: `LogoUploadStorer::MAX_KILOBYTES`
+is the one number, used by all four `->maxSize(...)` calls, their helper texts (`maxSizeLabel()`) and by
+`assertAcceptable()` (Laravel `max:` semantics:
+exactly 1 MiB passes, one byte more is refused). Size is checked before the header is read, so a file that is both
+too big and the wrong type gets the size message. Never write a literal in `->maxSize()` on a logo field: the client
+limit would drift from the server one. Without this check the only server cap was Livewire's 12 MB temp-upload rule.
+The browser side (FilePond) may count a kilobyte as 1000 bytes, so it can refuse slightly earlier than the server -
+the safe direction; the shared constant guarantees the same configured limit, not the same byte count.
+
+Tests: `tests/Feature/Media/LogoUploadStorerSizeLimitTest.php` (byte-exact boundary, SVG, order),
+`tests/Feature/Media/LogoUploadStorerTemporaryFileTest.php` (real `TemporaryUploadedFile` size read from the temp
+disk, missing temp file -> `unreadable`) and `tests/Feature/Filament/LogoSizeLimitPagesTest.php`
+(both pages x both fields, sibling not stored, wiring of `maxSize` and helper texts). In Livewire tests
+`getSize()`/`getMimeType()` are parsed from the fake filename, so page tests prove the wiring, not the disk read;
+signature cases: `tests/Feature/Filament/LogoImageSignaturePagesTest.php`.
 
 `ImageInspector` (catalog importer) was not reused: it takes downloaded bytes, enforces size/dimension caps
 (32 px minimum) and throws catalog exceptions.
