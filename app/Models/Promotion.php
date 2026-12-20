@@ -7,12 +7,14 @@ namespace App\Models;
 use App\Enums\PageLayout;
 use App\Traits\BelongsToOrganization;
 use App\Traits\NormalizesEmptyJsonToNull;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
 
 class Promotion extends Model
 {
-    use BelongsToOrganization, NormalizesEmptyJsonToNull;
+    use BelongsToOrganization, HasFactory, NormalizesEmptyJsonToNull;
 
     protected $fillable = [
         'organization_id',
@@ -69,6 +71,16 @@ class Promotion extends Model
                 $promotion->slug = Str::slug($promotion->title);
             }
         });
+    }
+
+    /**
+     * Products this promotion covers. Only products - no price or discount lives here.
+     *
+     * @return BelongsToMany<Service, $this>
+     */
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Service::class, 'promotion_service');
     }
 
     /**

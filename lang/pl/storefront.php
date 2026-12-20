@@ -72,6 +72,7 @@ return [
     ],
     'cms' => [
         'view_details' => 'Zobacz szczegóły',
+        'see_all' => 'Zobacz wszystkie',
         'promo_cta' => 'Skorzystaj z tej promocji już dziś!',
         'book_visit' => 'Umów wizytę',
         'promo_badge' => 'PROMOCJA',

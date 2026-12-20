@@ -846,3 +846,12 @@ obcięcie danych).
 **Dodając trait do istniejącego modelu:** sprawdź `SELECT COUNT(*) WHERE organization_id IS NULL`,
 znajdź wszystkie miejsca `::create()`, i dopisz migrację backfill. Kolumna w migracji ≠ kolumna
 wypełniana.
+
+## Surowe podzapytania nie dziedziczą scope'u tenanta (Faza 1 oferty, 2026-12-20)
+
+`DB::table('orders')` / `leftJoinSub(DB::table(...))` / `whereRaw('EXISTS (SELECT … FROM tabela …)')` **omijają**
+`BelongsToOrganization` — a poza HTTP (konsola, kolejka) nie działa on także na modelach. Każde takie
+podzapytanie niesie własne `organization_id = :org`. Wzorzec: `ServiceGridQuery::joinPopularity()` (zamówienia
+i rezerwacje), `ContentGridDiagnostics::promotionHints()`. Tabela pośrednia bez `organization_id`
+(`promotion_service`) jest bezpieczna tylko dzięki warunkom po obu stronach (`promotions.organization_id` ORAZ
+`services.organization_id`) i walidacji formularza; test integralności wstawia cross-tenant wiersz surowym SQL.

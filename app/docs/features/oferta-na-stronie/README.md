@@ -4,7 +4,7 @@ Jak właściciel firmy pokazuje ofertę na stronie: bloki CMS z produktami, link
 karta produktu, zaufanie, rekomendacje i promocje. Opis biznesowy (pl/en):
 [`docs/business/oferta-na-stronie.md`](../../../../docs/business/oferta-na-stronie.md).
 
-**Status:** 🟡 Faza 0 wdrożona (PR w review), Faza 1 w przygotowaniu. Źródło: konfiguracja strony
+**Status:** 🟡 Faza 0 wdrożona (PR w review), Faza 1 (kroki 1.1–1.8) zaimplementowana na gałęzi `feature/offer-phase1-algorithmic-sections` — czeka na review, walidację w Chrome i dokument biznesowy. Źródło: konfiguracja strony
 głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożyczalni
 (`astro-figma-prototype/design/claude/`, październik 2026).
 
@@ -13,7 +13,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | Faza | Dokument | Zakres | Status |
 |---|---|---|---|
 | 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | 🟡 wdrożona, PR do `develop` |
-| 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | 🔵 zaplanowana — **najwyższy priorytet** |
+| 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | 🟡 zaimplementowana (kroki 1.1–1.8), opis: [sekcje-algorytmiczne.md](sekcje-algorytmiczne.md) |
 | 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) | pole linku z autosugestią, pozycje menu typu link | 🔵 zaplanowana |
 | 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta, analiza adresów panelu i sklepu | 🔵 zaplanowana — wymaga decyzji o adresach |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
@@ -65,3 +65,10 @@ z podzadaniami „N.M …").
   Code review → poprawki (adresy z polskimi znakami, osłona linku w CTA na stronie produktu,
   test liczby zapytań niezależny od silnika) → security review (bez uwag do zmian; trzy błędy
   istniejące wcześniej trafiły do ClickUp) → ponowne code review.
+- **Faza 1** — gałąź `feature/offer-phase1-algorithmic-sections` (na bazie Fazy 0). Code review →
+  poprawki (domyślne wartości kryteriów po przełączeniu trybu — znalezione w Chrome; koszt
+  zapytań w edytorze; indeksy pod popularność; drobne) → security review (bez uwag krytycznych,
+  wysokich i średnich; trzy utwardzenia wprowadzone, cache popularności i leniwa diagnostyka
+  odłożone do ClickUp jako 1.9 i 1.10) → ponowne code review.
+  Walidacja w przeglądarce na kopii bazy w tymczasowym kontenerze (bez zapisu do bazy deweloperskiej) — opis w
+  [sekcje-algorytmiczne.md](sekcje-algorytmiczne.md).

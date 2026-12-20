@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -184,6 +185,17 @@ class Service extends Model
         return $this->hasMany(ServiceUnit::class);
     }
 
+    /**
+     * Promotions covering this product (offer phase 1: marks products, carries no price).
+     * The pivot has no organization_id - see the migration for how tenant integrity is kept.
+     *
+     * @return BelongsToMany<Promotion, $this>
+     */
+    public function promotions(): BelongsToMany
+    {
+        return $this->belongsToMany(Promotion::class, 'promotion_service');
+    }
+
     // Scopes
 
     public function scopeActive($query)
@@ -230,6 +242,26 @@ class Service extends Model
     }
 
     /**
+     * Scope: the seller's own "Polecane" pick (`is_popular`).
+     */
+    public function scopeFeatured($query)
+    {
+        return $query->where('services.is_popular', true);
+    }
+
+    /**
+     * Scope: covered by at least one promotion that is switched on and inside its dates.
+     * The tenant is explicit on the promotion side: this scope is also used outside HTTP, where the
+     * model's global tenant scope does nothing.
+     */
+    public function scopeOnPromotion($query, int $organizationId)
+    {
+        return $query->whereHas('promotions', fn ($promotion) => $promotion
+            ->where('promotions.organization_id', $organizationId)
+            ->activeAndValid());
+    }
+
+    /**
      * Scope: Services that are rentable items (service_type = item_rental)
      */
     public function scopeRentable($query)
@@ -248,6 +280,12 @@ class Service extends Model
     /**
      * Scope: Filter by ServiceQueryParams — WP_Query equivalent for services.
      * Composes with existing scopes; caller must chain ->get() or ->paginate().
+     *
+     * @deprecated Not used anywhere and not safe for the public site: it gates on active() instead of
+     *             visibleOnSite() (it would list unpublished time_slot services) and orders by
+     *             `price_per_day, price`, which mixes the two service types. The automatic "Siatka
+     *             treści" block uses App\Support\ContentGrid\ServiceGridQuery. Kept only because
+     *             ServiceScopeFilterByTest pins it; delete both together.
      */
     public function scopeFilterBy(Builder $query, ServiceQueryParams $params): Builder
     {

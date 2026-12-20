@@ -144,4 +144,24 @@ class ContentGridResolverTest extends TestCase
         $this->assertEquals($l1->id, $items[1]->id);
         $this->assertEquals($l2->id, $items[2]->id);
     }
+
+    public function test_the_services_type_is_called_produkty_for_a_pure_rental_tenant(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+
+        $this->assertSame('Produkty', ContentGridResolver::availableContentTypes($org)['services']);
+        $this->assertTrue($org->usesRentalTerminology());
+    }
+
+    public function test_the_services_type_stays_uslugi_for_other_tenants(): void
+    {
+        $both = Organization::factory()->create(['booking_type' => 'both', 'industry' => null]);
+        $slots = Organization::factory()->autoDetailing()->create();
+
+        $this->assertSame('Usługi', ContentGridResolver::availableContentTypes($both)['services']);
+        $this->assertSame('Usługi', ContentGridResolver::availableContentTypes($slots)['services']);
+        $this->assertSame('Usługi', ContentGridResolver::availableContentTypes(null)['services']);
+        $this->assertFalse($both->usesRentalTerminology());
+        $this->assertFalse($slots->usesRentalTerminology());
+    }
 }

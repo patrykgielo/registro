@@ -71,7 +71,7 @@ class ServiceResource extends BaseResource
      */
     private static function isPureRentalTenant(): bool
     {
-        return TenantFeature::currentTenant()?->booking_type === 'item_rental';
+        return TenantFeature::currentTenant()?->usesRentalTerminology() ?? false;
     }
 
     public static function getModelLabel(): string

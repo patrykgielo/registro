@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: PLANNED (phases 1–8).** This page describes how a business owner will build a site
+> **Status: phases 0–1 ready to ship, phases 2–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -16,14 +16,19 @@ You assemble the homepage in the admin panel: **Pages → homepage → blocks**.
 include Hero, Feature list (advantages, "How it works"), Content grid (products, branches, posts,
 promotions) and CTA Banner. In the product grid you pick specific products from a list.
 
-After adding a new product, add it to the grid if it should appear on the homepage. Algorithmic
-sections (below) take that step off your hands.
+In "Manual" mode, after adding a new product add it to the grid if it should appear on the
+homepage. "Automatic" mode (below) takes that step off your hands.
+
+In buttons (Hero, CTA, CTA Banner) you enter a path within the site, e.g. `/wypozyczalnia`, or a
+full external address. A path works the same on the test and production site. On product cards you
+highlight chosen items with the **"Featured"** ("Polecane") toggle on the product
+(SEO and conversion → Highlight on the list).
 
 ## 1. Algorithmic sections — products chosen by a rule
 
-> **Status: PLANNED (Phase 1)** — top priority.
+> **Status: READY TO SHIP (Phase 1).**
 
-In the product grid block you choose the **"By rule"** mode instead of "Picked by hand" and set:
+In the **Content grid** block (content type: Products) you choose **Selection → "Automatic — by criteria"** and set:
 
 | Rule | Example | Where the data comes from |
 |---|---|---|

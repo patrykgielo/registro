@@ -1,10 +1,11 @@
 @props(['data' => []])
 
 @php
+    use App\Support\Cms\LinkTarget;
     use App\Support\ContentGridResolver;
+    use App\Support\Rental\TileAvailability;
 
     $contentType = $data['content_type'] ?? 'services';
-    $contentItemIds = $data['content_items'] ?? [];
     $heading = $data['heading'] ?? '';
     $subheading = $data['subheading'] ?? '';
 
@@ -31,8 +32,13 @@
         }
     }
 
-    // Fetch content items in specified order via centralized resolver
-    $items = ContentGridResolver::resolveItems($contentType, $contentItemIds);
+    // Manual picks (content_items) or automatic criteria (mode=query) - one entry point, one visibility gate
+    $items = ContentGridResolver::resolve($contentType, $data);
+    $queryCriteria = ContentGridResolver::queryCriteria($contentType, $data);
+
+    // Stock badge per tile: ONE bulk call for the whole grid (a tile renders once per card, so a
+    // query inside it would be an N+1). Same numbers as the catalogue and the product page.
+    $tileAvailability = $contentType === 'services' ? app(TileAvailability::class)->for($items) : [];
 
     // Detect if background is dark (luminance calculation per WCAG)
     $isColorDark = function (string $hex): bool {
@@ -87,7 +93,7 @@
     <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
         @foreach($items as $item)
             @if($contentType === 'services')
-                <x-ios.service-card :service="$item" :variant="$serviceCardVariant" />
+                <x-ios.service-card :service="$item" :variant="$serviceCardVariant" :available-quantity="$tileAvailability[$item->id] ?? null" />
             @elseif($contentType === 'locations')
                 {{-- Has no detail route (out of Faza 1 scope) — own card, not x-cms.card --}}
                 <x-ios.location-card :location="$item" :dark="$isDark" />
@@ -105,5 +111,14 @@
             @endif
         @endforeach
     </x-cms.columns-grid>
+
+    @if($queryCriteria?->seeAllUrl)
+        <div class="mt-12 text-center">
+            <a href="{{ LinkTarget::href($queryCriteria->seeAllUrl) }}"
+               class="{{ $isDark ? 'inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/40 px-8 py-3 text-base font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white' : 'inline-flex min-h-[44px] items-center justify-center rounded-full border border-gray-300 px-8 py-3 text-base font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900' }}">
+                {{ $queryCriteria->seeAllLabel ?? __('storefront.cms.see_all') }}
+            </a>
+        </div>
+    @endif
 </x-blocks.partials.section-wrapper>
 @endif

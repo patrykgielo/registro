@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: PLANOWANE (fazy 1–8).** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 gotowe do wdrożenia, fazy 2–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -16,14 +16,19 @@ Stronę główną składasz w panelu: **Strony → strona główna → bloki**. 
 Hero, Lista funkcji (przewagi, „Jak to działa"), Siatka treści (produkty, oddziały, wpisy,
 promocje), CTA Banner. W siatce produktów wskazujesz konkretne produkty z listy.
 
-Po dodaniu nowego produktu dopisz go do siatki, jeśli ma się pojawić na stronie głównej.
-Sekcje algorytmiczne (niżej) zdejmą z Ciebie ten krok.
+W trybie „Ręcznie" po dodaniu nowego produktu dopisz go do siatki, jeśli ma się pojawić na stronie
+głównej. Tryb „Automatycznie" (niżej) zdejmuje z Ciebie ten krok.
+
+W przyciskach (Hero, CTA, CTA Banner) wpisujesz ścieżkę w obrębie strony, np. `/wypozyczalnia`,
+albo pełny adres zewnętrzny. Ścieżka działa tak samo na stronie testowej i produkcyjnej.
+Na kartach produktów wyróżniasz wybrane pozycje przełącznikiem **„Polecane"** w produkcie
+(SEO i konwersja → Wyróżnienie na liście).
 
 ## 1. Sekcje algorytmiczne — produkty dobierane regułą
 
-> **Status: PLANOWANE (Faza 1)** — najwyższy priorytet.
+> **Status: GOTOWE DO WDROŻENIA (Faza 1).**
 
-W bloku siatki produktów wybierasz tryb **„Według reguły"** zamiast „Wybrane ręcznie" i ustawiasz:
+W bloku **Siatka treści** (typ treści: Produkty) wybierasz **Sposób wyboru → „Automatycznie — według kryteriów"** i ustawiasz:
 
 | Reguła | Przykład | Skąd system bierze dane |
 |---|---|---|

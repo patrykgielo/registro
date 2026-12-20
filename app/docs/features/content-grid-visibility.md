@@ -84,3 +84,11 @@ nie trafia na stronę, dopóki nie stanie się widoczna.
 
 Test renderuje dwa żądania w jednym teście: `LocationContext` jest `scoped`, więc przed drugim żądaniem
 trzeba `$this->app->forgetScopedInstances()` (php-fpm buduje kontener od nowa; aplikacja testowa nie).
+
+## Tryb automatyczny (`mode = query`, Faza 1 oferty)
+
+Blok `services` z `mode = query` bierze produkty z `ServiceGridQuery`, którego baza to **dokładnie**
+`Service::visibleOnSite()` (plus jawne `organization_id`) — ta sama bramka co `visibleQuery('services')`. Niezmiennik
+„dezaktywowany produkt nie może się wyrenderować" obowiązuje więc w obu trybach; test
+`ContentGridQueryModeTest::test_a_deactivated_product_disappears_and_comes_back_on_activation`. Szczegóły:
+[oferta-na-stronie/sekcje-algorytmiczne.md](oferta-na-stronie/sekcje-algorytmiczne.md).
