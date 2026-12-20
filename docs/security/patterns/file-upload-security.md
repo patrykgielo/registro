@@ -558,24 +558,11 @@ FileUpload::make('appearance.header_logo')
     ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
         $mimeType = $file->getMimeType();
 
-        // Magic bytes validation for raster images
-        if ($mimeType !== 'image/svg+xml') {
-            $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-            $validSignatures = [
-                "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                "RIFF",                      // WebP
-                "\xFF\xD8\xFF",              // JPEG
-            ];
-            $isValid = false;
-            foreach ($validSignatures as $signature) {
-                if (str_starts_with($magicBytes, $signature)) {
-                    $isValid = true;
-                    break;
-                }
-            }
-            if (!$isValid) {
-                throw new \Exception('Invalid image format');
-            }
+        // Raster magic bytes (PNG / JPEG / strict WebP): RasterImageSignature via LogoUploadStorer.
+        // NOT a bare "RIFF" prefix - WAV and AVI start with RIFF too. Rejection = ValidationException on the field.
+        // See app/docs/features/svg-logo-sanitization.md (the real code is LogoUploadStorer::store()).
+        if ($mimeType !== 'image/svg+xml' && RasterImageSignature::detect($file->getRealPath()) === null) {
+            throw ValidationException::withMessages(['data.appearance.header_logo' => __('rules.logo_image.signature')]);
         }
 
         // Store file

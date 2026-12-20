@@ -15,4 +15,7 @@ return [
         'length' => 'REGON musi składać się z 9 lub 14 cyfr.',
         'checksum' => 'Nieprawidłowy numer REGON (błąd sumy kontrolnej).',
     ],
+    'logo_image' => [
+        'signature' => 'Logo musi być plikiem SVG albo prawdziwym obrazem PNG, WebP lub JPEG. Zawartość tego pliku nie pasuje do żadnego z tych typów.',
+    ],
 ];

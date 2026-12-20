@@ -111,14 +111,10 @@ private function validateFilePath(string $path): ?string
 
 ### Magic Bytes Validation
 
-```php
-$magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-$validSignatures = [
-    "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-    "RIFF",                      // WebP
-    "\xFF\xD8\xFF",              // JPEG
-];
-```
+Logo uploads: `App\Support\Media\RasterImageSignature::detect()` (PNG / JPEG / strict WebP) via
+`LogoUploadStorer::store()` — never copy a signature list into a new caller. A bare `RIFF` prefix is NOT WebP
+(WAV and AVI also start with `RIFF`); WebP is `RIFF` + 4 size bytes + `WEBP` at offset 8. Rejection is a
+`ValidationException` keyed to the field, not `\Exception`. See `app/docs/features/svg-logo-sanitization.md`.
 
 ## OWASP Top 10 Checklist
 

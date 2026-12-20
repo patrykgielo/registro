@@ -6,13 +6,14 @@ namespace App\Filament\Pages;
 
 use App\Enums\OrganizationLifecycleState;
 use App\Filament\Traits\HasGroupedSettings;
+use App\Filament\Traits\ValidatesLogoUploads;
 use App\Models\Organization;
 use App\Models\OrganizationLifecycleLog;
 use App\Models\Page as PageModel;
 use App\Notifications\OrganizationClosureRequestedNotification;
 use App\Notifications\OrganizationClosureWithdrawnNotification;
 use App\Services\Sms\SmsService;
-use App\Support\Media\SvgLogoSanitizer;
+use App\Support\Media\LogoUploadStorer;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
@@ -49,6 +50,7 @@ class SystemSettings extends Page implements HasForms
 {
     use HasGroupedSettings;
     use InteractsWithForms;
+    use ValidatesLogoUploads;
 
     /**
      * Per-request memo for the current tenant's Organization, used by the
@@ -703,41 +705,7 @@ class SystemSettings extends Page implements HasForms
                             ->maxSize(1024)
                             ->imagePreviewHeight('80')
                             ->helperText('Logo dla nagłówka. SVG, PNG, WebP lub JPEG, max 1MB.')
-                            ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-                                $mimeType = $file->getMimeType();
-
-                                // Validate magic bytes for raster images
-                                if ($mimeType !== 'image/svg+xml') {
-                                    $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-                                    $validSignatures = [
-                                        "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                                        'RIFF',                      // WebP
-                                        "\xFF\xD8\xFF",              // JPEG
-                                    ];
-
-                                    $isValid = false;
-                                    foreach ($validSignatures as $signature) {
-                                        if (str_starts_with($magicBytes, $signature)) {
-                                            $isValid = true;
-                                            break;
-                                        }
-                                    }
-
-                                    if (! $isValid) {
-                                        throw new \Exception('Invalid image format');
-                                    }
-                                }
-
-                                // Store file
-                                $path = $file->storePublicly('settings/logos', 'public');
-
-                                // Sanitize SVG to prevent XSS
-                                if ($mimeType === 'image/svg+xml') {
-                                    app(SvgLogoSanitizer::class)->sanitizeStoredFile($path);
-                                }
-
-                                return $path;
-                            }),
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
                     ]),
 
                 Section::make('Footer')
@@ -753,41 +721,7 @@ class SystemSettings extends Page implements HasForms
                             ->maxSize(1024)
                             ->imagePreviewHeight('80')
                             ->helperText('Logo dla stopki. SVG, PNG, WebP lub JPEG, max 1MB.')
-                            ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-                                $mimeType = $file->getMimeType();
-
-                                // Validate magic bytes for raster images
-                                if ($mimeType !== 'image/svg+xml') {
-                                    $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-                                    $validSignatures = [
-                                        "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                                        'RIFF',                      // WebP
-                                        "\xFF\xD8\xFF",              // JPEG
-                                    ];
-
-                                    $isValid = false;
-                                    foreach ($validSignatures as $signature) {
-                                        if (str_starts_with($magicBytes, $signature)) {
-                                            $isValid = true;
-                                            break;
-                                        }
-                                    }
-
-                                    if (! $isValid) {
-                                        throw new \Exception('Invalid image format');
-                                    }
-                                }
-
-                                // Store file
-                                $path = $file->storePublicly('settings/logos', 'public');
-
-                                // Sanitize SVG to prevent XSS
-                                if ($mimeType === 'image/svg+xml') {
-                                    app(SvgLogoSanitizer::class)->sanitizeStoredFile($path);
-                                }
-
-                                return $path;
-                            }),
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
                     ]),
 
                 Section::make('Tekst alternatywny')
@@ -1330,6 +1264,8 @@ class SystemSettings extends Page implements HasForms
      */
     public function saveAppearanceSettings(): void
     {
+        // Before saveSettingsGroup() stores any pending upload: a bad logo must not leave the other one stored.
+        $this->assertLogoUploadsAcceptable();
         $this->saveSettingsGroup('appearance');
     }
 

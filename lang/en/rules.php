@@ -15,4 +15,7 @@ return [
         'length' => 'REGON must consist of 9 or 14 digits.',
         'checksum' => 'Invalid REGON number (checksum error).',
     ],
+    'logo_image' => [
+        'signature' => 'The logo must be an SVG file or a genuine PNG, WebP or JPEG image. The content of this file does not match any of these types.',
+    ],
 ];
