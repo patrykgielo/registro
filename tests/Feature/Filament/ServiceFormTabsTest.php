@@ -47,7 +47,7 @@ class ServiceFormTabsTest extends TestCase
         // Stage 3: renamed per the approved mockup; the fixture rental has no blocks, hence "(0)".
         // Stage A: Krótki opis and Co zawiera usługa moved here.
         'Treść' => ['Krótki opis', 'Opis produktu', 'Zaawansowane bloki (0)', 'Co zawiera usługa'],
-        'SEO i konwersja' => ['SEO i publikacja', 'Optymalizacja konwersji'],
+        'SEO i konwersja' => ['SEO i publikacja', 'Wyróżnienie na liście'],
     ];
 
     protected function setUp(): void
@@ -268,7 +268,7 @@ class ServiceFormTabsTest extends TestCase
             'Cena i magazyn' => ['price_per_day', 'price_per_day_long', 'deposit_amount', 'price_on_request', 'quantity_total', 'rental_category_id', 'brand'],
             'Specyfikacja' => ['metadata.specs'],
             'Treść' => ['excerpt', 'body', 'content', 'features'],
-            'SEO i konwersja' => ['meta_title', 'published_at', 'average_rating', 'is_popular'],
+            'SEO i konwersja' => ['meta_title', 'published_at', 'area_served', 'is_popular'],
         ];
 
         foreach ($expected as $label => $fields) {

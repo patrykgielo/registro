@@ -356,13 +356,13 @@ class ServiceFormFieldMovesTest extends TestCase
         $this->assertSame('Do 4 punktów z ✓ na kafelku produktu na liście.', (string) $sections[3]->getDescription());
     }
 
-    public function test_features_left_the_seo_tab_and_the_conversion_section_keeps_the_rest(): void
+    public function test_features_left_the_seo_tab_and_the_highlight_section_keeps_the_rest(): void
     {
         $tab = $this->allTabs($this->openEdit($this->rentalService()))['SEO i konwersja'];
 
-        $this->assertSame(['SEO i publikacja', 'Optymalizacja konwersji'], $this->sectionHeadingsIn($tab));
+        $this->assertSame(['SEO i publikacja', 'Wyróżnienie na liście'], $this->sectionHeadingsIn($tab));
         $this->assertEqualsCanonicalizing(
-            ['meta_title', 'meta_description', 'area_served', 'published_at', 'average_rating', 'total_reviews', 'is_popular', 'booking_count_week'],
+            ['meta_title', 'meta_description', 'area_served', 'published_at', 'is_popular'],
             $this->fieldNamesIn($tab),
         );
     }

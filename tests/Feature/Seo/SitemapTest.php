@@ -9,6 +9,8 @@ use App\Models\Organization;
 use App\Models\Page;
 use App\Models\PortfolioItem;
 use App\Models\Post;
+use App\Models\Promotion;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -168,5 +170,134 @@ class SitemapTest extends TestCase
         }
 
         $this->assertEmpty(array_intersect($locsA, $locsB));
+    }
+
+    private function rentalTenant(string $slug): Organization
+    {
+        return Organization::create([
+            'name' => ucfirst($slug).' Rental',
+            'slug' => $slug,
+            'booking_type' => 'item_rental',
+            'owner_id' => User::factory()->create()->id,
+        ]);
+    }
+
+    private function rentalProduct(Organization $org, RentalCategory $category, string $slug, bool $active = true): Service
+    {
+        return Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+            'slug' => $slug,
+            'is_active' => $active,
+        ]);
+    }
+
+    private function category(Organization $org, string $slug, bool $active = true): RentalCategory
+    {
+        return RentalCategory::create([
+            'organization_id' => $org->id,
+            'name' => $slug,
+            'slug' => $slug,
+            'is_active' => $active,
+        ]);
+    }
+
+    /** @return array<int, string> */
+    private function locsOf(Organization $org): array
+    {
+        return $this->extractLocs($this->get("http://{$org->slug}.registro.local/sitemap.xml")->getContent());
+    }
+
+    public function test_sitemap_lists_the_catalogue_indexes_categories_and_promotions_of_a_rental_tenant(): void
+    {
+        $org = $this->rentalTenant('wypo');
+        $full = $this->category($org, 'elektronarzedzia');
+        $this->rentalProduct($org, $full, 'mlot');
+        $this->category($org, 'pusta');
+        $this->category($org, 'wylaczona', active: false);
+        $this->rentalProduct($org, $this->category($org, 'wylaczona-z-produktem', active: false), 'wiertarka');
+
+        $locs = $this->locsOf($org);
+        $base = "http://{$org->slug}.registro.local";
+
+        $this->assertContains("{$base}/uslugi", $locs);
+        $this->assertContains("{$base}/wypozyczalnia", $locs);
+        $this->assertContains("{$base}/wypozyczalnia/elektronarzedzia", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia/pusta", $locs, 'an empty category is a thin page');
+        $this->assertNotContains("{$base}/wypozyczalnia/wylaczona", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia/wylaczona-z-produktem", $locs, 'showCategory 404s an inactive category');
+    }
+
+    public function test_sitemap_omits_the_indexes_when_the_catalogue_is_empty(): void
+    {
+        $org = $this->rentalTenant('pusty');
+        $this->category($org, 'bez-produktow');
+        $this->rentalProduct($org, $this->category($org, 'z-nieaktywnym'), 'wylaczony', active: false);
+
+        $locs = $this->locsOf($org);
+        $base = "http://{$org->slug}.registro.local";
+
+        $this->assertNotContains("{$base}/uslugi", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia/bez-produktow", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia/z-nieaktywnym", $locs);
+    }
+
+    public function test_a_time_slot_tenant_gets_the_services_index_but_never_the_rental_catalogue(): void
+    {
+        $org = $this->createTenantWithContent('salon');
+
+        $locs = $this->locsOf($org);
+        $base = "http://{$org->slug}.registro.local";
+
+        $this->assertContains("{$base}/uslugi", $locs);
+        $this->assertNotContains("{$base}/wypozyczalnia", $locs);
+    }
+
+    public function test_sitemap_lists_only_active_and_currently_valid_promotions(): void
+    {
+        $org = $this->rentalTenant('promo');
+        $make = fn (string $slug, array $state): Promotion => Promotion::create(['organization_id' => $org->id, 'title' => $slug, 'slug' => $slug] + $state);
+
+        $make('aktualna', ['active' => true, 'valid_from' => now()->subDay(), 'valid_until' => now()->addDay()]);
+        $make('bezterminowa', ['active' => true]);
+        $make('wygasla', ['active' => true, 'valid_until' => now()->subDay()]);
+        $make('przyszla', ['active' => true, 'valid_from' => now()->addDay()]);
+        $make('wylaczona', ['active' => false]);
+
+        $locs = $this->locsOf($org);
+        $base = "http://{$org->slug}.registro.local";
+
+        $this->assertContains("{$base}/promocje/aktualna", $locs);
+        $this->assertContains("{$base}/promocje/bezterminowa", $locs);
+        $this->assertNotContains("{$base}/promocje/wygasla", $locs);
+        $this->assertNotContains("{$base}/promocje/przyszla", $locs);
+        $this->assertNotContains("{$base}/promocje/wylaczona", $locs);
+    }
+
+    public function test_the_new_entries_do_not_leak_between_tenants(): void
+    {
+        $a = $this->rentalTenant('alfa');
+        $b = $this->rentalTenant('beta');
+
+        $this->rentalProduct($a, $this->category($a, 'kategoria-alfa'), 'produkt-alfa');
+        Promotion::create(['organization_id' => $a->id, 'title' => 'p', 'slug' => 'promocja-alfa', 'active' => true]);
+        $this->rentalProduct($b, $this->category($b, 'kategoria-beta'), 'produkt-beta');
+        Promotion::create(['organization_id' => $b->id, 'title' => 'p', 'slug' => 'promocja-beta', 'active' => true]);
+
+        $locsA = $this->locsOf($a);
+        $locsB = $this->locsOf($b);
+
+        $this->assertContains('http://alfa.registro.local/wypozyczalnia/kategoria-alfa', $locsA);
+        $this->assertContains('http://alfa.registro.local/promocje/promocja-alfa', $locsA);
+        $this->assertContains('http://beta.registro.local/wypozyczalnia/kategoria-beta', $locsB);
+
+        foreach ($locsA as $loc) {
+            $this->assertStringNotContainsString('beta', $loc);
+        }
+
+        foreach ($locsB as $loc) {
+            $this->assertStringNotContainsString('alfa', $loc);
+        }
     }
 }

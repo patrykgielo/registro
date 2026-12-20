@@ -9,6 +9,8 @@ use App\Models\Organization;
 use App\Models\Page;
 use App\Models\PortfolioItem;
 use App\Models\Post;
+use App\Models\Promotion;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -34,7 +36,11 @@ class SitemapBuilder
         $this->addPages($urlset, $tenant);
         $this->addPosts($urlset, $tenant);
         $this->addPortfolioItems($urlset, $tenant);
+        $this->addServicesIndex($urlset, $tenant);
         $this->addServices($urlset, $tenant);
+        $this->addRentalIndex($urlset, $tenant);
+        $this->addRentalCategories($urlset, $tenant);
+        $this->addPromotions($urlset, $tenant);
 
         return (string) $urlset->asXML();
     }
@@ -80,6 +86,74 @@ class SitemapBuilder
             ->get()
             ->each(
                 fn (Service $service) => $this->addUrl($urlset, route('service.show', $service->slug), $service->updated_at)
+            );
+    }
+
+    /**
+     * `/uslugi` listing: only when at least one product is visible on it.
+     * lastmod = the newest product update (the listing changes when one does).
+     */
+    private function addServicesIndex(SimpleXMLElement $urlset, Organization $tenant): void
+    {
+        $lastUpdate = Service::where('organization_id', $tenant->id)
+            ->visibleOnSite()
+            ->max('updated_at');
+
+        if ($lastUpdate === null) {
+            return;
+        }
+
+        $this->addUrl($urlset, route('services.index'), Carbon::parse($lastUpdate));
+    }
+
+    /**
+     * `/wypozyczalnia` catalogue: rental tenants (item_rental / both) with at
+     * least one active rentable product.
+     */
+    private function addRentalIndex(SimpleXMLElement $urlset, Organization $tenant): void
+    {
+        if (! $tenant->supportsRentals()) {
+            return;
+        }
+
+        $lastUpdate = Service::where('organization_id', $tenant->id)
+            ->rentable()
+            ->active()
+            ->max('updated_at');
+
+        if ($lastUpdate === null) {
+            return;
+        }
+
+        $this->addUrl($urlset, route('rental.index'), Carbon::parse($lastUpdate));
+    }
+
+    /**
+     * Active rental categories that hold at least one active product
+     * (`showCategory` 404s an inactive category; an empty one is a thin page).
+     */
+    private function addRentalCategories(SimpleXMLElement $urlset, Organization $tenant): void
+    {
+        if (! $tenant->supportsRentals()) {
+            return;
+        }
+
+        RentalCategory::where('organization_id', $tenant->id)
+            ->active()
+            ->whereHas('services', fn ($services) => $services->where('organization_id', $tenant->id)->active())
+            ->get()
+            ->each(
+                fn (RentalCategory $category) => $this->addUrl($urlset, route('rental.category', $category->slug), $category->updated_at)
+            );
+    }
+
+    private function addPromotions(SimpleXMLElement $urlset, Organization $tenant): void
+    {
+        Promotion::where('organization_id', $tenant->id)
+            ->activeAndValid()
+            ->get()
+            ->each(
+                fn (Promotion $promotion) => $this->addUrl($urlset, route('promotion.show', $promotion->slug), $promotion->updated_at)
             );
     }
 

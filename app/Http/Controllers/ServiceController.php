@@ -7,6 +7,7 @@ use App\Models\Service;
 use App\Services\RentalAvailabilityService;
 use App\Support\LocationContext;
 use App\Support\Seo\MetaTagBuilder;
+use App\Support\Settings\SettingsManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -15,6 +16,7 @@ class ServiceController extends Controller
     public function __construct(
         private readonly RentalAvailabilityService $availability,
         private readonly LocationContext $locations,
+        private readonly SettingsManager $settings,
     ) {}
 
     /**
@@ -86,15 +88,19 @@ class ServiceController extends Controller
             abort_unless($service->is_active, 404);
         }
 
-        // Get related services (same type, active)
-        $relatedServices = Service::active()
+        // Related products: same type and visible on the site (one definition of
+        // visibility: active, and published for time_slot). Siblings from the same
+        // rental category come first, the rest of the catalogue fills up to three.
+        // A single query: the CASE only reorders, it adds no round trip.
+        $relatedServices = Service::visibleOnSite()
             ->where('service_type', $service->service_type)
             ->where('id', '!=', $service->id)
             ->when(
-                $service->service_type === ServiceType::TimeSlot,
-                fn ($q) => $q->published()
+                $service->rental_category_id,
+                fn ($q, $categoryId) => $q->orderByRaw('CASE WHEN rental_category_id = ? THEN 0 ELSE 1 END', [$categoryId])
             )
             ->ordered()
+            ->orderBy('id')
             ->limit(3)
             ->get();
 
@@ -208,6 +214,24 @@ class ServiceController extends Controller
     }
 
     /**
+     * @return array<int, string>
+     */
+    private function areaServedCities(Service $service): array
+    {
+        if (filled($service->area_served)) {
+            return [trim((string) $service->area_served)];
+        }
+
+        return $this->locations->activeLocations()
+            ->pluck('city')
+            ->filter(fn ($city) => filled($city))
+            ->map(fn ($city) => trim((string) $city))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Build Schema.org Service structured data.
      */
     private function buildServiceSchema(Service $service): string
@@ -221,14 +245,19 @@ class ServiceController extends Controller
             'description' => $service->excerpt ?? $service->name,
             'provider' => [
                 '@type' => 'LocalBusiness',
-                'name' => config('app.name'),
-                'areaServed' => [
-                    '@type' => 'City',
-                    'name' => $service->area_served ?? 'Poznań',
-                ],
+                'name' => $this->settings->brandName(),
             ],
             'url' => route('service.show', $service),
         ];
+
+        // Service area: the product's own field, else the cities of the tenant's active
+        // branches, else no node at all (we do not guess a location).
+        $areas = $this->areaServedCities($service);
+
+        if ($areas !== []) {
+            $nodes = array_map(fn (string $city) => ['@type' => 'City', 'name' => $city], $areas);
+            $schema['provider']['areaServed'] = count($nodes) === 1 ? $nodes[0] : $nodes;
+        }
 
         // Emit an Offer only for a POSITIVE price, and never for a "price on request" service. Owner decision
         // (2026-11-22): a price of 0 means "no price", not "free" - Google reads a numeric Offer price literally

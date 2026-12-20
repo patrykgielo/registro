@@ -103,10 +103,7 @@ class ServiceFormCreateCharacterizationTest extends TestCase
             'meta_description' => 'Meta opis',
             'area_served' => 'Kraków',
             'published_at' => '2026-01-02 03:04:05',
-            'average_rating' => 4.5,
-            'total_reviews' => 12,
             'is_popular' => true,
-            'booking_count_week' => 3,
             'features' => array_map(fn (string $text): array => ['feature' => $text], ['Cecha 1', 'Cecha 2', 'Cecha 3', 'Cecha 4']),
         ];
     }
@@ -154,10 +151,11 @@ class ServiceFormCreateCharacterizationTest extends TestCase
             'meta_title' => 'Meta tytuł',
             'meta_description' => 'Meta opis',
             'area_served' => 'Kraków',
-            'average_rating' => '4.5',
-            'total_reviews' => 12,
+            // Phase 0.5: the form no longer carries ratings / counters, so a create leaves the DB defaults.
+            'average_rating' => '0.0',
+            'total_reviews' => 0,
             'is_popular' => true,
-            'booking_count_week' => 3,
+            'booking_count_week' => 0,
             'features' => ['Cecha 1', 'Cecha 2', 'Cecha 3', 'Cecha 4'],
         ] + self::NON_FORM_COLUMNS_AT_CREATE;
     }
@@ -325,11 +323,8 @@ class ServiceFormCreateCharacterizationTest extends TestCase
             ->assertSet('data.price_on_request', false)
             ->assertSet('data.hero_overlay_color', '#000000')
             ->assertSet('data.hero_overlay_opacity', '85')
-            ->assertSet('data.area_served', 'Poznań')
-            ->assertSet('data.average_rating', 0)
-            ->assertSet('data.total_reviews', 0)
+            ->assertSet('data.area_served', null)
             ->assertSet('data.is_popular', false)
-            ->assertSet('data.booking_count_week', 0)
             ->assertSet('data.features', [])
             ->assertSet('data.metadata.specs', []);
     }
@@ -377,7 +372,7 @@ class ServiceFormCreateCharacterizationTest extends TestCase
             'content' => null,
             'meta_title' => null,
             'meta_description' => null,
-            'area_served' => 'Poznań',
+            'area_served' => null,
             'average_rating' => '0.0',
             'total_reviews' => 0,
             'is_popular' => false,
@@ -456,7 +451,7 @@ class ServiceFormCreateCharacterizationTest extends TestCase
             'metadata' => null,
             'hero_overlay_color' => '#000000',
             'hero_overlay_opacity' => 85,
-            'area_served' => 'Poznań',
+            'area_served' => null,
             'average_rating' => '0.0',
             'features' => null,
             'content' => null,

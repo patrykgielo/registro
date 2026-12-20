@@ -42,7 +42,7 @@ class ServiceFormPerTabSaveTest extends TestCase
 
     private const PODSTAWOWE_COLUMNS = ['name', 'slug', 'icon', 'is_active', 'sort_order', 'featured_image', 'hero_overlay_color', 'hero_overlay_opacity'];
 
-    private const SEO_COLUMNS = ['meta_title', 'meta_description', 'area_served', 'published_at', 'average_rating', 'total_reviews', 'is_popular', 'booking_count_week'];
+    private const SEO_COLUMNS = ['meta_title', 'meta_description', 'area_served', 'published_at', 'is_popular'];
 
     /** Columns each tab persists, per type (`price` of a rental is derived from `price_per_day` by the model). */
     private const OWNED = [
@@ -203,10 +203,7 @@ class ServiceFormPerTabSaveTest extends TestCase
                 'meta_description' => 'Nowy meta opis',
                 'area_served' => 'Kraków',
                 'published_at' => '2026-03-04 10:20:00',
-                'average_rating' => 3.5,
-                'total_reviews' => 99,
                 'is_popular' => true,
-                'booking_count_week' => 8,
             ],
         ];
 

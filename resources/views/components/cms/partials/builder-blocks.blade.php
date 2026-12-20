@@ -32,13 +32,13 @@
 
     @elseif($block['type'] === 'gallery')
         <div class="mb-8">
-            <div class="grid grid-cols-{{ $block['data']['columns'] ?? 3 }} gap-4">
+            <x-cms.columns-grid :columns="$block['data']['columns'] ?? null" gap="4">
                 @foreach($block['data']['images'] as $image)
                     <img src="{{ Storage::url($image) }}"
                          alt=""
                          class="w-full h-64 object-cover rounded-lg">
                 @endforeach
-            </div>
+            </x-cms.columns-grid>
         </div>
 
     @elseif($block['type'] === 'video')
@@ -62,7 +62,7 @@
                 <p class="text-gray-700 mb-6">{{ $block['data']['description'] }}</p>
             @endif
             @if(!empty($block['data']['button_url']))
-                <a href="{{ $block['data']['button_url'] }}"
+                <a href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}"
                    class="inline-block min-h-11 px-6 py-3 rounded-lg font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2
                           @if($block['data']['style'] === 'primary') bg-primary-500 text-white hover:bg-primary-600 focus:ring-primary-400
                           @elseif($block['data']['style'] === 'accent') bg-green-600 text-white hover:bg-green-700 focus:ring-green-400

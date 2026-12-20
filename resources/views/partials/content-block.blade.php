@@ -48,7 +48,7 @@
 
     @case('gallery')
         <div class="mb-8">
-            <div class="grid grid-cols-{{ $blockData['columns'] ?? 3 }} gap-4">
+            <x-cms.columns-grid :columns="$blockData['columns'] ?? null" gap="4">
                 @foreach($blockData['images'] ?? [] as $image)
                     <img
                         src="{{ Storage::url($image) }}"
@@ -57,7 +57,7 @@
                         loading="lazy"
                     >
                 @endforeach
-            </div>
+            </x-cms.columns-grid>
         </div>
         @break
 
@@ -86,7 +86,7 @@
             @endif
             @if(!empty($blockData['button_url']))
                 <a
-                    href="{{ $blockData['button_url'] }}"
+                    href="{{ \App\Support\Cms\LinkTarget::href($blockData['button_url'] ?? null) }}"
                     class="inline-flex items-center gap-2 px-6 py-3 rounded-full font-semibold transition-all hover:scale-105 active:scale-95 shadow-md @if($blockData['style'] ?? 'default' === 'primary') bg-blue-600 text-white hover:bg-blue-700 @elseif($blockData['style'] ?? 'default' === 'accent') bg-green-600 text-white hover:bg-green-700 @else bg-gray-600 text-white hover:bg-gray-700 @endif"
                 >
                     {{ $blockData['button_text'] ?? __('services.show.learn_more') }}

@@ -33,11 +33,9 @@
         $url = route('service.show', $service->slug ?? $service->id);
         $icon = $service->icon ?? ($isRental ? 'cube' : 'sparkles');
 
-        // Conversion optimization data
-        $averageRating = $service->average_rating ?? 0;
-        $totalReviews = $service->total_reviews ?? 0;
+        // Seller's own pick ("Polecane"). No ratings or booking counters are rendered:
+        // nothing measures them, so showing them would be an unverifiable claim.
         $isPopular = $service->is_popular ?? false;
-        $bookingCountWeek = $isRental ? 0 : ($service->booking_count_week ?? 0);
         // "✓" points: starred spec rows first (rentals), then `features`; max 4 (Service::tilePoints()).
         $tilePoints = $service->tilePoints();
 
@@ -56,10 +54,7 @@
 
     } else {
         $isRental = false;
-        $averageRating = 0;
-        $totalReviews = 0;
         $isPopular = false;
-        $bookingCountWeek = 0;
         $tilePoints = [];
         $featuredImage = null;
         $rentalPrice = null;
@@ -84,9 +79,6 @@
     $featuresListClasses = $isDark ? 'features-list-dark' : 'bg-gray-50';
     $featureTextClasses = $isDark ? 'text-white/80' : 'text-gray-700';
     $featureIconClasses = $isDark ? 'text-[#0AB1EA]' : 'text-green-500';
-    $urgencyClasses = $isDark ? 'urgency-footer-dark text-white/80' : 'bg-orange-50 text-gray-600';
-    $urgencyIconClasses = $isDark ? 'text-[#0AB1EA]' : 'text-orange-500';
-    $urgencyCountClasses = $isDark ? 'text-[#0AB1EA]' : 'text-orange-700';
     // NOT bg-primary-500 — this project has no `primary` Tailwind color scale
     // (design-tokens.css only defines a `brand` scale, see design-tokens.md);
     // that class compiled to nothing, leaving the icon container transparent
@@ -118,11 +110,11 @@
         <div class="service-card-bg-overlay"></div>
     @endif
 
-    {{-- Popularity Badge --}}
+    {{-- Seller's pick badge --}}
     @if($isPopular)
     <div class="service-card__badge absolute top-4 right-4 z-10 bg-warning text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1">
         <x-heroicon-s-star class="service-card__badge-icon w-3 h-3" />
-        <span class="service-card__badge-text">{{ __('storefront.card.popular') }}</span>
+        <span class="service-card__badge-text">{{ __('storefront.card.featured') }}</span>
     </div>
     @endif
 
@@ -132,17 +124,6 @@
         <div class="service-card__icon flex items-center justify-center w-16 h-16 rounded-lg {{ $iconBgColor }} mb-4 transition-transform duration-300 ios-spring group-hover:scale-110 group-hover:rotate-3 shadow-lg">
             <x-dynamic-component :component="'heroicon-s-' . ($icon ?? 'sparkles')" class="service-card__icon-svg w-8 h-8 text-white" />
         </div>
-
-        {{-- Star Rating (extracted component, hidden for now per user request) --}}
-        {{--
-        <div class="service-card__rating mb-3">
-            <x-ios.star-rating
-                :rating="$averageRating"
-                :total-reviews="$totalReviews"
-                size="sm"
-            />
-        </div>
-        --}}
 
         {{-- Service Title --}}
         <h3 class="service-card__title text-xl font-bold {{ $titleClasses }} mb-2 transition-colors duration-200">
@@ -223,16 +204,6 @@
             <span class="service-card__cta-text">{{ __('storefront.card.details') }}</span>
             <x-heroicon-m-arrow-right class="service-card__cta-icon w-4 h-4" />
         </a>
-        @endif
-
-        {{-- Urgency Footer --}}
-        @if($bookingCountWeek > 0)
-        <div class="service-card__urgency flex items-center justify-center gap-1.5 mt-3 text-xs {{ $urgencyClasses }} py-2 px-3 rounded-lg">
-            <x-heroicon-m-fire class="service-card__urgency-icon w-4 h-4 {{ $urgencyIconClasses }}" />
-            <span class="service-card__urgency-text">
-                Zarezerwowano <strong class="service-card__urgency-count {{ $urgencyCountClasses }} font-bold">{{ $bookingCountWeek }} razy</strong> w tym tygodniu
-            </span>
-        </div>
         @endif
     </div>
 </article>

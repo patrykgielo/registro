@@ -95,7 +95,7 @@
                         };
                     @endphp
 
-                    <a href="{{ $button['url'] }}" class="{{ $buttonClass }}">
+                    <a href="{{ \App\Support\Cms\LinkTarget::href($button['url'] ?? null) }}" class="{{ $buttonClass }}">
                         {{ $button['text'] }}
                     </a>
                 @endforeach
