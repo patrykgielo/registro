@@ -14,7 +14,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 |---|---|---|---|
 | 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | ✅ zmergowana 2026-12-20 ([PR #323](https://github.com/patrykgielo/registro/pull/323)) |
 | 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | ✅ zmergowana 2026-12-20 ([PR #324](https://github.com/patrykgielo/registro/pull/324)); otwarte usprawnienia 1.9 (cache popularności) i 1.10 (diagnostyka tylko dla edytowanego bloku) |
-| 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) | pole linku z autosugestią, pozycje menu typu link | 🔵 zaplanowana |
+| 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) | pole linku z autosugestią, pozycje menu typu link | 🟡 specyfikacja gotowa, implementacja w toku (gałąź `feature/offer-phase2-link-autosuggest`) |
 | 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta, analiza adresów panelu i sklepu | 🔵 zaplanowana — wymaga decyzji o adresach |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
