@@ -1,0 +1,64 @@
+# Oferta na stronie — plan wdrożenia (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje)
+
+Jak właściciel firmy pokazuje ofertę na stronie: bloki CMS z produktami, linki, menu, kategorie,
+karta produktu, zaufanie, rekomendacje i promocje. Opis biznesowy (pl/en):
+[`docs/business/oferta-na-stronie.md`](../../../../docs/business/oferta-na-stronie.md).
+
+**Status:** 🔵 dokumentacja gotowa, implementacja nierozpoczęta. Źródło: konfiguracja strony
+głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożyczalni
+(`astro-figma-prototype/design/claude/`, październik 2026).
+
+## Fazy
+
+| Faza | Dokument | Zakres | Status |
+|---|---|---|---|
+| 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | 🔵 zaplanowana |
+| 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | 🔵 zaplanowana — **najwyższy priorytet** |
+| 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) | pole linku z autosugestią, pozycje menu typu link | 🔵 zaplanowana |
+| 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta, analiza adresów panelu i sklepu | 🔵 zaplanowana — wymaga decyzji o adresach |
+| 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
+| 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
+| 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 zaplanowana |
+| 7 | [faza-7-rekomendacje.md](faza-7-rekomendacje.md) | powiązane produkty (ręcznie) + podpowiedzi z historii klienta | 🔵 zaplanowana (dalsza lista) |
+| 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana |
+
+Kolejność realizacji: **0 → 1**, potem 2–8 według decyzji właściciela. Każda faza to osobny PR
+do `develop` i osobne zadanie-rodzic w ClickUp (lista Application, zadania „Oferta N. …"
+z podzadaniami „N.M …").
+
+## Decyzje właściciela (2026-12-20)
+
+- Kolumny listy funkcji: błąd niezależny od szerokości z zakładki „Wygląd" — ustawione 4 kolumny
+  mają dawać 4 kolumny na desktopie.
+- Autosugestia linków — osobny etap (Faza 2). Ścieżki względne trafiają do Fazy 0, bo bez nich
+  strona główna z seedera nie przechodzi walidacji przy pierwszym zapisie.
+- „Usługi" → „Produkty" per typ tenanta z analizą adresów — Faza 3.
+- Karta produktu w siatkach — do przeprojektowania albo usunięcia, dalszy etap (Faza 5).
+- Ikony Heroicons wybierane po nazwie — **nie jest to błąd**: przy bloku jest legenda/link do
+  biblioteki ikon. Wypada z listy.
+- Najwyższy priorytet: sekcje algorytmiczne (kategoria, przedział cen, promocja, nowe ≤ 30 dni).
+- Rekomender (ręczne powiązania + historia zamówień) — dalsza lista (Faza 7).
+
+## Proces każdej fazy
+
+1. Agent przed kodem (`laravel-senior-architect` / `frontend-ui-architect`), gałąź `feature/*`.
+2. Testy + `pint --test`; pełny zestaw przy zmianach formularzy Filament.
+3. **Code review → security review → ponowne code review** (po poprawkach).
+4. Walidacja w przeglądarce (Chrome) na lokalnym tenancie `firma`, z raportem braków danych.
+5. Aktualizacja tego README (status, PR), dokumentu fazy i dokumentu biznesowego (status sekcji).
+6. PR do `develop`; zamknięcie zadań ClickUp przy merge'u (reguła `git-workflow.md`).
+
+## Braki danych na lokalnym tenancie `firma` (2026-12-20, odczyt)
+
+| Reguła | Stan danych | Skutek | Co dodać |
+|---|---|---|---|
+| Nowości (≤ 30 dni) | 50 produktów, wszystkie dodane 2026-11-07 | sekcja pusta | dodać produkty albo wydłużyć okno; import katalogu ustawia datę dodania na dzień importu |
+| W promocji | 0 promocji | sekcja pusta | promocja z datami + przypisane produkty (Faza 1) |
+| Najczęściej wynajmowane | 0 zamówień | kolejność ręczna jako zapasowa | zamówienia testowe przez sklep |
+| Polecane | flaga `is_popular` ustawiana ręcznie | zależy od produktów | zaznaczyć „Polecane" w produktach |
+| Kafle kategorii (Faza 4) | 9 kategorii bez zdjęcia i SEO | kafle bez zdjęć | zdjęcia kategorii |
+| Karta oddziału | brak adresu, telefonu, godzin | karta pokazuje samą nazwę | uzupełnić w Oddziały |
+
+## Dziennik PR
+
+_(uzupełniany przy każdej fazie)_

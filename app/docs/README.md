@@ -96,6 +96,7 @@ for the conceptual overview these deep-dive.
 | Order Handover/Return Protocols | `features/order-protocols.md` | Download-only PDFs, generated on demand |
 | Post-Login/Registration Return | `features/post-login-return.md` | `IntendedDestination` + `CustomerLandingUrl`, session-only (no `?redirect=`) |
 | Lokalizacje / oddziały (multi-branch) | [`features/lokalizacje/`](features/lokalizacje/README.md) | **Fazy 0-2 zmergowane** (PR #227-#231): oddział jako encja + karta na stronie + stan magazynowy per oddział. **Fazy 3-9 wstrzymane** decyzją właściciela produktu do czasu weryfikacji testów pół-automatycznych |
+| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Plan 9 faz, dokumentacja gotowa, implementacja nierozpoczęta.** Faza 0 poprawki prezentacji, Faza 1 sekcje produktów według reguły (najwyższy priorytet) |
 
 ### Guides
 

@@ -31,6 +31,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 | [Purchase Process (funnel view)](purchase-process.md) | End-to-end sales funnel: catalogue → product page → checkout → P24 → confirmation |
 | [Onboarding & Registration](onboarding-registration.md) | Business registration wizard (new tenant), customer registration, roles, trial/subscription |
 | [Admin Business Overview](admin-business-overview.md) | What an admin/staff user does day to day: confirm, cancel, refund, deposit management |
+| [Offer on the Website](oferta-na-stronie.md) | **Planned (phases 1-8).** Product sections chosen by rules, links picked from a list, category tiles, trust, recommendations, priced promotions |
 
 For the raw state-transition reference tables across all entities (orders,
 appointments, rentals, carts, payments), see
