@@ -34,6 +34,10 @@ gh pr create --base develop --title "feat: ..."
 ```
 `test.yml` (Run Tests) runs automatically on every PR into `develop` (and can still be dispatched
 by hand). It is the only workflow that does; push and tag events trigger nothing.
+Exception: a PR that changes **only documentation** (markdown/images/text under `docs/`, `app/docs/` and `docs-site/`,
+plus `docs-site/mkdocs.yml`, root `*.md`) skips the PHPUnit job. It then reports *skipped*, which GitHub counts as passing for a
+required check. The rule and its tests: `scripts/ci/pr-docs-only.sh`, `tests/shell/cases/53_*`;
+anything doubtful (not a merge commit, empty diff, git error) runs the full job.
 
 Promote `develop` to `staging` the same way, once develop is ready to cut a release candidate:
 `gh pr create --base staging --title "chore: promote develop to staging"` (from `develop`).
