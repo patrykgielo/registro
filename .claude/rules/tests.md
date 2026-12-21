@@ -38,7 +38,7 @@ dostają atrybut `#[Group('slow')]`; reszta biegnie zawsze.
   CI na PR). Bramka ma własny budżet 540 s na Pint+testy; po jego przekroczeniu mówi `NOT VERIFIED`
   (to nie pass) — szczegóły i test: `claude-code-config.md`, case `52`.
 - **Zielone „fast" ≠ zielone „full".** Bramka drukuje, który zakres przeszedł. Przed merge'em ufaj CI
-  (`test.yml`, zawsze pełny), nie bramce.
+  (`test.yml`, zawsze pełny — poza PR-ami wyłącznie z dokumentacją, które job pomija: `ci-cd-troubleshooting.md`), nie bramce.
 - `--parallel` z SQLite `:memory:` nie wymaga niczego; z MySQL (CI) każdy proces dostaje bazę
   `<DB_DATABASE>_test_<N>`, tworzoną przez `CREATE DATABASE` — użytkownik DB musi mieć to uprawnienie.
 - **Wspólny dysk = wyścig między procesami** (baza jest per proces, `storage_path()` nie): patrz
@@ -560,6 +560,9 @@ was written to disk, what exit code) — never grep the script for a string; a
 grep passes even when the behavior is broken and breaks on innocent
 refactors. Full catalog of what's pinned today:
 `app/docs/deployment/tenant-apply.md` → "Permanent regression suite".
+
+`scripts/ci/pr-docs-only.sh` (decides whether `test.yml` may skip PHPUnit for a docs-only PR) is
+pinned by case `53` the same way: the real script against a throwaway merge commit.
 
 ## Laravel Pint (Code Style)
 

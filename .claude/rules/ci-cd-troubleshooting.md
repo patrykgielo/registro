@@ -1850,3 +1850,53 @@ fałszywy później, gdy zmieni się KOD, którego komentarz dotyczył (tu: pier
 naprawie: rozstrzygnij, czy PROBLEM wymaga dokładnie tego dostępu, którego komentarz się obawiał
 (rw), czy węższego (ro) — węższy dostęp może rozwiązywać dokładnie to pytanie, przed którym
 komentarz ostrzegał, zamiast je obchodzić.
+
+---
+
+## 2026-12-21: PR-y wyłącznie z dokumentacją nie uruchamiają PHPUnit (`test.yml`, job `changes`)
+
+### Problem
+#328 i #329 nie zmieniały ani linii kodu, a każdy kosztował pełny przebieg 8–10 min: MySQL 8,
+composer + npm, build Vite, Pint, migracje, ~2800 testów. `test.yml` nie miał filtra ścieżek.
+
+### Rozwiązanie
+Mały job `changes` uruchamia `scripts/ci/pr-docs-only.sh` na merge-commicie PR-a i wystawia
+`run_tests`. Job `test` (nazwa `PHPUnit Tests` bez zmian) ma `needs: changes` oraz
+`if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}`
+— pomija się TYLKO gdy klasyfikator się powiódł I powiedział `false`. „Dokumentacja" to dokładnie:
+pliki o rozszerzeniu `.md .png .jpg .jpeg .gif .svg .webp .mmd .d2 .txt .pdf` pod `docs/`,
+`app/docs/` i `docs-site/` (dowolna głębokość), `docs-site/mkdocs.yml` i `*.md` w korzeniu. Cały inny markdown
+(`resources/**`, `database/data/catalogs/`, `.claude/**`, `RELEASE_PROCESS.md`) oraz kod pod
+`docs/` (`docs/archive/**/*.php`, `docs/assets/**/*.js`) i `docs-site/` (`build.sh`, `Dockerfile`)
+uruchamiają testy. **Pominięcie gubi cały job `test`, nie tylko PHPUnit** — także Pint (skanuje
+`docs/`, bo nie ma `pint.json`), build Vite, `composer audit` i smoke migracji; dlatego lista
+jest po rozszerzeniu, nie po katalogu.
+Sprawdzone grepem: żaden test w `tests/Unit` ani `tests/Feature` nie czyta tych ścieżek
+(`TranslationKeyCoverageTest` chodzi po `app/`, ale bierze tylko `*.php` i pomija `app/docs/`).
+
+### Pułapki (każda ma w case `53` osobny przypadek)
+- **`git diff` BEZ `--no-renames`** wylicza przy rename `app/X.php` → `docs/X.md` tylko nową
+  ścieżkę — usunięcie kodu wyglądałoby na dokumentację. Z flagą diff podaje obie.
+- **Kierunek błędu.** Zła odpowiedź „true" kosztuje 10 min; zła „false" wpuszcza nieprzetestowany
+  kod. Skrypt drukuje `false` tylko po przeczytaniu CAŁEGO diffa; HEAD bez dokładnie dwóch rodziców,
+  pusty diff, błąd gita i każda nieoczekiwana śmierć skryptu (trap `EXIT`) → `true`.
+- **`paths-ignore` na poziomie workflow zamiast `if:` na jobie** — workflow odfiltrowany nigdy nie
+  raportuje, więc wymagany check wisiałby w „Expected" na zawsze. Pominięty JOB raportuje
+  „skipped", a GitHub liczy to jako zaliczony. (Na 2026-12-21 `develop` nie ma ochrony
+  gałęzi; to zabezpieczenie na dzień, gdy ją włączymy.)
+- Nazwy plików wybiera autor PR-a (też z forka): do logu trafia tylko `%q` pierwszej nazwy spoza
+  dokumentacji z prefiksem, więc nazwa nie zrobi `::workflow-command::` ani nie złamie wiersza.
+- Pominięcie NIE jest granicą bezpieczeństwa: PR z forka uruchamia WŁASNĄ wersję klasyfikatora i
+  `test.yml` (ten sam PR mógłby usunąć testy z workflow). Kontrolą jest review, np. CODEOWNERS
+  dla `.github/workflows/**` i `scripts/ci/**` po włączeniu ochrony gałęzi.
+
+### Zapobieganie
+`tests/shell/cases/53_ci_pr_docs_only_classifier.sh` uruchamia PRAWDZIWY skrypt na tymczasowym
+repo z merge-commitem (`--no-ff`, baza przesunięta po rozgałęzieniu). Dowiedzione czerwono-potem-
+zielono mutacjami skryptu: bez `--no-renames`, prefiksy bez `/` (`docs*`), bez kontroli rodziców,
+pusty diff = dokumentacja, bez trapa `EXIT`, surowa nazwa w powodzie, bez strażnika `*/*`,
+bez listy rozszerzeń — każda wywala konkretny przypadek.
+
+**Nie zweryfikowane:** prawdziwy przebieg na GitHubie (zdarzenie `pull_request`, ref
+`refs/pull/N/merge`, `fetch-depth: 2`, ewaluacja wyrażenia `if:`) — to pokaże dopiero pierwszy PR
+po merge'u. Lokalnie wykonano prawdziwy blok `run:` kroku z `test.yml` na prawdziwym skrypcie.

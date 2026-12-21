@@ -5,6 +5,14 @@ name: Run Tests
 # directory is still workflow_dispatch only (see RELEASE_PROCESS.md).
 # `pull_request` with no `types:` = opened / synchronize / reopened. It runs the
 # PR's merge result with a read-only token, so a fork PR gets no secrets (none are used).
+#
+# A pull request that changes ONLY documentation skips the whole test job (doc-extension files
+# under docs/, app/docs/ and docs-site/, docs-site/mkdocs.yml, root *.md -- the exact rule and its tests: scripts/ci/pr-docs-only.sh,
+# tests/shell/cases/53_*). The small `changes` job decides; anything doubtful runs the tests.
+# It is a job-level `if`, NOT a workflow-level `paths-ignore`, on purpose: a skipped job
+# reports "skipped", which GitHub treats as passing for a required check, whereas a workflow
+# that `paths-ignore` filtered out never reports at all and would leave a required check
+# "Expected -- waiting for status" forever. workflow_dispatch always runs everything.
 on:
   workflow_dispatch:
   pull_request:
@@ -20,8 +28,61 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the test job below is needed. ~10 s; costs a runner, not a MySQL.
+  changes:
+    name: Detect docs-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run_tests: ${{ steps.classify.outputs.run_tests }}
+    steps:
+      # fetch-depth 2: on a pull_request event the checked-out commit is the merge of
+      # the PR into its base, so HEAD^1 (the base tip) is all the classifier needs.
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # Nothing attacker-controlled is interpolated here: file names are read by the
+      # script inside git, and what reaches the log / summary is its sanitised reason.
+      - name: Classify the change
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          reason_file="${RUNNER_TEMP}/pr-docs-only.reason"
+          : > "$reason_file"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            verdict="run_tests=true"
+            echo "workflow_dispatch: a manual run always runs the full suite" > "$reason_file"
+          else
+            # A classifier that fails must never skip the tests.
+            verdict="$(bash scripts/ci/pr-docs-only.sh 2>"$reason_file")" || verdict="run_tests=true"
+          fi
+          case "$verdict" in
+            run_tests=true | run_tests=false) ;;
+            *) verdict="run_tests=true" ;;
+          esac
+          echo "$verdict" >> "$GITHUB_OUTPUT"
+          sed 's/^/reason: /' "$reason_file" >&2
+          {
+            echo "### Docs-only check: \`${verdict}\`"
+            echo '```'
+            tr -d '`' < "$reason_file" | head -c 500
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   test:
     name: PHPUnit Tests
+    needs: changes
+    # Skip ONLY when the classifier succeeded AND said false. A failed, cancelled-out or
+    # unreadable `changes` job must not silently skip the tests; `!cancelled()` is what
+    # lets this job run at all after a failed dependency.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
     runs-on: ubuntu-latest
     # 25, not 10: a run is setup (composer + npm ci + vite build) plus
     # Unit+Feature (~2800 tests, ~5 min measured locally on SQLite). The CI figure is
@@ -68,6 +129,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Setup PHP 8.3
         uses: shivammathur/setup-php@cf4cade2721270509d5b1c766ab3549210a39a2a  # v2.33.0
