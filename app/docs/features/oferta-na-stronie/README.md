@@ -14,7 +14,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 |---|---|---|---|
 | 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | ✅ zmergowana 2026-12-20 ([PR #323](https://github.com/patrykgielo/registro/pull/323)) |
 | 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | ✅ zmergowana 2026-12-20 ([PR #324](https://github.com/patrykgielo/registro/pull/324)); otwarte usprawnienia 1.9 (cache popularności) i 1.10 (diagnostyka tylko dla edytowanego bloku) |
-| 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) | pole linku z autosugestią, pozycje menu typu link | 🔵 zaplanowana |
+| 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) · [linki-i-menu.md](linki-i-menu.md) | pole linku z autosugestią (wskazanie `{type,id}` rozwiązywane przy renderze), pozycje menu typu link, komenda `cms:relativize-links`; 2026-12-21: menu jako drzewo (2.6, nagłówek i stopka, 2 poziomy, strony w drzewie) i jedno pole linku z opisem celu (2.7) | 🟡 wdrożona, PR do `develop`; opis techniczny: [linki-i-menu.md](linki-i-menu.md) |
 | 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta, analiza adresów panelu i sklepu | 🔵 zaplanowana — wymaga decyzji o adresach |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
@@ -73,3 +73,17 @@ z podzadaniami „N.M …").
   odłożone do ClickUp jako 1.9 i 1.10) → ponowne code review.
   Walidacja w przeglądarce na kopii bazy w tymczasowym kontenerze (bez zapisu do bazy deweloperskiej) — opis w
   [sekcje-algorytmiczne.md](sekcje-algorytmiczne.md).
+- **Faza 2** — gałąź `feature/offer-phase2-link-autosuggest` (na bazie PR #326). Specyfikacja jako
+  pierwszy commit, potem implementacja → dopracowanie interfejsu → code review (1 bloker: wskazanie
+  zostawało po przejściu na własny adres w menu; poprawione z resztą) → security review (średni:
+  przemycenie adresu przez klucz w JSON przycisku; poprawione z 5 utwardzeniami) → ponowne code review
+  (wykryło nadpisanie dopracowanego interfejsu przez rundę poprawek — przywrócone). Walidacja
+  w przeglądarce na kopii bazy: autosugestia, wybór kategorii, ukrycie przycisku po wyłączeniu
+  kategorii z ostrzeżeniem w panelu, pozycja „Wypożyczalnia” w menu, komenda w trybie podglądu.
+  **Przebudowa widoku Menu (2026-12-21, w tym samym PR #327):** właściciel odrzucił płaską listę
+  pozycji jako nieczytelną; po researchu (WordPress, Shopify, WCAG 2.2 SC 2.5.7) i akceptacji makiety
+  menu jest drzewem (nagłówek, stopka, 2 poziomy, nagłówki bez linku) z podglądem jak na stronie,
+  a pole linku to jedno pole „Dokąd prowadzi przycisk” (specyfikacja 2.6–2.7). Code review →
+  poprawki (serwer, potem interfejs, kolejno) → security review (3 niskie poprawione, 1 przyjęty)
+  → ponowne code review: zatwierdzone. Sprawdzone w przeglądarce: dodanie kategorii, podmenu
+  strzałkami, zapis, rozwijana lista w nagłówku sklepu obsługiwana klawiaturą.

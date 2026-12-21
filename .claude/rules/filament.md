@@ -280,6 +280,44 @@ z `SeedTenantWebsite` (zapisuje ścieżki względne) nie przechodziła walidacji
 **Rozwiązanie.** `BuilderBlocks::linkField()` = zwykły tekst + reguła `App\Rules\SafeLinkTarget`
 (dozwolone: `/ścieżka` bez `//`, `http(s)://`, `#kotwica`, `mailto:`, `tel:`); przy renderze
 zawsze `App\Support\Cms\LinkTarget::href()` — JSON bloku da się zmienić z pominięciem formularza.
-**Zapobieganie.** Nowe pole linku w panelu = `linkField()`, nigdy `->url()` (wyjątek: pola, które
-z definicji są zewnętrzne, np. adres filmu). Testy: `SeededHomepageIsSavableTest`,
-`BuilderLinkFieldsTest`, `CmsLinkRenderGuardTest`.
+**Zapobieganie.** Nowe pole linku w bloku = `LinkPicker::make('url', 'Etykieta')` (od Fazy 2 oferty; goły
+`linkField()` został tylko jako pole adresu w środku pickera), nigdy `->url()` (wyjątek: pola, które z definicji są
+zewnętrzne, np. adres filmu) — i wpis w `App\Support\Cms\LinkFields::MAP` (test porównuje mapę z użyciami w
+`BuilderBlocks`). Testy: `SeededHomepageIsSavableTest`, `BuilderLinkFieldsTest`, `BuilderLinkPickerTest`,
+`CmsLinkRenderGuardTest`, `LinkRenderTest`.
+
+### `Select` na kolumnie/kluczu JSON z tablicą: własny StateCast (2026-12-20)
+
+**Problem.** `LinkPicker` trzyma wskazanie jako `{type, id}` (tablica), a Select jako `type:id` (tekst). Domyślny
+`OptionStateCast` Filamenta zamienia **każdą niescalarną** zapisaną wartość na `null` przy hydratacji — wskazanie znikało
+przy pierwszym otwarciu formularza i było kasowane przy pierwszym zapisie (to samo „kształt komponentu ≠ kształt w bazie").
+**Rozwiązanie.** `->stateCast(new LinkRefStateCast)` (`set` = tablica → `type:id`, `get` zostawia tekst), tablicę buduje
+`->dehydrateStateUsing()`. Własny cast **zastępuje** domyślne (`Select::getDefaultStateCasts()`), więc nie dziedziczysz
+konwersji na int.
+**Zapobieganie.** Każdy Select/`ToggleButtons` nad tablicowym polem JSON = test „otwórz i zapisz bez zmian" z porównaniem
+danych, nie samo „brak błędów walidacji".
+
+### `LinkPicker` poza Builderem = kolumna: pusty Select trzeba zapisać jako NULL (2026-12-20)
+
+W Builderze nieobecny klucz `url_ref` jest zapisem „nic" (cały JSON bloku piszemy od nowa). Na **kolumnie** (zasób „Menu")
+`update($data)` bez klucza zostawia stary `url_ref`, który przy renderze wygrywa z nowym adresem. Każdy zasób z `LinkPicker`
+na kolumnie: `mutateFormDataBeforeSave/Create()` z `$data['url_ref'] ??= null` + test „zmień ze wskazania na własny adres".
+Koszt w edytorze: zamykane w `LinkPicker::warm()` — nie dodawaj zapytań do wskazań w nowych closure'ach bez niego
+(`LinkPickerQueryCountTest`).
+
+### Walidacja pól wirtualnych i ukrytych (zweryfikowane w vendorze, 2026-12-20)
+
+`dehydrated(false)` **nie wyłącza walidacji**: `HasState::$isValidatedWhenNotDehydrated = true` (domyślnie), pole
+wirtualne waliduje się jak każde. Wyłącza ją dopiero `->validatedWhenNotDehydrated(false)`. Natomiast pole ukryte
+(`visible(false)`) nie jest ani walidowane, ani dehydratowane (`isHiddenAndNotDehydratedWhenHidden`). `->dehydrated(Closure)`
+dostaje `$state` — użyte do niezapisywania pustego klucza (`url_ref`), żeby otwarcie i zapis starego bloku nie zmieniły
+danych.
+
+### Własna kontrolka pola + strona-edytor w Livewire: cztery pułapki (2026-12-21)
+
+**Problem / Przyczyna / Zapobieganie** (`LinkTargetField`, `MenuEditor`):
+
+1. **Zapis stanu pola z wyeksponowanej metody.** `#[Exposed]` metoda pola zmienia stan przez `data_set($livewire, $statePath, $v)`, a `data_set` bierze cel **przez referencję** — `data_set($this->getLivewire(), …)` kończy się „Only variables should be passed by reference". Najpierw `$livewire = $this->getLivewire();`. Ścieżkę sąsiedniego pola wylicz ze ścieżki własnej (`LinkTargetField::urlStatePath()`), nigdy z `Get` (w metodzie nie ma kontekstu).
+2. **Test własnej kontrolki.** `callSchemaComponentMethod` wołaj jak przeglądarka (`$component->call('callSchemaComponentMethod', $key, $method, $args)`, odpowiedź w `$component->effects['returns'][0]`); klucz wyczytaj z `componentKey` w HTML-u. UUID-y elementów Buildera są **losowe przy każdym otwarciu** — po `open()` policz ścieżkę od nowa, inaczej `assertSet` czyta pustą ścieżkę i „null" wygląda jak błąd logiki.
+3. **Modale akcji nie są w `html()`.** Okno akcji strony renderuje się częściowo (`wire:partial="action-modals"`); po `mountAction()` jego treści nie ma w `html()`. Sprawdzaj `$component->instance()->getMountedAction()->getModalHeading()/getModalDescription()`, a wywołanie akcji z poprawnymi danymi: `callAction()`. Po `callAction()` z błędami walidacji akcja zostaje zamontowana — kolejne `callAction()` na tym samym komponencie próbuje ją zagnieździć („Action […] was not found"); poprawny przypadek testuj na nowym komponencie.
+4. **Style panelu.** `resources/css/filament/admin.css` nie ma domyślnego motywu Tailwinda: `rounded-lg`, `md:*`, `sm:*` w widokach Filamenta nie istnieją. Nowy, złożony ekran = zwykłe CSS dopisane do tego pliku na zmiennych Filamenta (`--gray-*`, `--primary-*`, `--warning-*`, wariant `.dark`) — albo komponenty `x-filament::*`.

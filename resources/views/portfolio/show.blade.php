@@ -72,6 +72,7 @@
         @endif
 
         @if($portfolioItem->content)
+            @php app(\App\Support\Cms\LinkResolver::class)->warmBlocks($portfolioItem->content); @endphp
             @foreach($portfolioItem->content as $block)
                 @if($block['type'] === 'image')
                     <div class="mb-8 @if($block['data']['size'] === 'full') w-full @elseif($block['data']['size'] === 'large') max-w-3xl mx-auto @elseif($block['data']['size'] === 'medium') max-w-2xl mx-auto @else max-w-xl mx-auto @endif">
@@ -114,8 +115,8 @@
                         @if(!empty($block['data']['description']))
                             <p class="text-gray-700 mb-6">{{ $block['data']['description'] }}</p>
                         @endif
-                        @if(!empty($block['data']['button_url']))
-                            <a href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}"
+                        @if(!empty($block['data']['button_url']) && ($ctaHref = app(\App\Support\Cms\LinkResolver::class)->href($block['data'], 'button_url')) !== null)
+                            <a href="{{ $ctaHref }}"
                                class="inline-block px-6 py-3 rounded-lg font-semibold @if($block['data']['style'] === 'primary') bg-blue-600 text-white hover:bg-blue-700 @elseif($block['data']['style'] === 'accent') bg-green-600 text-white hover:bg-green-700 @else bg-gray-600 text-white hover:bg-gray-700 @endif">
                                 {{ $block['data']['button_text'] ?? __('services.show.learn_more') }}
                             </a>

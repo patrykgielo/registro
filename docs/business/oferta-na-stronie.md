@@ -51,16 +51,43 @@ Sekcja, do której nic nie pasuje, nie pojawia się na stronie — klient nie zo
 Od tego momentu reguła „Tylko w promocji" pokazuje je, dopóki promocja trwa — po dacie końca
 same znikają z sekcji. Rabat i cena przekreślona to Faza 8.
 
-## 2. Linki wybierane z listy i katalog w menu
+## 2. Linki wybierane z listy i menu jako drzewo
 
-> **Status: PLANOWANE (Faza 2).** Ścieżki względne (`/wypozyczalnia`) w przyciskach — Faza 0.
+> **Status: GOTOWE DO WDROŻENIA (Faza 2).**
 
-W polu „Link" przycisku zaczynasz pisać nazwę — „Wyp…", „Zagęsz…" — a panel podpowiada pasujące
-strony, kategorie, produkty i promocje. Wybierasz z listy, adres wpisuje się sam i nie zależy od
-domeny, więc działa tak samo na stronie testowej i produkcyjnej.
+**Link w przycisku.** W przyciskach (Hero, CTA, CTA Banner) i w linku „Zobacz wszystkie” pole
+**„Dokąd prowadzi przycisk”** działa jak wyszukiwarka: zaczynasz pisać nazwę — „Wyp…”, „Zagęsz…” —
+a lista podpowiada strony, katalog, kategorie, produkty i promocje, z krótkim opisem (np.
+„5 produktów”, „80 zł / doba”). Po wyborze pole pokazuje, dokąd prowadzi przycisk, np.
+„Kategoria: Nagrzewnice olejowe”, z przyciskami **„Zmień”** i **„Otwórz na stronie”**. Gdy zmienisz
+nazwę lub adres tej kategorii albo produktu, przycisk sam za nią podąży. Do strony spoza serwisu,
+numeru telefonu albo adresu e-mail wybierz ostatnią opcję listy: **„Użyj własnego adresu”**.
 
-Menu nagłówka i stopki przyjmie pozycje typu **link**: katalog wypożyczalni, wybraną kategorię
-albo adres zewnętrzny — bez tworzenia pustych stron.
+Jeśli wskazana strona, produkt albo promocja zostanie wyłączona lub usunięta, przycisk znika ze
+strony, a pole pokazuje pomarańczowy komunikat z powodem i przyciskiem „Wybierz inny cel” — klient
+nigdy nie trafi na pustą stronę.
+
+**Menu strony.** W **Treść → Menu** układasz menu tak, jak zobaczą je klienci:
+
+- Na górze podgląd **„Tak zobaczy to klient”** — wygląda jak nagłówek albo stopka Twojej strony
+  i odświeża się przy każdej zmianie, zanim zapiszesz.
+- Dwie zakładki: **Nagłówek** i **Stopka** — każda ma własne drzewo pozycji.
+- Pozycję dodajesz w panelu **„Dodaj do menu”**: wyszukujesz w polu „Znajdź w serwisie” i klikasz
+  „Dodaj”, albo używasz skrótów (katalog, strona, **„Własny link”**, **„Nagłówek bez linku”**).
+  Nazwa wpisuje się sama; możesz ją zmienić w „Edytuj”, tam też przeniesiesz pozycję między
+  nagłówkiem a stopką.
+- Kolejność zmieniasz przeciągając pozycję albo strzałkami **w górę / w dół**. Przycisk
+  **„Zrób podmenu poprzedniej pozycji”** wsuwa pozycję pod poprzednią (najwyżej dwa poziomy):
+  w nagłówku powstaje rozwijana lista, w stopce — kolumna z tytułem.
+- Zmiany trafiają na stronę dopiero po **„Zapisz menu”**; do tego czasu widzisz komunikat
+  „Masz niezapisane zmiany”, a „Odrzuć” przywraca zapisany stan.
+- Pozycja, której cel jest wyłączony lub usunięty, jest wyróżniona z powodem (np. „promocja
+  zakończona”) i nie pokazuje się klientom, dopóki go nie poprawisz.
+- Katalog wypożyczalni podpowiadamy firmom z wypożyczeniami, katalog usług — firmom z rezerwacją
+  terminów.
+
+Przełącznik **„Pokaż w menu”** na stronie działa razem z drzewem: włączony dodaje stronę na koniec
+menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten przełącznik.
 
 ## 3. Nazewnictwo dopasowane do branży
 
@@ -131,7 +158,7 @@ aktualności oraz newsletter.
 |---|---|
 | 0 | Poprawki prezentacji: układ kolumn, podobne produkty z tej samej kategorii, linki względne w przyciskach, mapa strony z katalogiem, uczciwe oznaczenia na kartach |
 | 1 | Sekcje algorytmiczne + produkty w promocjach + podpowiedzi o danych |
-| 2 | Linki z autosugestią, pozycje menu typu link |
+| 2 | Linki z autosugestią, menu jako drzewo z podmenu i nagłówkami |
 | 3 | Nazewnictwo per branża |
 | 4 | Kategorie ze zdjęciem i SEO, kafle i rzędy kategorii |
 | 5 | Nowa karta produktu |

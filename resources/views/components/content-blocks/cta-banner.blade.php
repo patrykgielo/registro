@@ -3,7 +3,18 @@
 @php
     $heading = $data['heading'] ?? '';
     $subheading = $data['subheading'] ?? '';
-    $ctaButtons = $data['cta_buttons'] ?? [];
+    // Buttons whose stored pointer is no longer reachable (deleted / hidden target) are dropped, not
+    // rendered as dead links; buttons without a pointer behave as before (LinkResolver). The href is
+    // computed HERE, beside the stored button and never inside it: nothing read from stored JSON (a key
+    // like `__href` included) may reach an href without passing LinkTarget::href().
+    $links = app(\App\Support\Cms\LinkResolver::class);
+    $ctaButtons = collect(is_array($data['cta_buttons'] ?? null) ? $data['cta_buttons'] : [])
+        ->filter(fn ($button) => is_array($button))
+        ->map(fn (array $button) => ['button' => $button, 'href' => $links->href($button, 'url')])
+        ->filter(fn (array $entry) => $entry['href'] !== null)
+        ->map(fn (array $entry) => ['button' => $entry['button'], 'href' => \App\Support\Cms\LinkTarget::href($entry['href'])])
+        ->values()
+        ->all();
     $backgroundOrbs = $data['background_orbs'] ?? true;
 
     // BACKWARD COMPATIBILITY: Map legacy background_color to new background system
@@ -160,14 +171,16 @@
 
             @if(!empty($ctaButtons))
                 <div class="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                    @foreach($ctaButtons as $button)
+                    @foreach($ctaButtons as $ctaEntry)
                         @php
+                            $button = $ctaEntry['button'];
+                            $buttonHref = $ctaEntry['href'];
                             $buttonClass = ($button['style'] ?? 'primary') === 'primary'
                                 ? $primaryButtonClasses
                                 : $secondaryButtonClasses;
                         @endphp
 
-                        <a href="{{ \App\Support\Cms\LinkTarget::href($button['url'] ?? null) }}" class="{{ $buttonClass }}">
+                        <a href="{{ $buttonHref }}" class="{{ $buttonClass }}">
                             {{ $button['text'] ?? '' }}
                             @if(($button['style'] ?? 'primary') === 'primary')
                                 <x-heroicon-m-arrow-right class="w-5 h-5 inline ml-2" />

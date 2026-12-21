@@ -208,7 +208,7 @@ final class ContentGridDiagnostics
         }
 
         // 10. More matches than the limit shows and no way to see the rest.
-        if ($matching > $criteria->limit && $criteria->seeAllUrl === null) {
+        if ($matching > $criteria->limit && $criteria->seeAllUrl === null && $criteria->seeAllRef === null) {
             $add(GridDiagnosis::INFO, sprintf(
                 'Pasuje %s, na stronie pokażemy %d — dodaj link „Zobacz wszystkie".',
                 self::products($matching),

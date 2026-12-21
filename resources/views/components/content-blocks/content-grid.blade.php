@@ -38,6 +38,11 @@
 
     // Stock badge per tile: ONE bulk call for the whole grid (a tile renders once per card, so a
     // query inside it would be an N+1). Same numbers as the catalogue and the product page.
+    // "See all" link: a stored pointer wins over the stored address; an unreachable target hides the link.
+    $seeAllHref = ($queryCriteria?->seeAllUrl !== null || $queryCriteria?->seeAllRef !== null)
+        ? app(\App\Support\Cms\LinkResolver::class)->hrefFor($queryCriteria->seeAllUrl, $queryCriteria->seeAllRef?->toArray())
+        : null;
+
     $tileAvailability = $contentType === 'services' ? app(TileAvailability::class)->for($items) : [];
 
     // Detect if background is dark (luminance calculation per WCAG)
@@ -112,9 +117,9 @@
         @endforeach
     </x-cms.columns-grid>
 
-    @if($queryCriteria?->seeAllUrl)
+    @if($seeAllHref !== null)
         <div class="mt-12 text-center">
-            <a href="{{ LinkTarget::href($queryCriteria->seeAllUrl) }}"
+            <a href="{{ $seeAllHref }}"
                class="{{ $isDark ? 'inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/40 px-8 py-3 text-base font-medium text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white' : 'inline-flex min-h-[44px] items-center justify-center rounded-full border border-gray-300 px-8 py-3 text-base font-medium text-gray-900 transition-colors hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-900' }}">
                 {{ $queryCriteria->seeAllLabel ?? __('storefront.cms.see_all') }}
             </a>

@@ -11,6 +11,7 @@ use App\Filament\Resources\Pages\Pages\CreatePage;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Page;
 use BackedEnum;
@@ -107,6 +108,8 @@ class PageResource extends BaseResource
                     ->key('page-blocks-section', isInheritable: false)
                     ->description('Z tych bloków składa się strona: nagłówek, siatka produktów, wezwanie do działania…')
                     ->schema([
+                        LinkWarning::component(),
+
                         Forms\Components\Builder::make('content')
                             ->label('Bloki')
                             ->blocks(BuilderBlocks::allBlocks('pages'))
@@ -176,29 +179,21 @@ class PageResource extends BaseResource
                     ->schema([
                         Forms\Components\Toggle::make('show_in_menu')
                             ->label('Pokaż w menu')
-                            ->helperText('Strona pojawi się w nawigacji')
+                            ->helperText('Dodaje stronę na koniec menu. Kolejność i podmenu ustawisz w Treść › Menu; wyłączenie zdejmuje stronę z menu.')
                             ->live()
                             ->columnSpanFull(),
-
-                        Forms\Components\TextInput::make('menu_order')
-                            ->label('Kolejność')
-                            ->numeric()
-                            ->default(0)
-                            ->minValue(0)
-                            ->maxValue(999)
-                            ->helperText('Mniejsza liczba = wyżej w menu')
-                            ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\TextInput::make('menu_label')
                             ->label('Etykieta menu')
                             ->placeholder('Domyślnie: tytuł strony')
-                            ->helperText('Alternatywna nazwa w menu')
+                            ->helperText('Nazwa, pod jaką strona trafia do menu (później zmienisz ją w edytorze menu).')
                             ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\Select::make('menu_location')
                             ->label('Lokalizacja')
                             ->options(MenuLocation::options())
                             ->default(MenuLocation::HEADER->value)
+                            ->helperText('Do którego menu dodać stronę: nagłówka, stopki albo obu.')
                             ->visible(fn ($get) => $get('show_in_menu')),
                     ]),
             ]);

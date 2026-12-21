@@ -13,6 +13,7 @@
 <main id="main-content">
 {{-- Full-width sections, no container --}}
 @if($model->content)
+    @php app(\App\Support\Cms\LinkResolver::class)->warmBlocks($model->content); @endphp
     @foreach($model->content as $block)
         @if($block['type'] === 'hero')
             <x-content-blocks.hero :data="$block['data']" />

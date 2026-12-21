@@ -6,10 +6,12 @@ namespace App\Actions\Onboarding;
 
 use App\Enums\MenuLocation;
 use App\Enums\PageLayout;
+use App\Models\MenuItem;
 use App\Models\Organization;
 use App\Models\Page;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Support\Cms\LinkRef;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -28,8 +30,6 @@ class SeedTenantWebsite
     private const HOMEPAGE_SLUG = 'strona-glowna';
 
     private const ABOUT_SLUG = 'o-nas';
-
-    private const RENTAL_MENU_SLUG = 'wypozyczalnia';
 
     /**
      * Whether the organization already has any CMS pages — the guard the console
@@ -74,6 +74,12 @@ class SeedTenantWebsite
             ->where('organization_id', $org->id)
             ->get()
             ->each(fn (Page $page) => $page->delete());
+
+        // Menu items are part of the seeded website too: a re-seed (--force) must not stack duplicates.
+        MenuItem::withoutGlobalScope('organization')
+            ->where('organization_id', $org->id)
+            ->get()
+            ->each(fn (MenuItem $item) => $item->delete());
     }
 
     /**
@@ -83,11 +89,14 @@ class SeedTenantWebsite
     public function seed(Organization $org): Page
     {
         $homepage = $this->createHomepage($org);
-        $this->createAboutPage($org);
 
+        // The menu is a tree built in this order: the catalogue entry, then "O nas" - which joins the end of
+        // the header tree through its `show_in_menu` flag (PageMenuSync), after whatever is there already.
         if ($org->supportsRentals()) {
-            $this->createRentalMenuPage($org);
+            $this->createRentalMenuItem($org);
         }
+
+        $this->createAboutPage($org);
 
         $this->setHomepageSetting($org, $homepage);
 
@@ -126,27 +135,24 @@ class SeedTenantWebsite
     }
 
     /**
-     * A menu-only stand-in page. Its `content`/`body` are never rendered: the public
-     * route `/wypozyczalnia` is registered ahead of the CMS catch-all `page.show`
-     * route, so a click on this menu item always resolves to RentalController, not
-     * this page. It exists purely so NavigationService has something to point at
-     * `/wypozyczalnia` — the slug itself is NOT in Page::RESERVED_SLUGS.
+     * The catalogue entry of the header menu. A MENU ITEM pointing at the rental catalogue, not a
+     * stand-in page: the old stand-in page worked only because `/wypozyczalnia` is registered ahead of
+     * the CMS catch-all route. Tenants seeded before this change keep their stand-in page; the menu
+     * merge drops it as a duplicate when an item with the same address exists.
      */
-    private function createRentalMenuPage(Organization $org): void
+    private function createRentalMenuItem(Organization $org): void
     {
-        Page::withoutGlobalScope('organization')->create([
-            'organization_id' => $org->id,
-            'title' => 'Wypożyczalnia',
-            'slug' => self::RENTAL_MENU_SLUG,
-            'body' => null,
-            'content' => [],
-            'layout' => PageLayout::DEFAULT,
-            'published_at' => now()->subMinute(),
-            'show_in_menu' => true,
-            'menu_order' => 10,
-            'menu_label' => 'Wypożyczalnia',
-            'menu_location' => MenuLocation::HEADER,
+        $item = new MenuItem([
+            'location' => MenuLocation::HEADER,
+            'label' => 'Wypożyczalnia',
+            'url' => '/wypozyczalnia',
+            'url_ref' => LinkRef::catalogue(LinkRef::CATALOGUE_RENTALS)->toArray(),
+            'position' => 0,
+            'is_active' => true,
         ]);
+        // Not mass-assignable (see MenuItem::$fillable); the console has no ambient tenant, so it is set here.
+        $item->organization_id = $org->id;
+        $item->save();
     }
 
     /**
@@ -210,13 +216,15 @@ class SeedTenantWebsite
      * appointments for a 'both' tenant; the industry-neutral fallback is the About
      * page, which every tenant always has).
      *
-     * @return array{text: string, url: string, style: string}
+     * `url_ref` points at the catalogue itself, so the button survives a change of the address.
+     *
+     * @return array{text: string, url: string, url_ref?: array{type: string, id: int|string}, style: string}
      */
     private function primaryCtaButton(Organization $org): array
     {
         return match (true) {
-            $org->supportsRentals() => ['text' => 'Przeglądaj katalog', 'url' => '/'.self::RENTAL_MENU_SLUG, 'style' => 'primary'],
-            $org->supportsAppointments() => ['text' => 'Zobacz usługi', 'url' => '/uslugi', 'style' => 'primary'],
+            $org->supportsRentals() => ['text' => 'Przeglądaj katalog', 'url' => '/wypozyczalnia', 'url_ref' => LinkRef::catalogue(LinkRef::CATALOGUE_RENTALS)->toArray(), 'style' => 'primary'],
+            $org->supportsAppointments() => ['text' => 'Zobacz usługi', 'url' => '/uslugi', 'url_ref' => LinkRef::catalogue(LinkRef::CATALOGUE_SERVICES)->toArray(), 'style' => 'primary'],
             default => ['text' => 'Dowiedz się więcej', 'url' => '/'.self::ABOUT_SLUG, 'style' => 'primary'],
         };
     }

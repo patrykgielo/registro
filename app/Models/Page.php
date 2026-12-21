@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\MenuLocation;
 use App\Enums\PageLayout;
 use App\Services\NavigationService;
+use App\Support\Cms\PageMenuSync;
 use App\Support\Settings\SettingsManager;
 use App\Traits\BelongsToOrganization;
 use App\Traits\NormalizesEmptyJsonToNull;
@@ -109,7 +110,14 @@ class Page extends Model
         // TenantFeature::currentTenant() — this hook can fire from console/queue context
         // (seeders, tinker) with no "current" tenant resolved, which would otherwise clear
         // the wrong ('none') bucket and leave this page's real tenant bucket stale.
+        static::created(function (Page $page) {
+            app(PageMenuSync::class)->onCreated($page);
+        });
+
         static::saved(function (Page $page) {
+            // "Pokaż w menu" is a convenience over the menu tree: it adds the page to / removes it from the tree.
+            app(PageMenuSync::class)->onSaved($page);
+
             app(NavigationService::class)->clearCache($page->organization_id);
         });
 

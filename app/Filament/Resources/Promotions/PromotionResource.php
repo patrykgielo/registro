@@ -10,6 +10,7 @@ use App\Filament\Resources\Promotions\Pages\CreatePromotion;
 use App\Filament\Resources\Promotions\Pages\EditPromotion;
 use App\Filament\Resources\Promotions\Pages\ListPromotions;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Promotion;
 use App\Models\Service;
@@ -144,6 +145,8 @@ class PromotionResource extends BaseResource
 
                 Section::make('Zaawansowane bloki (opcjonalnie)')
                     ->schema([
+                        LinkWarning::component(),
+
                         Forms\Components\Builder::make('content')
                             ->label('Dodatkowe bloki')
                             ->blocks(BuilderBlocks::allBlocks('promotions'))

@@ -180,6 +180,14 @@ docker compose exec -T app php artisan migrate
 
 ---
 
+## Indeks, na którym wisi FK, nie da się skasować (MySQL 1553, 2026-12-21)
+
+`dropIndex()` indeksu zaczynającego się od kolumny z kluczem obcym (np. `organization_id`) przechodzi na SQLite, a na MySQL pada:
+„Cannot drop index … needed in a foreign key constraint". Najpierw dodaj nowy indeks z tą kolumną na początku, dopiero potem
+kasuj stary — i odwrotnie w `down()`. `renameColumn()` aktualizuje kolumny w istniejących indeksach, więc zmianę nazwy rób PRZED
+dodaniem indeksu na nowej nazwie. Zmiana schematu = przebieg `up()`/`down()` na jednorazowym `mysql:8.0` (SQLite tego nie wykryje);
+migracja danych z `down()` dla kolumn z samo-referencyjnym FK `cascadeOnDelete` musi najpierw odpiąć dzieci od kasowanych rodziców.
+
 ## Rollback Safety (CRITICAL — enforced automatically)
 
 ### Rules

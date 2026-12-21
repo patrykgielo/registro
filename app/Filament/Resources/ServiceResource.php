@@ -560,6 +560,8 @@ class ServiceResource extends BaseResource
                                     ->key('advanced-blocks-section', isInheritable: false)
                                     ->description('Wyświetlane pod opisem, w tej kolejności. Zapisują się razem z opisem.')
                                     ->schema([
+                                        \App\Filament\Support\LinkWarning::component(),
+
                                         Forms\Components\Builder::make('content')
                                             ->label('Dodatkowe bloki')
                                             ->blocks(BuilderBlockSummary::apply([

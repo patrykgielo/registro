@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\ContentGrid;
 
+use App\Support\Cms\LinkRef;
 use App\Support\Cms\LinkTarget;
 
 /**
@@ -69,6 +70,7 @@ final readonly class ServiceGridCriteria
         public int $limit = self::DEFAULT_LIMIT,
         public ?string $seeAllUrl = null,
         public ?string $seeAllLabel = null,
+        public ?LinkRef $seeAllRef = null,
     ) {}
 
     /**
@@ -104,6 +106,7 @@ final readonly class ServiceGridCriteria
             limit: self::intBetween($data['limit'] ?? null, 1, self::MAX_QUERY_ITEMS, self::DEFAULT_LIMIT),
             seeAllUrl: self::link($data['see_all_url'] ?? null),
             seeAllLabel: self::label($data['see_all_label'] ?? null),
+            seeAllRef: self::knownRef($data['see_all_url_ref'] ?? null),
         );
     }
 
@@ -198,6 +201,17 @@ final readonly class ServiceGridCriteria
         $value = trim($value);
 
         return $value !== '' && LinkTarget::isSafe($value) ? $value : null;
+    }
+
+    /**
+     * A pointer of a type this code does not know is not a link target: the stored address (if any) decides,
+     * and without one there is no link - never a dead "#".
+     */
+    private static function knownRef(mixed $value): ?LinkRef
+    {
+        $ref = LinkRef::fromMixed($value);
+
+        return $ref !== null && $ref->isKnown() ? $ref : null;
     }
 
     private static function label(mixed $value): ?string

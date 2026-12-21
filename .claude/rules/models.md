@@ -855,3 +855,19 @@ podzapytanie niesie własne `organization_id = :org`. Wzorzec: `ServiceGridQuery
 i rezerwacje), `ContentGridDiagnostics::promotionHints()`. Tabela pośrednia bez `organization_id`
 (`promotion_service`) jest bezpieczna tylko dzięki warunkom po obu stronach (`promotions.organization_id` ORAZ
 `services.organization_id`) i walidacji formularza; test integralności wstawia cross-tenant wiersz surowym SQL.
+
+## `MenuItem` i wskazanie `LinkRef` (Faza 2 oferty, 2026-12-20)
+
+`MenuItem` (`menu_items`: `location` = `header` | `footer` (drzewo na miejsce; `MenuLocation::BOTH` tylko dla `pages.menu_location`),
+`parent_id` (maks. 2 poziomy), `kind` = `MenuItemKind`, `label`, `url`, `url_ref`, `position`, `is_active`) to JEDYNE źródło menu
+sklepu (od 2026-12-21: strony nie są już scalane). Pisze do niego wyłącznie `App\Support\Cms\MenuTree` (zapis wsadowy, jedna
+transakcja, rewizja przeciw nadpisaniu cudzej zmiany) i `PageMenuSync` (flaga `Page.show_in_menu` dopisuje/zdejmuje pozycję strony;
+po zapisie drzewa flagi stron są wyrównywane do drzewa). `location`/`parent_id`/`position`/`organization_id` wynikają z miejsca w
+szkicu, nigdy z danych węzła. Hak `Page` rozróżnia `created` od `saved` (`wasRecentlyCreated` zostaje `true` na instancji przy
+kolejnych zapisach). `url_ref` = `{type, id}` (`App\Support\Cms\LinkRef`: `page`, `catalogue`,
+`rental_category`, `product`, `promotion`) rozwiązywane przy renderze przez `LinkResolver` — cel usunięty/ukryty/obcy =
+element NIE renderuje się, nigdy `#` i nigdy 500. Brak FK do celu (polimorficzny). Zapytania `LinkResolver`,
+`LinkTargetSearch`, `NavigationService` (pozycje menu) i komendy `cms:relativize-links` mają **jawny
+`organization_id` + `withoutGlobalScope('organization')`** — scope modelu nie działa w konsoli/kolejce. Na MySQL kolumna
+JSON zwraca klucze w innej kolejności niż zapisano (`id` przed `type`): asercje na tablicy ze wskazaniem = `assertEquals`.
+Opis: `app/docs/features/oferta-na-stronie/linki-i-menu.md`.

@@ -839,6 +839,7 @@
 
     {{-- Builder Blocks --}}
     @if($service->content)
+        @php app(\App\Support\Cms\LinkResolver::class)->warmBlocks($service->content); @endphp
         @foreach($service->content as $block)
             @php $blockType = $block['type'] ?? ''; @endphp
 
@@ -882,8 +883,8 @@
                         @if(!empty($block['data']['description']))
                             <p class="text-text-secondary mb-6">{{ $block['data']['description'] }}</p>
                         @endif
-                        @if(!empty($block['data']['button_url']))
-                            <x-ui.button href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}" icon-right="arrow-right">
+                        @if(!empty($block['data']['button_url']) && ($ctaHref = app(\App\Support\Cms\LinkResolver::class)->href($block['data'], 'button_url')) !== null)
+                            <x-ui.button href="{{ $ctaHref }}" icon-right="arrow-right">
                                 {{ $block['data']['button_text'] ?? __('services.show.learn_more') }}
                             </x-ui.button>
                         @endif

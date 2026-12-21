@@ -128,6 +128,9 @@ class AppServiceProvider extends ServiceProvider
         // per Livewire request); scoped = the memo is dropped with the request, never shared.
         $this->app->scoped(\App\Support\ContentGrid\ContentGridDiagnostics::class);
         $this->app->scoped(\App\Support\ContentGrid\GridCategoryOptions::class);
+
+        // Resolved link targets are tenant data memoised for the request: scoped, never a singleton.
+        $this->app->scoped(\App\Support\Cms\LinkResolver::class);
     }
 
     /**
@@ -145,6 +148,10 @@ class AppServiceProvider extends ServiceProvider
         Post::observe(SitemapCacheObserver::class);
         PortfolioItem::observe(SitemapCacheObserver::class);
         User::observe(UserObserver::class);
+        // A menu entry can point at these: their address / visibility changes clear the cached menu.
+        \App\Models\RentalCategory::observe(\App\Observers\LinkTargetObserver::class);
+        \App\Models\Service::observe(\App\Observers\LinkTargetObserver::class);
+        \App\Models\Promotion::observe(\App\Observers\LinkTargetObserver::class);
 
         // Override mail configuration with database settings
         $this->configureMailFromDatabase();

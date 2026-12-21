@@ -59,11 +59,17 @@ class SeedWebsiteCommandTest extends TestCase
             'show_in_menu' => true,
         ]);
 
-        $this->assertDatabaseHas('pages', [
+        // The catalogue entry is a menu item pointing at the catalogue (offer phase 2), no longer a
+        // stand-in page.
+        $this->assertDatabaseMissing('pages', [
             'organization_id' => $org->id,
             'slug' => 'wypozyczalnia',
-            'show_in_menu' => true,
-            'menu_location' => MenuLocation::HEADER->value,
+        ]);
+        $this->assertDatabaseHas('menu_items', [
+            'organization_id' => $org->id,
+            'label' => 'Wypożyczalnia',
+            'url' => '/wypozyczalnia',
+            'location' => MenuLocation::HEADER->value,
         ]);
     }
 

@@ -11,6 +11,9 @@ return [
         'length' => 'PESEL musi składać się z 11 cyfr.',
         'checksum' => 'Nieprawidłowy numer PESEL (błąd sumy kontrolnej).',
     ],
+    'link_ref' => [
+        'foreign' => 'Wybierz cel z listy podpowiedzi.',
+    ],
     'link_target' => [
         'invalid' => 'Wpisz adres strony (https://…), ścieżkę (np. /wypozyczalnia), #kotwicę, mailto: albo tel: (bez spacji).',
         'too_long' => 'Adres linku może mieć najwyżej :max znaków.',

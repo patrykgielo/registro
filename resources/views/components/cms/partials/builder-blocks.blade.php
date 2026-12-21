@@ -16,6 +16,8 @@
     'minimal' => false,
 ])
 
+@php app(\App\Support\Cms\LinkResolver::class)->warmBlocks($blocks); @endphp
+
 @foreach($blocks as $block)
     <div data-track-section="{{ $block['type'] }}-{{ $loop->index }}"
          data-track-block="{{ $block['type'] }}"
@@ -61,8 +63,8 @@
             @if(!empty($block['data']['description']))
                 <p class="text-gray-700 mb-6">{{ $block['data']['description'] }}</p>
             @endif
-            @if(!empty($block['data']['button_url']))
-                <a href="{{ \App\Support\Cms\LinkTarget::href($block['data']['button_url'] ?? null) }}"
+            @if(!empty($block['data']['button_url']) && ($ctaHref = app(\App\Support\Cms\LinkResolver::class)->href($block['data'], 'button_url')) !== null)
+                <a href="{{ $ctaHref }}"
                    class="inline-block min-h-11 px-6 py-3 rounded-lg font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2
                           @if($block['data']['style'] === 'primary') bg-primary-500 text-white hover:bg-primary-600 focus:ring-primary-400
                           @elseif($block['data']['style'] === 'accent') bg-green-600 text-white hover:bg-green-700 focus:ring-green-400

@@ -42,6 +42,7 @@ return [
         'menu_label' => 'Menu nawigacji',
         'branch' => 'Oddział',
         'cart' => 'Koszyk',
+        'submenu_toggle' => 'Pokaż podmenu: :label',
     ],
     'footer' => [
         'tagline' => 'Profesjonalna platforma do zarządzania rezerwacjami i wypożyczeniami.',
