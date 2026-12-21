@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phase 2 READY TO SHIP, phases 3–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phase 2 BUILT (same release), phases 3–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -53,7 +53,7 @@ they drop out of the section by themselves. Discounts and struck-through prices 
 
 ## 2. Links picked from a list and the menu as a tree
 
-> **Status: READY TO SHIP (Phase 2).**
+> **Status: BUILT (Phase 2)** — available with the next release.
 
 **Button links.** In buttons (Hero, CTA, CTA Banner) and in the "See all" link the field
 **"Where the button leads"** ("Dokąd prowadzi przycisk") works as a search: you start typing a
