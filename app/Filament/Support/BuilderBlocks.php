@@ -8,6 +8,7 @@ use App\Filament\Forms\Components\LinkPicker;
 use App\Rules\SafeLinkTarget;
 use App\Support\ContentGrid\ContentGridDiagnostics;
 use App\Support\ContentGrid\GridCategoryOptions;
+use App\Support\ContentGrid\GridDiagnosis;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
 use App\Support\TenantFeature;
@@ -21,6 +22,9 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
+use WeakMap;
 
 /**
  * Centralized builder blocks for CMS content types.
@@ -30,6 +34,12 @@ use Illuminate\Support\Facades\Log;
  */
 class BuilderBlocks
 {
+    /** @var WeakMap<GridDiagnosis, array{summary: string, fields: array<string, string>}>|null rendered parts of a diagnosis (dies with it) */
+    private static ?WeakMap $renderedDiagnoses = null;
+
+    /** Makes the section names of every rendered diagnosis unique (see renderedDiagnosis()). */
+    private static int $renderCounter = 0;
+
     /**
      * Basic content blocks: text, images, galleries, videos, quotes, CTA, columns.
      *
@@ -578,12 +588,20 @@ class BuilderBlocks
                                         ->visible(fn ($get) => self::gridIsManual($get))
                                         ->required(fn ($get) => self::gridIsManual($get)),
 
-                                    Group::make(self::contentGridQuerySchema())
-                                        ->statePath('query')
+                                    // The summary and the criteria share ONE wrapper: the summary is sticky, and a
+                                    // sticky box can only travel inside a parent that is taller than itself (the
+                                    // wrapper's `.fi-sc` is switched to a flex column in admin.css, because a grid item
+                                    // is confined to its own grid area). Same state path as before: no `statePath` here.
+                                    Group::make([
+                                        self::contentGridDiagnosis(),
+
+                                        Group::make(self::contentGridQuerySchema())
+                                            ->statePath('query')
+                                            ->columnSpanFull(),
+                                    ])
+                                        ->extraAttributes(['class' => 'fi-content-grid-auto'])
                                         ->columnSpanFull()
                                         ->visible(fn ($get) => self::gridIsAutomatic($get)),
-
-                                    self::contentGridDiagnosis(),
 
                                     Forms\Components\Select::make('service_card_variant')
                                         ->label('Styl kart')
@@ -973,7 +991,7 @@ class BuilderBlocks
                         ->searchable()
                         ->options(fn () => self::gridCategoryOptions())
                         ->placeholder('Wszystkie kategorie')
-                        ->helperText('Puste = wszystkie kategorie. Przy kilku wybranych produkt pasuje, gdy należy do którejkolwiek z nich.')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_CATEGORY_IDS, 'Puste = wszystkie kategorie. Przy kilku wybranych produkt pasuje, gdy należy do którejkolwiek z nich.'))
                         ->columnSpanFull()
                         ->live()
                         ->visible(fn () => TenantFeature::currentTenant()?->supportsRentals() ?? false)
@@ -1001,7 +1019,7 @@ class BuilderBlocks
 
                     Forms\Components\TextInput::make('price_min')
                         ->label('Cena od (zł)')
-                        ->helperText('Wypożyczenia: cena za dobę. Puste = bez dolnej granicy.')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_PRICE, 'Wypożyczenia: cena za dobę. Puste = bez dolnej granicy.'))
                         ->numeric()
                         ->minValue(0)
                         ->live(onBlur: true)
@@ -1036,7 +1054,7 @@ class BuilderBlocks
                     Group::make([
                         Forms\Components\Toggle::make('only_new')
                             ->label('Tylko nowe')
-                            ->helperText('Liczy się data publikacji produktu (a gdy jej brak - data dodania).')
+                            ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_ONLY_NEW, 'Liczy się data publikacji produktu (a gdy jej brak - data dodania).'))
                             ->live(),
 
                         Forms\Components\TextInput::make('new_days')
@@ -1052,17 +1070,17 @@ class BuilderBlocks
 
                     Forms\Components\Toggle::make('only_promo')
                         ->label('Tylko w promocji')
-                        ->helperText('Produkty przypisane do aktywnej, ważnej promocji (Promocje → Produkty objęte promocją).')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_ONLY_PROMO, 'Produkty przypisane do aktywnej, ważnej promocji (Promocje → Produkty objęte promocją).'))
                         ->live(),
 
                     Forms\Components\Toggle::make('only_featured')
                         ->label('Tylko polecane')
-                        ->helperText('Produkty z zaznaczonym „Polecane" w formularzu produktu.')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_ONLY_FEATURED, 'Produkty z zaznaczonym „Polecane" w formularzu produktu.'))
                         ->live(),
 
                     Forms\Components\Toggle::make('only_in_stock')
                         ->label('Tylko produkty z ilością na stanie')
-                        ->helperText('Nie uwzględnia rezerwacji na wybrane daty.')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_ONLY_IN_STOCK, 'Nie uwzględnia rezerwacji na wybrane daty.'))
                         ->live(),
                 ]),
 
@@ -1083,7 +1101,7 @@ class BuilderBlocks
                         ])
                         ->default(ServiceGridCriteria::SORT_MANUAL)
                         ->selectablePlaceholder(false)
-                        ->helperText('„Ręczna kolejność" = taka, jak na liście produktów.')
+                        ->helperText(self::gridFieldHelper(GridDiagnosis::FIELD_SORT, '„Ręczna kolejność" = taka, jak na liście produktów.'))
                         ->live(),
 
                     Forms\Components\TextInput::make('limit')
@@ -1103,6 +1121,7 @@ class BuilderBlocks
                         helperText: 'Pokazywany pod listą. Nie ma na liście? Wpisz adres i wybierz „Użyj własnego adresu”, np. /wypozyczalnia.',
                         live: true,
                         consequence: 'link jest teraz ukryty na stronie',
+                        belowContent: self::gridFieldBelowHint(GridDiagnosis::FIELD_SEE_ALL_URL),
                     )
                         ->columnSpanFull(),
 
@@ -1117,9 +1136,10 @@ class BuilderBlocks
     }
 
     /**
-     * The live read-out under the criteria: how many products match, where the list shrinks, what is
-     * missing in the data. It informs, it never blocks a save - and it must never break the editor, so
-     * any failure renders nothing.
+     * The summary of an automatic block, directly under "Sposób wyboru" (offer phase 1, 1.11): how many
+     * products match, where the list shrinks, what is missing in the shop as a whole. The hints about ONE
+     * criteria field are not here - they sit under that field ({@see gridFieldHelper()}). It informs, it
+     * never blocks a save - and it must never break the editor, so any failure renders nothing.
      */
     private static function contentGridDiagnosis(): Html
     {
@@ -1129,31 +1149,103 @@ class BuilderBlocks
                 return '';
             }
 
-            $tenant = TenantFeature::currentTenant();
+            $diagnosis = app(ContentGridDiagnostics::class)->forEditor($get('query'));
 
-            if ($tenant === null) {
-                return '';
-            }
-
-            try {
-                $state = $get('query');
-                $state = is_array($state) ? $state : [];
-
-                $diagnosis = app(ContentGridDiagnostics::class)->for(
-                    ServiceGridCriteria::fromBlockData($state),
-                    $tenant,
-                    (int) ($state['categories_pruned'] ?? 0),
-                );
-
-                return view('filament.content-grid.diagnosis', ['diagnosis' => $diagnosis]);
-            } catch (\Throwable $e) {
-                Log::warning('Content grid diagnostics failed: '.$e->getMessage());
-
-                return '';
-            }
+            return $diagnosis === null
+                ? ''
+                : new HtmlString(self::renderedDiagnosis($diagnosis)['summary']);
         })
             ->visible(fn (Get $get) => self::gridIsAutomatic($get))
             ->columnSpanFull();
+    }
+
+    /**
+     * The hints of ONE criteria field, rendered, from inside the `query` group (one level below the block's
+     * state). Every field and the summary ask {@see ContentGridDiagnostics::forEditor()}, which builds the
+     * diagnosis once per request and hands the same object to all of them.
+     *
+     * @return string|null HTML, or null when this field has no hint
+     */
+    private static function gridFieldHintsHtml(Get $get, string $field): ?string
+    {
+        if ($get('../content_type') !== 'services' || $get('../mode') !== 'query') {
+            return null;
+        }
+
+        $diagnosis = app(ContentGridDiagnostics::class)->forEditor($get('../query'));
+
+        return $diagnosis === null ? null : (self::renderedDiagnosis($diagnosis)['fields'][$field] ?? null);
+    }
+
+    /**
+     * Every part of a diagnosis in ONE Blade pass (`diagnosis.blade.php` defines them as named sections):
+     * the summary and the hints of each field that has one. Filament evaluates a component closure several
+     * times per render and every Blade view costs the global view composer, so this is done once per
+     * diagnosis - the memoised object of the request, so the cache dies with it.
+     *
+     * The section names carry a prefix that is unique per call: while the page renders, the view factory is
+     * not flushed and a section that already exists KEEPS ITS FIRST content, so a second block on the page
+     * would show the first block's numbers. A failure (a view that throws) renders nothing, is logged once
+     * and is remembered like a result.
+     *
+     * @return array{summary: string, fields: array<string, string>}
+     */
+    private static function renderedDiagnosis(GridDiagnosis $diagnosis): array
+    {
+        self::$renderedDiagnoses ??= new WeakMap;
+
+        return self::$renderedDiagnoses[$diagnosis] ??= (function () use ($diagnosis): array {
+            $prefix = 'cg'.(++self::$renderCounter);
+
+            try {
+                $sections = view('filament.content-grid.diagnosis', ['diagnosis' => $diagnosis, 'prefix' => $prefix])->renderSections();
+                $fields = [];
+
+                foreach (GridDiagnosis::FIELDS as $field) {
+                    if ($diagnosis->hintsFor($field) !== []) {
+                        $fields[$field] = (string) ($sections[$prefix.'-hints-'.$field] ?? '');
+                    }
+                }
+
+                return ['summary' => (string) ($sections[$prefix.'-summary'] ?? ''), 'fields' => $fields];
+            } catch (\Throwable $e) {
+                Log::warning('Content grid diagnostics view failed', [
+                    'organization_id' => TenantFeature::currentTenant()?->id,
+                    'exception' => $e::class,
+                    'message' => Str::limit($e->getMessage(), 200),
+                ]);
+
+                return ['summary' => '', 'fields' => []];
+            }
+        })();
+    }
+
+    /**
+     * Helper text of a criteria field with the diagnosis hints of that field right under it. It goes
+     * through `helperText()` - Filament's own slot under a field - so the hints stay inside the field's
+     * grid cell, are read with the field (`aria-describedby`) and a field without a hint renders its plain
+     * sentence exactly as before.
+     */
+    private static function gridFieldHelper(string $field, string $helperText): Closure
+    {
+        return function (Get $get) use ($field, $helperText): string|HtmlString {
+            $html = self::gridFieldHintsHtml($get, $field);
+
+            return $html === null ? $helperText : new HtmlString(e($helperText).$html);
+        };
+    }
+
+    /**
+     * Same for a field that has no helper text of its own to extend (the link picker): the hints go in the
+     * field's `belowContent` slot.
+     */
+    private static function gridFieldBelowHint(string $field): Closure
+    {
+        return function (Get $get) use ($field): ?Html {
+            $html = self::gridFieldHintsHtml($get, $field);
+
+            return $html === null ? null : Html::make(new HtmlString($html));
+        };
     }
 
     /**

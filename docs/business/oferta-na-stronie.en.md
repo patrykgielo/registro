@@ -41,8 +41,10 @@ In the **Content grid** block (content type: Products) you choose **Selection �
 | Order | newest, cheapest, most expensive, most rented, your own order | as above + orders from the last 90 days |
 | Number of products | 4, 8, 12 | — |
 
-**Data hints.** Under the rule the panel shows how many products match and says plainly what is
-missing for the section to fill up — e.g. "No product was added in the last 30 days", "No running
+**Data hints.** Right under "Selection" the panel shows how many products match the rule and
+how many will reach the page — the result stays visible at the top while you scroll the block's
+settings, so every filter switch shows its effect at once. Each hint sits under the field it is about
+(e.g. under "Only featured") and says plainly what is missing for the section to fill up — e.g. "No product was added in the last 30 days", "No running
 promotion has products assigned — assign products in Promotions", "No orders in the last 90 days —
 'most rented' will use your own order". A section that matches nothing is not shown on the site —
 customers never see an empty frame.

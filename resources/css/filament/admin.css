@@ -100,6 +100,67 @@
 }
 
 /* ------------------------------------------------------------------
+ * Automatic "Siatka treści" block: the summary stays in view while the criteria scroll (offer phase 1, 1.11).
+ *
+ * Markup (BuilderBlocks, resources/views/filament/content-grid/diagnosis.blade.php):
+ *   .fi-content-grid-auto > .fi-sc > .fi-grid-col > .fi-sc-component > .fi-content-grid-diagnosis   (the summary)
+ *                                  > .fi-grid-col > ... the criteria sections
+ *
+ * Two things are needed for `position: sticky` to work here:
+ *  - the sticky box must live in a parent taller than itself - the wrapper holds the summary AND the criteria;
+ *  - a grid item is confined to its own grid area, so the wrapper's `.fi-sc` (a grid in the panel) becomes a flex
+ *    column; the panel's own gap (`.fi-sc-has-gap`) still applies to it.
+ * No ancestor between the block and the page has an `overflow` other than `clip` (the layout's `overflow-x: clip`
+ * does not make a scroll container), so the box sticks to the viewport.
+ *
+ * Sticky from `sm` up only: on a phone it would cover the fields. It sits under the panel's top bar (--topbar-height,
+ * z-index 30) and has z-index 1: above the positioned parts of the fields it scrolls over, below the panel's
+ * dropdowns (z-index 10) and tooltips. `:has()` is how the grid cell that holds the summary is found - Filament
+ * offers no class on that wrapper; a browser without it simply shows the summary as a plain block.
+ * Solid background (the box has to hide what scrolls under it): the colour of the card it sits on - the block's
+ * tab panel (`.fi-sc-tabs.fi-contained`: white, gray-900 in dark mode).
+ * ------------------------------------------------------------------ */
+.fi-content-grid-auto > .fi-sc {
+    display: flex;
+    flex-direction: column;
+}
+
+.fi-content-grid-auto > .fi-sc > .fi-grid-col {
+    min-width: 0;
+}
+
+/* The hints of one field sit in that field's helper-text slot, which is shrink-to-fit (an inline flex row with an
+ * inline-block text): let them fill the field's column instead of the width of their sentence. */
+.fi-content-grid-auto .fi-sc.fi-inline > :has(.fi-cg-field-hints) {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+
+.fi-content-grid-auto .fi-sc-text:has(> .fi-cg-field-hints) {
+    display: block;
+}
+
+@media (min-width: 40rem) {
+    .fi-content-grid-auto > .fi-sc > .fi-grid-col:has(> .fi-sc-component > .fi-content-grid-diagnosis) {
+        position: sticky;
+        top: calc(var(--topbar-height, 4rem) + 0.5rem);
+        z-index: 1;
+        max-height: calc(100dvh - var(--topbar-height, 4rem) - 1rem);
+        /* A box that scrolls on one axis clips on the other too, so the room for focus rings and shadows is padding. */
+        overflow-y: auto;
+        /* The padding gives the solid background room to hide what scrolls under; the negative margin keeps
+           the summary exactly where it was in the flow. */
+        padding: 0.5rem 0.25rem;
+        margin: -0.5rem -0.25rem;
+        background-color: var(--color-white, #fff);
+    }
+
+    .dark .fi-content-grid-auto > .fi-sc > .fi-grid-col:has(> .fi-sc-component > .fi-content-grid-diagnosis) {
+        background-color: var(--gray-900);
+    }
+}
+
+/* ------------------------------------------------------------------
  * Menu editor ("Menu strony") and the link field ("Dokąd prowadzi ...")
  * (offer phase 2, 2.6 / 2.7).
  *

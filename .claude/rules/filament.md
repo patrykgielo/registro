@@ -321,3 +321,32 @@ danych.
 2. **Test własnej kontrolki.** `callSchemaComponentMethod` wołaj jak przeglądarka (`$component->call('callSchemaComponentMethod', $key, $method, $args)`, odpowiedź w `$component->effects['returns'][0]`); klucz wyczytaj z `componentKey` w HTML-u. UUID-y elementów Buildera są **losowe przy każdym otwarciu** — po `open()` policz ścieżkę od nowa, inaczej `assertSet` czyta pustą ścieżkę i „null" wygląda jak błąd logiki.
 3. **Modale akcji nie są w `html()`.** Okno akcji strony renderuje się częściowo (`wire:partial="action-modals"`); po `mountAction()` jego treści nie ma w `html()`. Sprawdzaj `$component->instance()->getMountedAction()->getModalHeading()/getModalDescription()`, a wywołanie akcji z poprawnymi danymi: `callAction()`. Po `callAction()` z błędami walidacji akcja zostaje zamontowana — kolejne `callAction()` na tym samym komponencie próbuje ją zagnieździć („Action […] was not found"); poprawny przypadek testuj na nowym komponencie.
 4. **Style panelu.** `resources/css/filament/admin.css` nie ma domyślnego motywu Tailwinda: `rounded-lg`, `md:*`, `sm:*` w widokach Filamenta nie istnieją. Nowy, złożony ekran = zwykłe CSS dopisane do tego pliku na zmiennych Filamenta (`--gray-*`, `--primary-*`, `--warning-*`, wariant `.dark`) — albo komponenty `x-filament::*`.
+
+### Treść pod polem i przyklejony blok w formularzu (2026-12-21, defekt 1.11)
+
+**Problem / Przyczyna / Zapobieganie:**
+
+1. **Dołożenie treści pod polem, które ma `helperText()`.** `helperText()` i `belowContent()` zapisują do TEGO SAMEGO slotu
+   (`BELOW_CONTENT_SCHEMA_KEY`, ostatnie wywołanie wygrywa), a `Field::getHelperTextId()` (→ `aria-describedby`) zwraca id
+   tylko, gdy slot to dokładnie closure z `helperText()`. Dlatego treść doklejaj PRZEZ `helperText(fn () => HtmlString)` (zostaje
+   w komórce siatki i w opisie pola); `belowContent()` tylko dla pola bez własnego helperTextu (np. `LinkPicker`).
+2. **`position: sticky` w schemacie Filamenta.** `.fi-sc` to siatka, a element siatki jest ograniczony do SWOJEGO pola siatki
+   (wiersz = wysokość elementu) — nic się nie przykleja. Sticky element musi być dzieckiem rodzica wyższego od niego i to
+   `.fi-sc` tego rodzica trzeba przestawić na `display: flex; flex-direction: column` (klasa na wrapperze Grupy przez
+   `extraAttributes`, reguła w `resources/css/filament/admin.css`). Komórka siatki nie ma własnej klasy → `:has()`.
+   Offset: `var(--topbar-height)` (definiowane na `.fi-body`); `z-index: 1` — pod listami Filamenta (10) i dymkami.
+3. **Każdy widok Blade kosztuje globalny view composer** (`AppServiceProvider::shareFeatureFlags`: ustawienia, a w testach
+   także zapytanie o organizację). Closure pola Filament woła kilka razy na render, więc 8 pól × `view()->render()` =
+   setki zapytań w teście. Wiele fragmentów jednej diagnozy renderuj w JEDNYM widoku jako `@section` i zbieraj
+   `view(...)->renderSections()` (`BuilderBlocks::renderedDiagnosis()`).
+4. **`@section` w zagnieżdżonym renderze zachowuje PIERWSZĄ treść.** Render w trakcie renderu strony (Livewire) nie czyści
+   fabryki widoków (`flushStateIfDoneRendering` działa dopiero na poziomie 0), a `extendSection` nie nadpisuje istniejącej
+   nazwy. Druga diagnoza na tej samej stronie dostałaby sekcje pierwszej — nazwy sekcji muszą mieć prefiks unikalny dla
+   KAŻDEGO renderu (licznik, nie `spl_object_id`), a odczyt iść tymi samymi kluczami. Nie wołaj `flushState()` w środku
+   renderu strony. Test: dwa takie bloki z różnymi kryteriami na jednej stronie (`ContentGridDiagnosisPlacementTest`).
+5. **Render poza `try/catch` łamie obietnicę „błąd = nic".** Blade z `@section`/komponentami może rzucić (np. zły kształt
+   podpowiedzi) — łap w miejscu renderu, loguj raz i zapamiętaj wynik pusty. Wyjątek w zagnieżdżonym renderze i tak
+   woła `flushState()` (`View::render()` w swoim `catch`) — dlatego to tylko ścieżka awaryjna, nie sposób sterowania.
+6. **Pole z własnym widokiem (`LinkTargetField`) dostaje treść w `belowContent`, ale nie w `aria-describedby`** — jego
+   kontrolka (pole wyszukiwania) nie ma opisu, a karta/wyszukiwarka przełączają się w Alpine. Nie obiecuj czytnikom opisu,
+   którego nie ma.

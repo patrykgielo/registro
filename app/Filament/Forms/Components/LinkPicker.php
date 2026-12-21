@@ -13,6 +13,7 @@ use App\Support\Cms\LinkRef;
 use App\Support\Cms\LinkResolver;
 use App\Support\Cms\LinkTargetSearch;
 use App\Support\TenantFeature;
+use Closure;
 use Filament\Forms\Components\Hidden;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
@@ -42,8 +43,9 @@ final class LinkPicker
     /**
      * @param  string|null  $helperText  the sentence under the search box (what an own address may look like)
      * @param  string|null  $consequence  what an unavailable target does here ("przycisk jest teraz ukryty na stronie")
+     * @param  Closure|null  $belowContent  extra content under the control (Filament's `belowContent`), e.g. an editor hint
      */
-    public static function make(string $name, string $label, bool $required = false, ?string $helperText = null, bool $live = false, ?string $consequence = null): Group
+    public static function make(string $name, string $label, bool $required = false, ?string $helperText = null, bool $live = false, ?string $consequence = null, ?Closure $belowContent = null): Group
     {
         $refKey = LinkFields::refKey($name);
 
@@ -77,6 +79,10 @@ final class LinkPicker
                     $set($name, $path);
                 }
             });
+
+        if ($belowContent !== null) {
+            $pointer->belowContent($belowContent);
+        }
 
         $address = Hidden::make($name)
             ->validationAttribute(mb_strtolower($label))
