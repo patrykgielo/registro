@@ -197,3 +197,67 @@ Dla lokalnego tenanta (50 produktów utworzonych 07.11.2026, 9 kategorii, 0 prom
   Plan: wynik na górze bloku zaraz pod „Sposób wyboru” (przyklejony przy przewijaniu), wskazówka
   przy polu, które ją wywołuje („Tylko nowe”, „Tylko w promocji”, sortowanie), lejek jako jedna
   linijka pod wynikiem. Sama treść wskazówek i ich liczenie (`ContentGridDiagnostics`) bez zmian.
+
+### 1.11 — specyfikacja (2026-12-21, przed implementacją)
+
+**Cel:** właściciel, przełączając filtr, od razu widzi, ile produktów pokaże blok i co przeszkadza —
+bez przewijania i bez szukania, której wskazówki dotyczy który przełącznik.
+
+**Układ bloku „Siatka treści” w trybie automatycznym (od góry):**
+
+1. „Typ treści”, „Sposób wyboru” — bez zmian.
+2. **Podsumowanie** (nowe miejsce dotychczasowego wyniku), zaraz pod „Sposób wyboru”, przed sekcją
+   „Co pokazać”:
+   - nagłówek „Pasuje N produktów — pokażemy M” (ten sam tekst i kolor co dziś, nadal jedyny
+     region `aria-live="polite"`);
+   - lejek w **jednej linijce** pod nagłówkiem (zawija się dopiero na wąskim ekranie), krok, który
+     zeruje listę, wyróżniony jak dziś;
+   - tylko wskazówki **ogólne**, niezwiązane z żadnym polem (brak widocznych produktów w sklepie,
+     produkty pasujące, ale nieaktywne).
+   - Podsumowanie jest **przyklejone** przy przewijaniu kryteriów tego bloku (zostaje pod paskiem
+     górnym panelu, dopóki widać sekcje kryteriów) — na szerokości od `sm` w górę; na telefonie
+     zwykły blok, żeby nie zasłaniał pól. Nie może przykrywać rozwijanych list (Select) ani
+     dymków — warstwa niżej niż one.
+3. Sekcje „Co pokazać”, „Zawęź”, „Kolejność i liczba” — **wskazówka przy polu, które ją wywołuje**,
+   bezpośrednio pod tym polem:
+
+   | Wskazówka (`ContentGridDiagnostics::hints`) | Pole |
+   |---|---|
+   | 1. brak widocznych produktów | podsumowanie (ogólna) |
+   | 2. pasują, ale nieaktywne / wersja robocza | podsumowanie (ogólna) |
+   | 3. „Tylko nowe” — nic nowego / wszystkie nowe | `only_new` |
+   | 4. „Tylko w promocji” — brak promocji / pusta / wygasła | `only_promo` |
+   | 5. „Tylko polecane” — żaden nie jest polecany | `only_featured` |
+   | 6. „Najczęściej zamawiane” — brak zamówień itp. | `sort` |
+   | 7. kategorie (usunięte, puste, bez produktów) | `category_ids` |
+   | 8. cena (od > do, bez ceny, zakres poza ofertą) | `price_min` (jedna wskazówka dla pary pól ceny) |
+   | 9. „Tylko na stanie” | `only_in_stock` |
+   | 10. więcej pasuje niż limit, brak linku „Zobacz wszystkie” | `see_all_url` |
+
+4. „Styl kart”, „Kolumny” i reszta — bez zmian.
+
+**Bez zmian:** treść zdań, progi i liczenie (`ContentGridDiagnostics`), poziomy (informacja / uwaga /
+problem) z ikoną i prefiksem dla czytnika ekranu, zasada „wskazówki nigdy nie blokują zapisu”,
+zachowanie przy błędzie (nic się nie renderuje, wpis w logu).
+
+**Technicznie:**
+
+- Każda wskazówka dostaje klucz `field` (nazwa pola z tabeli albo `null` = ogólna); `GridDiagnosis`
+  bez innych zmian. Kolejność wskazówek w obrębie pola jak dziś.
+- Diagnoza liczona **raz na render**: wszystkie miejsca (podsumowanie i wskazówki przy polach) biorą
+  ją z pamięci `ContentGridDiagnostics::for()` (klucz: firma + hash kryteriów + usunięte kategorie) —
+  żadnych dodatkowych zapytań do bazy względem stanu sprzed zmiany; test liczby zapytań.
+- Wskazówka przy polu renderuje się pod polem (mechanizm pola Filament v4, nie osobny komponent
+  między polami, żeby nie rozbić siatki dwóch kolumn); bez wskazówki pole wygląda jak dziś.
+- Przyklejenie: CSS `position: sticky` z górnym odstępem równym wysokości paska górnego panelu;
+  sprawdzić, czy żaden przodek w Builderze nie ma `overflow` łamiącego sticky. Klasy muszą istnieć
+  w CSS panelu (motyw Filament), nie tylko w CSS sklepu.
+
+**Testy (minimum):** mapowanie każdej wskazówki na pole (jednostkowo, wszystkie 10 przypadków);
+w edytorze strony podsumowanie stoi w HTML przed sekcją „Co pokazać”; wskazówka „Tylko polecane”
+pojawia się przy tym przełączniku, a nie w podsumowaniu; wskazówki ogólne zostają w podsumowaniu;
+tryb ręczny nie renderuje niczego; liczba zapytań na render edytora nie rośnie.
+
+**Walidacja w Chrome (kopia bazy):** włączenie „Tylko polecane” i „Tylko w promocji” w bloku
+strony głównej — wynik widoczny bez przewijania, wskazówka pod przełącznikiem, przewinięcie
+kryteriów z przyklejonym podsumowaniem, motyw jasny i ciemny, szerokość telefonu.
