@@ -126,7 +126,7 @@ class BuilderLinkFieldsTest extends TestCase
         $html = $this->open()->html();
 
         $this->assertStringNotContainsString('type="url"', $html, 'a type="url" input makes the browser refuse `/wypozyczalnia`');
-        $this->assertStringContainsString('inputmode="url"', $html);
+        $this->assertStringContainsString('role="combobox"', $html, 'the one visible control is the search box');
     }
 
     public function test_the_link_field_helper_builds_a_text_input_with_the_rule(): void

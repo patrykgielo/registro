@@ -166,7 +166,7 @@ swój własny, poprawny `organization_id`.
 
 **Zmiana KSZTAŁTU wpisu = nowy klucz (2026-12-20).** `NavigationService` przeszedł z `{label,url,active}` na
 `{label,href}`; nowy kod czytałby stary wpis (do 30 min po wdrożeniu) i rzucał 500 na każdej stronie publicznej.
-Dlatego klucz niesie wersję: `navigation.menu.v2.{location}.{tenant|none}` (`CACHE_VERSION`). Stary klucz wygasa sam;
+Dlatego klucz niesie wersję: `navigation.menu.v3.{location}.{tenant|none}` (`CACHE_VERSION`; v3 = drzewo `{label, href, children}`, 2026-12-21). Stary klucz wygasa sam;
 `clearCache()` i obserwatorzy znają tylko nowy — test najpierw NAPEŁNIA cache, potem zmienia dane. W cache trzymaj
 ścieżki względne i nic zależnego od żądania (`active` liczy widok): host i „aktywna pozycja" cache'owane przez pierwsze
 żądanie to błąd cudzego żądania.

@@ -89,11 +89,14 @@ class SeedTenantWebsite
     public function seed(Organization $org): Page
     {
         $homepage = $this->createHomepage($org);
-        $this->createAboutPage($org);
 
+        // The menu is a tree built in this order: the catalogue entry, then "O nas" - which joins the end of
+        // the header tree through its `show_in_menu` flag (PageMenuSync), after whatever is there already.
         if ($org->supportsRentals()) {
             $this->createRentalMenuItem($org);
         }
+
+        $this->createAboutPage($org);
 
         $this->setHomepageSetting($org, $homepage);
 
@@ -144,7 +147,7 @@ class SeedTenantWebsite
             'label' => 'Wypożyczalnia',
             'url' => '/wypozyczalnia',
             'url_ref' => LinkRef::catalogue(LinkRef::CATALOGUE_RENTALS)->toArray(),
-            'sort' => 10,
+            'position' => 0,
             'is_active' => true,
         ]);
         // Not mass-assignable (see MenuItem::$fillable); the console has no ambient tenant, so it is set here.

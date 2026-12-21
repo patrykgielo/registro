@@ -72,7 +72,7 @@
                     <h3 class="font-semibold text-dark-primary mb-4">{{ $settings->footerColumnTitle() }}</h3>
                     @inject('navigation', 'App\Services\NavigationService')
                     <ul class="space-y-2">
-                        @foreach($navigation->getMenuItems('footer') as $item)
+                        @foreach($navigation->flatten($navigation->getMenuTree('footer')) as $item)
                         <li>
                             <a href="{{ $item['href'] }}"
                                class="text-base text-dark-muted hover:text-[#0AB1EA] transition-colors duration-200">

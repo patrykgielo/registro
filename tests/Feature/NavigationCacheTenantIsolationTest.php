@@ -81,7 +81,7 @@ class NavigationCacheTenantIsolationTest extends TestCase
      */
     private function navCacheKey(string $location, int $tenantId): string
     {
-        return "navigation.menu.v2.{$location}.{$tenantId}";
+        return "navigation.menu.v3.{$location}.{$tenantId}";
     }
 
     public function test_navigation_menu_does_not_leak_between_tenants_on_shared_cache(): void
@@ -140,13 +140,14 @@ class NavigationCacheTenantIsolationTest extends TestCase
         $response = $this->get("http://{$orgB->slug}.registro.local/")->assertOk();
         $response->assertSee('Strona Clear B', false);
 
-        // Tenant A's page save/delete invalidation actually takes effect: editing the
-        // menu_label must be reflected on the very next request (not served stale for 30 min).
-        $page = Page::withoutGlobalScope('organization')
+        // Tenant A's save invalidation actually takes effect: renaming the menu entry must be
+        // reflected on the very next request (not served stale for 30 min). The menu is a tree now;
+        // the page only added its entry once (PageMenuSync), so the entry is what gets edited.
+        $item = \App\Models\MenuItem::withoutGlobalScope('organization')
             ->where('organization_id', $orgA->id)
             ->firstOrFail();
-        $page->menu_label = 'Regulamin Po Edycji';
-        $page->save();
+        $item->label = 'Regulamin Po Edycji';
+        $item->save();
 
         $response = $this->get("http://{$orgA->slug}.registro.local/")->assertOk();
         $response->assertSee('Regulamin Po Edycji', false);
@@ -185,7 +186,7 @@ class NavigationCacheTenantIsolationTest extends TestCase
         $orgB = $this->makeOrgWithFooterPage('nav-items-b', 'Strona Items B');
 
         foreach ([[$orgA, 'Link Tenanta A'], [$orgB, 'Link Tenanta B']] as [$org, $label]) {
-            \App\Models\MenuItem::factory()->both()->create([
+            \App\Models\MenuItem::factory()->footer()->create([
                 'organization_id' => $org->id,
                 'label' => $label,
                 'url' => 'https://example.com/'.$org->slug,

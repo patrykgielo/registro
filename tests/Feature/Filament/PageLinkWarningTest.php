@@ -81,7 +81,7 @@ class PageLinkWarningTest extends TestCase
         $this->assertStringContainsString('data-testid="link-warning"', $html);
         $this->assertStringContainsString('3 linki w tej treści nie wyświetlą się na stronie — prowadzą do ukrytych lub usuniętych celów', $html, 'the count covers the unreachable links only');
         $this->assertStringContainsString('jest nieaktywna', $html);
-        $this->assertStringContainsString('cel został usunięty', $html);
+        $this->assertStringContainsString('Cel został usunięty', $html);
     }
 
     /**
@@ -140,7 +140,7 @@ class PageLinkWarningTest extends TestCase
 
         $html = Livewire::test(EditPage::class, ['record' => $page->getKey()])->html();
 
-        $this->assertStringContainsString('cel został usunięty', $html);
+        $this->assertStringContainsString('Cel został usunięty', $html);
         $this->assertStringNotContainsString('Tajna konkurenta', $html);
     }
 

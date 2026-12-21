@@ -287,7 +287,7 @@ class BuilderBlocks
                                         ->default('Dowiedz się więcej')
                                         ->maxLength(100),
 
-                                    LinkPicker::make('button_url', 'Link przycisku'),
+                                    LinkPicker::make('button_url', 'Dokąd prowadzi przycisk'),
 
                                     Forms\Components\Select::make('style')
                                         ->label('Styl')
@@ -481,7 +481,7 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            LinkPicker::make('url', 'Link przycisku', required: true),
+                                            LinkPicker::make('url', 'Dokąd prowadzi przycisk', required: true),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -778,7 +778,7 @@ class BuilderBlocks
                                                 ->required()
                                                 ->maxLength(50),
 
-                                            LinkPicker::make('url', 'Link przycisku', required: true),
+                                            LinkPicker::make('url', 'Dokąd prowadzi przycisk', required: true),
 
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
@@ -1099,9 +1099,10 @@ class BuilderBlocks
 
                     LinkPicker::make(
                         'see_all_url',
-                        'Link „Zobacz wszystkie"',
-                        helperText: 'Pokazywany pod listą. Wybierz stronę powyżej albo wpisz adres (https://…) lub ścieżkę, np. /wypozyczalnia.',
+                        'Dokąd prowadzi link „Zobacz wszystkie"',
+                        helperText: 'Pokazywany pod listą. Nie ma na liście? Wpisz adres i wybierz „Użyj własnego adresu”, np. /wypozyczalnia.',
                         live: true,
+                        consequence: 'link jest teraz ukryty na stronie',
                     )
                         ->columnSpanFull(),
 

@@ -42,6 +42,7 @@ return [
         'menu_label' => 'Navigation menu',
         'branch' => 'Branch',
         'cart' => 'Cart',
+        'submenu_toggle' => 'Show submenu: :label',
     ],
     'footer' => [
         'tagline' => 'A professional platform for managing bookings and rentals.',

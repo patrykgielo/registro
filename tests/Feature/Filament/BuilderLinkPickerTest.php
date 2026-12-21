@@ -241,8 +241,10 @@ class BuilderLinkPickerTest extends TestCase
         $this->assertSame($hidden->id, $this->saved()[0]['data']['cta_buttons'][0]['url_ref']['id']);
 
         $html = $this->open()->html();
-        $this->assertStringContainsString('Ten link nie wyświetla się teraz na stronie', $html);
+        $this->assertStringContainsString('lt-card--warn', $html, 'an orange card, not an error');
         $this->assertStringContainsString('jest nieaktywna', $html);
+        $this->assertStringContainsString('przycisk jest teraz ukryty na stronie', $html);
+        $this->assertStringContainsString('Wybierz inny cel', $html);
 
         // Saving any other field of the page is not blocked by it.
         $reopened = $this->open();
@@ -262,17 +264,144 @@ class BuilderLinkPickerTest extends TestCase
         $reopened = $this->open();
         $reopened->call('save')->assertHasNoErrors();
         $this->assertSame($category->id, $this->saved()[0]['data']['cta_buttons'][0]['url_ref']['id'], 'the stale pointer is kept, not silently dropped');
-        $this->assertStringContainsString('cel został usunięty', $this->open()->html());
+        $html = $this->open()->html();
+        $this->assertStringContainsString('Cel został usunięty', $html);
+        $this->assertStringContainsString('Wybierz inny cel', $html);
     }
 
-    public function test_the_address_field_is_read_only_while_a_pointer_is_set(): void
+    public function test_a_picked_target_is_described_by_name_with_the_address_only_as_a_note(): void
     {
         $category = $this->category('wiertarki');
         $component = $this->open();
         [$base, $key] = $this->linkContainer($component, 'hero');
         $component->set("{$base}.{$key}_ref", "rental_category:{$category->id}")->call('save');
 
-        $this->assertStringContainsString('readonly', $this->open()->html());
-        $this->assertStringContainsString('Wpisz własny adres', $this->open()->html());
+        $html = $this->open()->html();
+
+        $this->assertStringContainsString('Kategoria: Kategoria wiertarki', $html);
+        $this->assertStringContainsString('0 produktów · adres: /wypozyczalnia/wiertarki', $html, 'the human line first, the address as a note');
+        $this->assertStringContainsString('Zmień', $html);
+        $this->assertStringContainsString('Otwórz na stronie', $html);
+        $this->assertStringContainsString('Dokąd prowadzi przycisk', $html);
+    }
+
+    public function test_an_old_block_with_a_plain_address_shows_it_as_an_own_link(): void
+    {
+        $html = $this->open()->html();
+
+        $this->assertStringContainsString('Własny link: https://example.com', $html);
+        $this->assertStringNotContainsString('adres: https://example.com', $html, 'an own address is the main text, not a note');
+    }
+
+    /**
+     * Calls an exposed method of the visible link control the way the browser does and returns its answer.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    private function callControl(Testable $component, string $method, array $arguments, string $statePathSuffix = 'cta_buttons'): array
+    {
+        preg_match_all('/componentKey: (?:&#039;|\')([^\'&]+?)(?:&#039;|\')/', $component->html(), $matches);
+        $key = collect($matches[1])->first(fn (string $candidate): bool => str_contains($candidate, $statePathSuffix) && str_ends_with($candidate, '_ref'));
+
+        $this->assertNotNull($key, 'the control carries its component key');
+
+        $component->call('callSchemaComponentMethod', $key, $method, $arguments);
+
+        return $component->effects['returns'][0] ?? [];
+    }
+
+    public function test_picking_a_suggestion_in_the_control_stores_the_pointer_and_the_path(): void
+    {
+        $category = $this->category('wiertarki');
+        $component = $this->open();
+        [$base, $key] = $this->linkContainer($component, 'hero');
+
+        $answer = $this->callControl($component, 'pick', ['key' => "rental_category:{$category->id}"]);
+
+        $this->assertTrue($answer['ok']);
+        $component->assertSet("{$base}.{$key}_ref", "rental_category:{$category->id}")->assertSet("{$base}.{$key}", '/wypozyczalnia/wiertarki');
+        $component->call('save')->assertHasNoErrors();
+        $this->assertEquals(['type' => 'rental_category', 'id' => $category->id], $this->saved()[0]['data']['cta_buttons'][0]['url_ref']);
+    }
+
+    public function test_the_control_refuses_a_target_that_is_not_this_tenants(): void
+    {
+        $foreign = $this->category('cudza', org: $this->other);
+        $component = $this->open();
+        [$base, $key] = $this->linkContainer($component, 'hero');
+
+        $answer = $this->callControl($component, 'pick', ['key' => "rental_category:{$foreign->id}"]);
+
+        $this->assertFalse($answer['ok']);
+        $this->assertStringNotContainsString('cudza', json_encode($answer));
+        $component->assertSet("{$base}.{$key}_ref", null);
+    }
+
+    public function test_own_address_drops_the_pointer_and_is_normalised(): void
+    {
+        $category = $this->category('wiertarki');
+        $component = $this->open();
+        [$base, $key] = $this->linkContainer($component, 'hero');
+        $component->set("{$base}.{$key}_ref", "rental_category:{$category->id}")->call('save');
+
+        $reopened = $this->open();
+        [$base, $key] = $this->linkContainer($reopened, 'hero');
+        $answer = $this->callControl($reopened, 'useOwnAddress', ['address' => '600 100 200']);
+
+        $this->assertTrue($answer['ok']);
+        $reopened->assertSet("{$base}.{$key}_ref", null)->assertSet("{$base}.{$key}", 'tel:600100200');
+        $reopened->call('save')->assertHasNoErrors();
+
+        $button = $this->saved()[0]['data']['cta_buttons'][0];
+        $this->assertArrayNotHasKey('url_ref', $button, 'switching to an own address removes the pointer');
+        $this->assertSame('tel:600100200', $button['url']);
+    }
+
+    public function test_an_unsafe_own_address_is_refused_with_a_message(): void
+    {
+        $component = $this->open();
+        [$base, $key] = $this->linkContainer($component, 'hero');
+
+        $answer = $this->callControl($component, 'useOwnAddress', ['address' => 'javascript:alert(1)']);
+
+        $this->assertFalse($answer['ok']);
+        $this->assertNotEmpty($answer['message']);
+        $component->assertSet("{$base}.{$key}", 'https://example.com');
+    }
+
+    public function test_the_control_searches_grouped_suggestions_of_this_tenant(): void
+    {
+        $this->category('nagrzewnice');
+        $this->category('nagrzewnice-cudze', org: $this->other);
+        $component = $this->open();
+
+        $answer = $this->callControl($component, 'getLinkResults', ['search' => 'nagrz']);
+
+        $this->assertSame('Kategorie', $answer[0]['label']);
+        $this->assertSame(['Kategoria nagrzewnice'], array_column($answer[0]['items'], 'name'));
+        $this->assertSame('KAT', $answer[0]['items'][0]['chip']);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function typedAddresses(): array
+    {
+        return [
+            'e-mail' => ['biuro@example.com', 'mailto:biuro@example.com'],
+            'phone with spaces' => ['+48 600 100 200', 'tel:+48600100200'],
+            'bare domain' => ['example.com/oferta', 'https://example.com/oferta'],
+            'path stays' => ['/kontakt', '/kontakt'],
+            'anchor stays' => ['#cennik', '#cennik'],
+            'a full address stays' => ['https://example.org/a', 'https://example.org/a'],
+            'text with spaces stays (and is refused later)' => ['to nie adres', 'to nie adres'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedAddresses')]
+    public function test_a_typed_address_is_turned_into_the_form_the_site_understands(string $typed, string $expected): void
+    {
+        $this->assertSame($expected, \App\Filament\Forms\Components\LinkTargetField::normaliseAddress($typed));
     }
 }

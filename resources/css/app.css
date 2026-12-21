@@ -18,6 +18,11 @@
    Base Styles — v5.0 (Stripe/Linear/Vercel inspired)
    ============================================================================ */
 
+/* Alpine: elements marked x-cloak stay hidden until Alpine has booted (dropdown panels, drawers) */
+[x-cloak] {
+    display: none !important;
+}
+
 /* Smooth scroll with header offset */
 html {
     scroll-behavior: smooth;

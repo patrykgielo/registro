@@ -51,25 +51,44 @@ customers never see an empty frame.
 From then on the "On promotion only" rule shows them while the promotion runs — after the end date
 they drop out of the section by themselves. Discounts and struck-through prices come in Phase 8.
 
-## 2. Links picked from a list, catalogue in the menu
+## 2. Links picked from a list and the menu as a tree
 
 > **Status: READY TO SHIP (Phase 2).**
 
-In a button (Hero, CTA, CTA Banner) and in the "See all" link you start typing in the
-**"Find on the site"** field ("Znajdź w serwisie") — "Wyp…",
-"Zagęsz…" — and the panel suggests matching pages, catalogue, categories, products and promotions.
-You pick one, the address fills itself in and does not depend on the domain. When a page's or
-product's address changes, the link follows it without editing the button. For an outside site,
-a phone number or an e-mail address use **"Enter your own address"** ("Wpisz własny adres").
+**Button links.** In buttons (Hero, CTA, CTA Banner) and in the "See all" link the field
+**"Where the button leads"** ("Dokąd prowadzi przycisk") works as a search: you start typing a
+name — "Wyp…", "Zagęsz…" — and the list suggests pages, the catalogue, categories, products and
+promotions, each with a short description (e.g. "5 products", "PLN 80 / day"). After a pick the
+field shows where the button leads, e.g. "Category: Oil heaters", with **"Change"** and **"Open on
+the site"** buttons. When that category's or product's name or address changes, the button follows
+it. For an outside site, a phone number or an e-mail address choose the list's last option:
+**"Use your own address"** ("Użyj własnego adresu").
 
 If the chosen page, product or promotion is switched off or deleted, the button disappears from the
-site and the panel shows a warning with the reason next to the field — a customer never lands on an
-empty page.
+site and the field shows an orange message with the reason and a "Pick another target" button — a
+customer never lands on an empty page.
 
-You build the header and footer menu in **Content → Menu** ("Treść → Menu"): add an item, type a
-label, pick the target with the same suggesting field (catalogue, category, product, promotion,
-page or an external address), the place (header, footer or both) and the order. Pages marked
-"Show in menu" stay in the menu as before; the "Menu" list shows a preview of the whole.
+**The site menu.** In **Content → Menu** ("Treść → Menu") you arrange the menu the way customers
+will see it:
+
+- At the top, a **"This is what customers see"** preview looks like your site's header or footer
+  and refreshes with every change, before you save.
+- Two tabs, **Header** and **Footer** — each with its own tree of items.
+- You add an item in the **"Add to menu"** panel: search in "Find on the site" and click "Add", or
+  use the shortcuts (catalogue, page, **"Own link"**, **"Heading without a link"**). The label fills
+  itself in; change it under "Edit", where you can also move the item between header and footer.
+- Change the order by dragging an item or with the **up / down** arrows. **"Make it a submenu of
+  the previous item"** tucks it under the previous one (two levels at most): in the header it
+  becomes a dropdown, in the footer a titled column.
+- Changes reach the site only after **"Save menu"**; until then you see "You have unsaved
+  changes", and "Discard" restores the saved state.
+- An item whose target is switched off or deleted is highlighted with the reason (e.g. "promotion
+  ended") and stays hidden from customers until you fix it.
+- The rental catalogue is suggested to businesses with rentals, the services catalogue to
+  businesses with appointment booking.
+
+The **"Show in menu"** switch on a page works together with the tree: on adds the page to the end
+of the menu, off removes it; removing the item in the menu editor turns the switch off.
 
 ## 3. Wording that fits the business
 
@@ -141,7 +160,7 @@ PLN Y"), promotion and news listing pages, and a newsletter.
 |---|---|
 | 0 | Presentation fixes: column layout, similar products from the same category, relative links in buttons, sitemap with the catalogue, honest labels on cards |
 | 1 | Algorithmic sections + products in promotions + data hints |
-| 2 | Links with autosuggest, link items in the menu |
+| 2 | Links with autosuggest, the menu as a tree with submenus and headings |
 | 3 | Wording per business type |
 | 4 | Categories with image and SEO, category tiles and rows |
 | 5 | New product card |

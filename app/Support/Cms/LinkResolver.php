@@ -41,6 +41,8 @@ final class LinkResolver
 
     private int $resolvedRefs = 0;
 
+    private int $limit = self::MAX_REFS_PER_REQUEST;
+
     /** @var array<string, LinkResolution> */
     private array $memo = [];
 
@@ -65,6 +67,17 @@ final class LinkResolver
             $data[LinkFields::refKey($key)] ?? null,
             $organization,
         );
+    }
+
+    /**
+     * Raises this request's cap on distinct pointers. For callers whose input is already bounded by a limit
+     * of their own - the menu tree holds at most `2 * MenuTree::MAX_NODES` nodes, checked on every save - so
+     * a legitimate menu is not shown as "missing" past the generic cap meant for hand-edited block JSON.
+     * Never lowers the cap.
+     */
+    public function allowUpTo(int $limit): void
+    {
+        $this->limit = max($this->limit, $limit);
     }
 
     /**
@@ -149,7 +162,7 @@ final class LinkResolver
                 continue;
             }
 
-            if ($this->resolvedRefs >= self::MAX_REFS_PER_REQUEST) {
+            if ($this->resolvedRefs >= $this->limit) {
                 break;
             }
 

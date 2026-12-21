@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\MenuItemKind;
 use App\Enums\MenuLocation;
 use App\Models\MenuItem;
 use App\Models\Organization;
@@ -28,7 +29,9 @@ class MenuItemFactory extends Factory
             'label' => 'Pozycja '.fake()->unique()->numberBetween(1, 999999),
             'url' => 'https://example.com/'.fake()->unique()->numberBetween(1, 999999),
             'url_ref' => null,
-            'sort' => 0,
+            'kind' => MenuItemKind::LINK,
+            'parent_id' => null,
+            'position' => 0,
             'is_active' => true,
         ];
     }
@@ -43,9 +46,14 @@ class MenuItemFactory extends Factory
         return $this->state(['location' => MenuLocation::FOOTER]);
     }
 
-    public function both(): static
+    public function heading(): static
     {
-        return $this->state(['location' => MenuLocation::BOTH]);
+        return $this->state(['kind' => MenuItemKind::HEADING, 'url' => null, 'url_ref' => null]);
+    }
+
+    public function under(int $parentId): static
+    {
+        return $this->state(['parent_id' => $parentId]);
     }
 
     public function inactive(): static

@@ -297,7 +297,7 @@
                     @endif
 
                     <nav class="space-y-1">
-                        <x-navigation.menu-items location="header" />
+                        <x-navigation.menu-items location="header" variant="drawer" />
 
                         @auth
                             <x-ui.separator class="my-4" />

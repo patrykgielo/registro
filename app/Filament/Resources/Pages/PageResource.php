@@ -179,29 +179,21 @@ class PageResource extends BaseResource
                     ->schema([
                         Forms\Components\Toggle::make('show_in_menu')
                             ->label('Pokaż w menu')
-                            ->helperText('Strona pojawi się w nawigacji')
+                            ->helperText('Dodaje stronę na koniec menu. Kolejność i podmenu ustawisz w Treść › Menu; wyłączenie zdejmuje stronę z menu.')
                             ->live()
                             ->columnSpanFull(),
-
-                        Forms\Components\TextInput::make('menu_order')
-                            ->label('Kolejność')
-                            ->numeric()
-                            ->default(0)
-                            ->minValue(0)
-                            ->maxValue(999)
-                            ->helperText('Mniejsza liczba = wyżej w menu')
-                            ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\TextInput::make('menu_label')
                             ->label('Etykieta menu')
                             ->placeholder('Domyślnie: tytuł strony')
-                            ->helperText('Alternatywna nazwa w menu')
+                            ->helperText('Nazwa, pod jaką strona trafia do menu (później zmienisz ją w edytorze menu).')
                             ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\Select::make('menu_location')
                             ->label('Lokalizacja')
                             ->options(MenuLocation::options())
                             ->default(MenuLocation::HEADER->value)
+                            ->helperText('Do którego menu dodać stronę: nagłówka, stopki albo obu.')
                             ->visible(fn ($get) => $get('show_in_menu')),
                     ]),
             ]);

@@ -51,10 +51,11 @@ odfiltrowywane przed pętlą (hero, cta-banner), więc nie zostaje pusty kontene
 
 ## Pole w panelu (`App\Filament\Forms\Components\LinkPicker`)
 
-`Group` bez `statePath` z dwoma rzeczywistymi polami na tym samym poziomie: `Select` `X_ref` (opcje pogrupowane: Katalog,
-Strony, Kategorie, Produkty, Promocje; 10 na grupę; `preload()` — lista otwiera się z podpowiedziami, pobieranymi leniwie
-przy otwarciu) i `TextInput` `X` (adres; `readOnly` gdy wskazanie ustawione, z akcją „Wpisz własny adres"). Szczegóły i
-pułapki: `.claude/rules/filament.md` (StateCast, walidacja pól niezapisywanych).
+`Group` bez `statePath` z dwoma rzeczywistymi polami na tym samym poziomie: `LinkTargetField` `X_ref` (jedna widoczna
+kontrolka „Dokąd prowadzi …": szukanie pogrupowane — Katalog, Strony, Kategorie, Produkty, Promocje; 10 na grupę — karta z
+nazwą celu po wyborze, „Użyj własnego adresu") i `Hidden` `X` (adres). Od 2.7 to jedno pole dla użytkownika; format zapisu
+i ścieżki błędów bez zmian. Opis działania i pułapek: sekcja „Stan wdrożenia — interfejs edytora menu i pola linku" w
+`faza-2-linki-i-menu.md` oraz `.claude/rules/filament.md` (StateCast, walidacja pól niezapisywanych, własna kontrolka).
 
 - `LinkRefStateCast`: tablica `{type,id}` ↔ tekst `type:id`; tablicę buduje `dehydrateStateUsing`; pusty klucz nie jest zapisywany.
 - Reguły: `SafeLinkTarget` na adresie; `LinkRefBelongsToTenant` na wskazaniu (cudzy obiekt → błąd „Wybierz cel z listy
@@ -68,21 +69,25 @@ pułapki: `.claude/rules/filament.md` (StateCast, walidacja pól niezapisywanych
 
 ## Menu
 
-`menu_items` (migracja `2026_12_21_100000_create_menu_items_table`): `organization_id` (cascade), `location` (`MenuLocation`,
-z `both`), `label`, `url`, `url_ref`, `sort` (0–999, ta sama skala co `pages.menu_order`), `is_active`. Zasób „Menu"
-(`App\Filament\Resources\MenuItems\MenuItemResource`, moduł `website`, admin/super-admin); podtytuł listy pokazuje wynik
-scalenia i pominięte pozycje.
+> **Od 2026-12-21 (2.6) menu to drzewo — opis niżej zastępuje płaskie scalanie stron i pozycji.** Szczegóły i kontrakt:
+> [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md), sekcja 2.6.
 
-`NavigationService::compose($location, $tenant)`: strony (`published`, `show_in_menu`) + pozycje menu (jawny
-`organization_id`, aktywne; cel niedostępny lub brak adresu = pominięte z powodem) → duplikat adresu: wygrywa pozycja menu →
-sort `(sort, strona przed linkiem, id)`. Bez tenanta pozycje menu nie są czytane wcale. Cache `navigation.menu.v2.{location}.{tenant|none}`
-trzyma `{label, href}` (względne); „aktywna" liczy `NavigationService::isActive()` per żądanie. Unieważnianie: `MenuItem`
+`menu_items` (migracje `2026_12_21_100000_create_menu_items_table`, `2026_12_21_110000_add_tree_columns_to_menu_items`,
+`2026_12_21_110100_move_menu_pages_and_both_items_into_menu_tree`): `organization_id` (cascade), `parent_id` (FK do siebie),
+`location` (`header` | `footer`; `MenuLocation::BOTH` istnieje tylko dla `pages.menu_location`), `kind` (`MenuItemKind`: `link` |
+`heading`), `label`, `url`, `url_ref`, `position` (indeks wśród rodzeństwa), `is_active`. Maks. 2 poziomy, wymuszane w
+`App\Support\Cms\MenuTree` (jedyny pisarz). Strona z `show_in_menu` jest pozycją drzewa wskazującą na stronę; flagę na stronie
+synchronizuje `PageMenuSync` w obie strony.
+
+`NavigationService` renderuje WYŁĄCZNIE z drzewa: `getMenuTree($location)` (cache `navigation.menu.v3.{location}.{tenant|none}`,
+`list<{label, href|null, children[{label, href}]}>`, niedostępne pominięte; bez tenanta pusto), `resolveNodes()` (reguły, jeden kod dla
+sklepu i podglądu edytora), `footerColumns()`, `flatten()`. „Aktywna" liczy `isActive()` per żądanie. Unieważnianie: `MenuItem`
 (saved/deleted), `Page` (jak dotąd), `LinkTargetObserver` na `RentalCategory`/`Service`/`Promotion` (tylko gdy zmienił się
-`slug`, `is_active`, `active`, `published_at`, `valid_from`, `valid_until`, `service_type` albo rekord usunięto). Granica: wygaśnięcie
-promocji bez zdarzenia modelu i zmiana `booking_type` ujawniają się najpóźniej po TTL 30 min.
+`slug`, `is_active`, `active`, `published_at`, `valid_from`, `valid_until`, `service_type` albo rekord usunięto), `MenuTree::save()` po commicie.
+Granica: wygaśnięcie promocji bez zdarzenia modelu i zmiana `booking_type` ujawniają się najpóźniej po TTL 30 min.
 
-Seeder (`SeedTenantWebsite`): `MenuItem` „Wypożyczalnia" zamiast strony-zaślepki, przyciski z `url_ref` na katalog,
-`purge()` kasuje pozycje menu. Strony-zaślepki istniejących tenantów zostają (dedup po adresie).
+Seeder (`SeedTenantWebsite`): pozycja „Wypożyczalnia" (position 0) zamiast strony-zaślepki, potem strona „O nas" (dopisuje się na koniec
+przez flagę), przyciski z `url_ref` na katalog, `purge()` kasuje pozycje menu.
 
 ## Komenda `cms:relativize-links`
 
@@ -101,7 +106,7 @@ uruchom komendę w jego kontenerze albo podaj `--host=`.
 
 `tests/Unit/Support/Cms/{LinkRefTest,LinkFieldsTest}.php`, `tests/Unit/Models/MenuItemTest.php`,
 `tests/Feature/Cms/{LinkResolverTest,LinkRenderTest}.php`,
-`tests/Feature/Filament/{BuilderLinkPickerTest,LinkTargetSearchTest,MenuItemResourceTest,PageLinkWarningTest}.php`,
+`tests/Feature/Filament/{BuilderLinkPickerTest,LinkTargetSearchTest,MenuEditorTest,PageLinkWarningTest}.php`,
 `tests/Feature/Navigation/{NavigationMenuItemsTest,NavigationInvalidationTest}.php`,
 `tests/Feature/NavigationCacheTenantIsolationTest.php` (rozszerzony), `tests/Feature/Onboarding/SeedWebsiteMenuItemTest.php`,
 `tests/Feature/Console/RelativizeCmsLinksCommandTest.php`. Asercje izolacji tenantów i autoryzacji zweryfikowane mutacją

@@ -45,7 +45,7 @@ class NavigationInvalidationTest extends TestCase
 
     private function key(string $location = 'header'): string
     {
-        return "navigation.menu.v2.{$location}.{$this->org->id}";
+        return "navigation.menu.v3.{$location}.{$this->org->id}";
     }
 
     private function html(): string
@@ -58,7 +58,7 @@ class NavigationInvalidationTest extends TestCase
     private function pointingAt(string $label, LinkRef $ref, string $path): MenuItem
     {
         return MenuItem::factory()->create([
-            'organization_id' => $this->org->id, 'label' => $label, 'sort' => 1, 'url' => $path, 'url_ref' => $ref->toArray(),
+            'organization_id' => $this->org->id, 'label' => $label, 'position' => 1, 'url' => $path, 'url_ref' => $ref->toArray(),
         ]);
     }
 
@@ -162,7 +162,7 @@ class NavigationInvalidationTest extends TestCase
         $other = Organization::factory()->itemRental()->create();
         foreach ([$this->org->id, $other->id] as $id) {
             foreach (['header', 'footer'] as $location) {
-                Cache::put("navigation.menu.v2.{$location}.{$id}", collect(['x']), 600);
+                Cache::put("navigation.menu.v3.{$location}.{$id}", collect(['x']), 600);
             }
         }
 
@@ -170,7 +170,7 @@ class NavigationInvalidationTest extends TestCase
 
         $this->assertFalse(Cache::has($this->key('header')));
         $this->assertFalse(Cache::has($this->key('footer')));
-        $this->assertTrue(Cache::has("navigation.menu.v2.header.{$other->id}"));
-        $this->assertTrue(Cache::has("navigation.menu.v2.footer.{$other->id}"));
+        $this->assertTrue(Cache::has("navigation.menu.v3.header.{$other->id}"));
+        $this->assertTrue(Cache::has("navigation.menu.v3.footer.{$other->id}"));
     }
 }

@@ -858,9 +858,13 @@ i rezerwacje), `ContentGridDiagnostics::promotionHints()`. Tabela pośrednia bez
 
 ## `MenuItem` i wskazanie `LinkRef` (Faza 2 oferty, 2026-12-20)
 
-`MenuItem` (`menu_items`: `location` = `MenuLocation` z `BOTH`, `label`, `url`, `url_ref`, `sort`, `is_active`) to pozycje
-menu inne niż strony CMS; `NavigationService::compose()` scala je ze stronami `show_in_menu` na jednej skali liczb
-(`menu_items.sort` = `pages.menu_order`). `url_ref` = `{type, id}` (`App\Support\Cms\LinkRef`: `page`, `catalogue`,
+`MenuItem` (`menu_items`: `location` = `header` | `footer` (drzewo na miejsce; `MenuLocation::BOTH` tylko dla `pages.menu_location`),
+`parent_id` (maks. 2 poziomy), `kind` = `MenuItemKind`, `label`, `url`, `url_ref`, `position`, `is_active`) to JEDYNE źródło menu
+sklepu (od 2026-12-21: strony nie są już scalane). Pisze do niego wyłącznie `App\Support\Cms\MenuTree` (zapis wsadowy, jedna
+transakcja, rewizja przeciw nadpisaniu cudzej zmiany) i `PageMenuSync` (flaga `Page.show_in_menu` dopisuje/zdejmuje pozycję strony;
+po zapisie drzewa flagi stron są wyrównywane do drzewa). `location`/`parent_id`/`position`/`organization_id` wynikają z miejsca w
+szkicu, nigdy z danych węzła. Hak `Page` rozróżnia `created` od `saved` (`wasRecentlyCreated` zostaje `true` na instancji przy
+kolejnych zapisach). `url_ref` = `{type, id}` (`App\Support\Cms\LinkRef`: `page`, `catalogue`,
 `rental_category`, `product`, `promotion`) rozwiązywane przy renderze przez `LinkResolver` — cel usunięty/ukryty/obcy =
 element NIE renderuje się, nigdy `#` i nigdy 500. Brak FK do celu (polimorficzny). Zapytania `LinkResolver`,
 `LinkTargetSearch`, `NavigationService` (pozycje menu) i komendy `cms:relativize-links` mają **jawny

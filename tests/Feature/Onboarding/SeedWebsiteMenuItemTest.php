@@ -12,6 +12,7 @@ use App\Models\Page;
 use App\Services\NavigationService;
 use App\Support\Cms\LinkFields;
 use App\Support\Cms\LinkRef;
+use App\Support\Cms\MenuTree;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -49,20 +50,23 @@ class SeedWebsiteMenuItemTest extends TestCase
 
         $this->seedWebsite($org);
 
-        $items = $this->items($org);
-        $this->assertCount(1, $items);
+        // The catalogue first, then "O nas", which joined the end of the tree through its show_in_menu flag.
+        $items = $this->items($org)->sortBy('position')->values();
+        $this->assertCount(2, $items);
         $this->assertSame('Wypożyczalnia', $items[0]->label);
         $this->assertSame(MenuLocation::HEADER, $items[0]->location);
-        $this->assertSame(10, $items[0]->sort);
+        $this->assertSame(0, $items[0]->position);
         $this->assertSame('/wypozyczalnia', $items[0]->url);
         $this->assertEquals(LinkRef::catalogue('rentals')->toArray(), $items[0]->url_ref);
+        $this->assertSame('O nas', $items[1]->label);
+        $this->assertSame(1, $items[1]->position);
 
         $this->assertDatabaseMissing('pages', ['organization_id' => $org->id, 'slug' => 'wypozyczalnia']);
 
         $this->app->forgetScopedInstances();
-        $menu = app(NavigationService::class)->compose('header', $org)['items'];
-        $this->assertSame(['Wypożyczalnia', 'O nas'], $menu->pluck('label')->all());
-        $this->assertSame(['/wypozyczalnia', '/o-nas'], $menu->pluck('href')->all());
+        $tree = $this->headerTree($org);
+        $this->assertSame(['Wypożyczalnia', 'O nas'], array_column($tree, 'label'));
+        $this->assertSame(['/wypozyczalnia', '/o-nas'], array_column($tree, 'href'));
     }
 
     public function test_a_tenant_without_rentals_gets_no_catalogue_item(): void
@@ -71,7 +75,7 @@ class SeedWebsiteMenuItemTest extends TestCase
 
         $this->seedWebsite($org);
 
-        $this->assertCount(0, $this->items($org));
+        $this->assertSame(['O nas'], $this->items($org)->pluck('label')->all(), 'only the page entry');
     }
 
     public function test_the_seeded_buttons_point_at_the_catalogue_itself(): void
@@ -100,16 +104,16 @@ class SeedWebsiteMenuItemTest extends TestCase
         $other = Organization::factory()->equipmentRental()->create();
         $this->seedWebsite($org);
         $this->seedWebsite($other);
-        $firstId = $this->items($org)[0]->id;
+        $firstIds = $this->items($org)->pluck('id')->all();
 
         $this->seedWebsite($org, force: true);
 
-        $this->assertCount(1, $this->items($org));
-        $this->assertNotSame($firstId, $this->items($org)[0]->id);
-        $this->assertCount(1, $this->items($other), 'another tenant\'s menu items are not touched');
+        $this->assertCount(2, $this->items($org));
+        $this->assertSame([], array_intersect($firstIds, $this->items($org)->pluck('id')->all()), 'the entries were replaced, not kept');
+        $this->assertCount(2, $this->items($other), 'another tenant\'s menu items are not touched');
     }
 
-    public function test_a_tenant_seeded_before_keeps_its_stand_in_page_and_gets_no_duplicate_in_the_menu(): void
+    public function test_a_stand_in_page_is_an_entry_of_the_tree_like_any_other(): void
     {
         $org = Organization::factory()->equipmentRental()->create();
         Page::withoutGlobalScope('organization')->create([
@@ -119,18 +123,24 @@ class SeedWebsiteMenuItemTest extends TestCase
         ]);
 
         $this->app->forgetScopedInstances();
-        $before = app(NavigationService::class)->compose('header', $org)['items'];
-        $this->assertSame(['/wypozyczalnia'], $before->pluck('href')->all(), 'the stand-in page still serves the menu');
+        $this->assertSame(['/wypozyczalnia'], array_column($this->headerTree($org), 'href'), 'the stand-in page still serves the menu');
 
-        // The owner adds the catalogue entry by hand: one entry, not two.
+        // The tree shows exactly what it holds (the owner sees both entries in the editor and removes one).
         MenuItem::factory()->create([
-            'organization_id' => $org->id, 'label' => 'Katalog', 'sort' => 10,
+            'organization_id' => $org->id, 'label' => 'Katalog', 'position' => 10,
             'url' => '/wypozyczalnia', 'url_ref' => LinkRef::catalogue('rentals')->toArray(),
         ]);
 
         $this->app->forgetScopedInstances();
-        $after = app(NavigationService::class)->compose('header', $org)['items'];
-        $this->assertSame(['Katalog'], $after->pluck('label')->all());
+        $this->assertSame(['Wypożyczalnia', 'Katalog'], array_column($this->headerTree($org), 'label'));
         $this->assertDatabaseHas('pages', ['organization_id' => $org->id, 'slug' => 'wypozyczalnia']);
+    }
+
+    /**
+     * @return array<int, array{label: string, href: string|null, children: array<int, mixed>}>
+     */
+    private function headerTree(Organization $org): array
+    {
+        return app(NavigationService::class)->resolveNodes(app(MenuTree::class)->nodes($org, 'header'), $org);
     }
 }

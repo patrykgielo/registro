@@ -18,7 +18,6 @@ use App\Filament\Resources\EmailTemplateResource;
 use App\Filament\Resources\EmployeeResource;
 use App\Filament\Resources\ExtensionRequestResource;
 use App\Filament\Resources\MaintenanceEventResource;
-use App\Filament\Resources\MenuItems\MenuItemResource;
 use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\Pages\PageResource;
 use App\Filament\Resources\PortfolioItems\PortfolioItemResource;
@@ -96,7 +95,6 @@ class ResourceAuthorizationWiringTest extends TestCase
             EmployeeResource::class,
             ExtensionRequestResource::class,
             MaintenanceEventResource::class,
-            MenuItemResource::class,
             OrderResource::class,
             PageResource::class,
             PortfolioItemResource::class,

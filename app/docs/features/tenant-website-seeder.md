@@ -131,7 +131,7 @@ under either ordering — so it does not, and cannot, prove this dependency for 
 
 ## Rental menu link (a `MenuItem`)
 
-Since offer phase 2 the catalogue entry is a **`MenuItem`** (`label` "Wypożyczalnia", header, `sort 10`,
+Since offer phase 2 the catalogue entry is a **`MenuItem`** (`label` "Wypożyczalnia", header, `position 0` - first in the header tree; "O nas" joins after it through its `show_in_menu` flag,
 `url '/wypozyczalnia'`, `url_ref {catalogue, rentals}`), not a stand-in page, and the seeded hero / banner buttons carry the
 same pointer (`/wypozyczalnia` → `catalogue:rentals`, `/uslugi` → `catalogue:services`). Only created when
 `$org->supportsRentals()` is true (`auto_detailing`/`general_services` tenants get the universal `o-nas` entry only).
