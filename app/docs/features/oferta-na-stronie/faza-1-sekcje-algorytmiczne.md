@@ -187,3 +187,13 @@ Dla lokalnego tenanta (50 produktów utworzonych 07.11.2026, 9 kategorii, 0 prom
    lub osobne zadanie) — kontrakt filtra „Tylko w promocji" się nie zmienia.
 2. Sort „najczęściej zamawiane" liczy **zamówienia i potwierdzone rezerwacje** — inaczej opcja
    byłaby martwa dla tenantów z usługami terminowymi.
+
+## Znane usterki po wdrożeniu (do poprawy)
+
+- **1.11 Podpowiedzi o danych są za nisko** (zgłoszone przez właściciela 2026-12-21 przy przeglądzie
+  raportu). Wynik „Pasuje N produktów” i wskazówki renderują się pod wszystkimi polami bloku
+  (`resources/views/filament/content-grid/diagnosis.blade.php`, wstawiany na końcu grupy kryteriów
+  w `BuilderBlocks.php`), więc po przełączeniu filtru u góry skutku nie widać bez przewijania.
+  Plan: wynik na górze bloku zaraz pod „Sposób wyboru” (przyklejony przy przewijaniu), wskazówka
+  przy polu, które ją wywołuje („Tylko nowe”, „Tylko w promocji”, sortowanie), lejek jako jedna
+  linijka pod wynikiem. Sama treść wskazówek i ich liczenie (`ContentGridDiagnostics`) bez zmian.

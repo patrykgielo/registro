@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phase 2 READY TO SHIP, phases 3–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).

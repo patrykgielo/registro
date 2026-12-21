@@ -24,6 +24,16 @@ do wyrzucenia". Karta ma się dać ocenić w sekundę.
 - **5.4 Dostępność i jakość:** WCAG 2.2 AA (kontrast, focus, cała karta jako jeden link bez
   zagnieżdżonych linków), CLS przez stałe proporcje zdjęcia, test wizualny na mobile.
 
+## Znana usterka obecnej karty (przed przeprojektowaniem)
+
+- **5.0 „Styl kart: jasny” jest ignorowany** (zgłoszone przez właściciela 2026-12-21). Blok
+  Siatka treści przekazuje wybór do karty (`content-grid.blade.php`, `service_card_variant` →
+  `<x-ios.service-card :variant>`), ale karta wymusza ciemny wygląd, gdy produkt ma zdjęcie:
+  `resources/views/components/ios/service-card.blade.php:65`
+  `$isDark = $variant === 'dark' || $featuredImage;`. Na tenancie `firma` wszystkie produkty mają
+  zdjęcia, więc „jasny” nigdy nie działa. Do decyzji właściciela: szybka poprawka (wybór z bloku
+  wygrywa nad zdjęciem) przed Fazą 5 albo naprawa razem z nową kartą (5.2).
+
 ## Testy (minimum)
 Render z ALT i ceną dla obu typów; produkt bez zdjęcia — placeholder z ALT nazwy; „na zapytanie";
 brak zagnieżdżonych `<a>`; snapshot HTML kluczowych wariantów.
