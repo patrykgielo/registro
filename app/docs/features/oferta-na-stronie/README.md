@@ -20,7 +20,8 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
 | 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 zaplanowana |
 | 7 | [faza-7-rekomendacje.md](faza-7-rekomendacje.md) | powiązane produkty (ręcznie) + podpowiedzi z historii klienta | 🔵 zaplanowana (dalsza lista) |
-| 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana |
+| 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana — najpierw osobna analiza (lista pytań w dokumencie fazy) |
+| 9 | [faza-9-wydajnosc.md](faza-9-wydajnosc.md) | pomiar i pamięć podręczna sekcji ofertowych (popularność liczona z góry, cache wyników bloków) | 🔵 zaplanowana |
 
 Kolejność realizacji: **0 → 1**, potem 2–8 według decyzji właściciela. Każda faza to osobny PR
 do `develop` i osobne zadanie-rodzic w ClickUp (lista Application, zadania „Oferta N. …"

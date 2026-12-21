@@ -144,7 +144,7 @@ Gdy żadne źródło nie ma danych, strona produktu pokazuje podobne produkty z 
 
 ## 8. Promocje z ceną i kody rabatowe
 
-> **Status: PLANOWANE (Faza 8).**
+> **Status: PLANOWANE (Faza 8)** — poprzedzone osobną analizą reguł cenowych, kolizji promocji, przeliczania koszyka i wymogów prawnych.
 
 Promocja staje się mechanizmem cenowym: rabat procentowy lub kwotowy, okres, wybrane produkty
 lub kategorie, cena przekreślona na karcie i w koszyku. Przy obniżce strona pokaże najniższą cenę

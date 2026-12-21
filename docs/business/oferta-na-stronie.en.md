@@ -146,7 +146,7 @@ When neither source has data, the product page shows similar products from the s
 
 ## 8. Priced promotions and discount codes
 
-> **Status: PLANNED (Phase 8).**
+> **Status: PLANNED (Phase 8)** — preceded by a dedicated analysis of pricing rules, promotion conflicts, cart recalculation and legal requirements.
 
 A promotion becomes a pricing mechanism: percentage or fixed discount, a period, chosen products or
 categories, a struck-through price on the card and in the cart. With a price reduction the site
