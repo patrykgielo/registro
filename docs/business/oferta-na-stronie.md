@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), faza 2 WDROŻONA w kodzie (z tym samym wydaniem), fazy 3–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -53,7 +53,7 @@ same znikają z sekcji. Rabat i cena przekreślona to Faza 8.
 
 ## 2. Linki wybierane z listy i menu jako drzewo
 
-> **Status: GOTOWE DO WDROŻENIA (Faza 2).**
+> **Status: WDROŻONE (Faza 2)** — dostępne z najbliższym wydaniem.
 
 **Link w przycisku.** W przyciskach (Hero, CTA, CTA Banner) i w linku „Zobacz wszystkie” pole
 **„Dokąd prowadzi przycisk”** działa jak wyszukiwarka: zaczynasz pisać nazwę — „Wyp…”, „Zagęsz…” —
