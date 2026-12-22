@@ -15,7 +15,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | ✅ zmergowana 2026-12-20 ([PR #323](https://github.com/patrykgielo/registro/pull/323)) |
 | 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | ✅ zmergowana 2026-12-20 ([PR #324](https://github.com/patrykgielo/registro/pull/324)); usprawnienia 1.9 i 1.10 przeniesione do Fazy 9 (wydajność); usterka 1.11 (podpowiedzi o danych za nisko) naprawiona 2026-12-22 — wynik na górze bloku, wskazówki przy polach |
 | 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) · [linki-i-menu.md](linki-i-menu.md) | pole linku z autosugestią (wskazanie `{type,id}` rozwiązywane przy renderze), pozycje menu typu link, komenda `cms:relativize-links`; 2026-12-21: menu jako drzewo (2.6, nagłówek i stopka, 2 poziomy, strony w drzewie) i jedno pole linku z opisem celu (2.7) | ✅ zmergowana 2026-12-21 ([PR #327](https://github.com/patrykgielo/registro/pull/327)); opis techniczny: [linki-i-menu.md](linki-i-menu.md) |
-| 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta, analiza adresów panelu i sklepu | 🔵 zaplanowana — wymaga decyzji o adresach |
+| 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta; adresy produktów `/wypozyczalnia/{kategoria}/{produkt}` (bez przekierowań — decyzja 2026-12-22) | 🟡 w realizacji |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
 | 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 zaplanowana |
@@ -33,7 +33,9 @@ z podzadaniami „N.M …").
   mają dawać 4 kolumny na desktopie.
 - Autosugestia linków — osobny etap (Faza 2). Ścieżki względne trafiają do Fazy 0, bo bez nich
   strona główna z seedera nie przechodzi walidacji przy pierwszym zapisie.
-- „Usługi" → „Produkty" per typ tenanta z analizą adresów — Faza 3.
+- „Usługi" → „Produkty" per typ tenanta z analizą adresów — Faza 3. Adresy (2026-12-22): panel
+  zostaje pod `/admin/services`, produkty wypożyczalni pod `/wypozyczalnia/{kategoria}/{produkt}`,
+  bez przekierowań ze starych adresów (strona nie stoi na produkcji).
 - Karta produktu w siatkach — do przeprojektowania albo usunięcia, dalszy etap (Faza 5).
 - Ikony Heroicons wybierane po nazwie — **nie jest to błąd**: przy bloku jest legenda/link do
   biblioteki ikon. Wypada z listy.
