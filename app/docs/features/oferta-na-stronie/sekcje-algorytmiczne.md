@@ -81,8 +81,9 @@ test z jej usunięciem pokazał, że samo `relationship()->multiple()` przepuszc
 
 ## Pozostałe
 
-- `Organization::usesRentalTerminology()` — jedno źródło prawdy dla „Produkty" vs „Usługi" (picker typu treści
-  i `ServiceResource::isPureRentalTenant()`). Pełna terminologia — Faza 3.
+- `App\Support\Terminology` — jedno źródło prawdy dla „Produkty" / „Usługi" / „Oferta" (picker typu treści
+  i etykiety `ServiceResource`); w fazie 3 zastąpiło `Organization::usesRentalTerminology()`, której już nie ma.
+  Zobacz `faza-3-terminologia.md`.
 - `Service::scopeFilterBy` oznaczony `@deprecated` (nieużywany, niebezpieczny dla strony publicznej).
 - Martwy `rental_items` usunięty z `service_card_variant->visible()`.
 

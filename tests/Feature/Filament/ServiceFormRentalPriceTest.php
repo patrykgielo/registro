@@ -275,7 +275,7 @@ class ServiceFormRentalPriceTest extends TestCase
     {
         config(['app.domain' => 'registro.local']);
 
-        $response = $this->get("http://{$this->tenant->slug}.registro.local/uslugi/{$service->slug}");
+        $response = $this->get("http://{$this->tenant->slug}.registro.local".$service->publicUrl(false));
         $response->assertOk();
 
         preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $response->getContent(), $matches);

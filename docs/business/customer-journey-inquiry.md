@@ -14,7 +14,7 @@ przy tworzeniu/aktualizacji dla każdej usługi, gdzie `service_type !== ItemRen
 
 ```mermaid
 flowchart TD
-    A["Strona produktu /uslugi/{service:slug}"] --> B{price_on_request?}
+    A["Strona produktu\n/wypozyczalnia/{kategoria}/{produkt} lub /uslugi/{slug}"] --> B{price_on_request?}
     B -- Nie --> C["Standardowy przebieg — patrz\nCustomer Journey: Rental"]
     B -- Tak --> D["Cena ukryta, kalendarz ukryty\nprzycisk 'Zapytaj o cenę' widoczny"]
     D --> E["Kliknięcie → otwiera się modal Alpine.js"]

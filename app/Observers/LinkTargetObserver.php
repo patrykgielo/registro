@@ -12,6 +12,10 @@ use Illuminate\Database\Eloquent\Model;
  * tenant, so what such a target is - its address and whether it is reachable - must clear that cache
  * when it changes. Registered for RentalCategory, Service and Promotion (pages have their own hook).
  *
+ * A rental product's address contains its category's slug, so a product moving to another category
+ * (`rental_category_id`) and a category being renamed (`slug`, observed on RentalCategory) both change
+ * the address of menu entries that point at the product.
+ *
  * Only the attributes that decide the address or the visibility clear it: a product saved because its
  * stock changed (a catalogue import saves hundreds) costs nothing. The tenant comes from the row
  * itself - this fires from seeders, imports and queues where no "current" tenant exists.
@@ -19,7 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 class LinkTargetObserver
 {
     /** @var array<int, string> */
-    private const WATCHED = ['slug', 'is_active', 'active', 'published_at', 'valid_from', 'valid_until', 'service_type'];
+    private const WATCHED = ['slug', 'is_active', 'active', 'published_at', 'valid_from', 'valid_until', 'service_type', 'rental_category_id'];
 
     public function saved(Model $model): void
     {

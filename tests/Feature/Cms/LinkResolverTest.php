@@ -97,7 +97,7 @@ class LinkResolverTest extends TestCase
 
         $this->assertSame('/o-nas', $this->href(new LinkRef('page', $page->id)));
         $this->assertSame('/wypozyczalnia/wiertarki', $this->href(new LinkRef('rental_category', $category->id)));
-        $this->assertSame('/uslugi/wiertarka-x', $this->href(new LinkRef('product', $product->id)));
+        $this->assertSame('/wypozyczalnia/produkt/wiertarka-x', $this->href(new LinkRef('product', $product->id)));
         $this->assertSame('/promocje/wiosna', $this->href(new LinkRef('promotion', $promotion->id)));
         $this->assertSame('/wypozyczalnia', $this->href(LinkRef::catalogue('rentals')));
         $this->assertSame('/uslugi', $this->href(LinkRef::catalogue('services')));

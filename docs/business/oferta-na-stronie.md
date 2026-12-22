@@ -93,11 +93,17 @@ menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten pr
 
 ## 3. Nazewnictwo dopasowane do branży
 
-> **Status: PLANOWANE (Faza 3).**
+> **Status: W REALIZACJI (Faza 3).**
 
 W wypożyczalni wszędzie, gdzie mowa o ofercie, widzisz **„Produkty"**, w firmie usługowej —
 **„Usługi"**, w firmie łączącej oba modele — nazwę obejmującą oba. Dotyczy panelu, wyboru typu
 treści w blokach i tego, co widzi klient: okruszków nawigacji i adresów stron produktów.
+
+Strona produktu wypożyczalni ma adres zgodny z katalogiem: `/wypozyczalnia/nazwa-kategorii/nazwa-produktu`
+(produkt bez kategorii: `/wypozyczalnia/produkt/nazwa-produktu`). Usługi z rezerwacją terminu
+zostają pod `/uslugi/nazwa-uslugi`. Po zmianie kategorii produktu zmienia się jego adres —
+menu i przyciski wskazujące produkt z listy aktualizują się same; link wpisany ręcznie trzeba
+poprawić albo zamienić na wybór z listy.
 
 ## 4. Kategorie jako wizytówka oferty
 

@@ -153,6 +153,63 @@ class Service extends Model
     }
 
     /**
+     * THE public address of this item - every place that links to a product page calls this and
+     * nothing else builds one (offer phase 3, D2-D5):
+     *
+     *  - rental item with a category  -> /wypozyczalnia/{kategoria}/{produkt}
+     *  - rental item without one      -> /wypozyczalnia/produkt/{produkt}
+     *  - time-slot service            -> /uslugi/{slug}
+     *
+     * The decision follows the item's OWN `service_type`, not the tenant's `booking_type`, so a mixed
+     * tenant gets the right shape per row. The other shape answers 404 (no redirects, D3).
+     *
+     * Reads the `category` relation: callers that render several items MUST eager-load it
+     * (`->with('category')`), otherwise this is one query per rental item. A time-slot item never
+     * touches the relation. `$absolute = false` gives the path only (links stored in the menu).
+     */
+    public function publicUrl(bool $absolute = true): string
+    {
+        // A row without a slug (the column is nullable) must not throw on a list page: the id is what the
+        // old card fell back to. That address is a 404 (routes bind by slug), but the page still renders.
+        $slug = $this->slug ?? $this->id;
+
+        if ($this->service_type?->isRental()) {
+            $category = $this->publicCategory();
+
+            if ($category !== null) {
+                return route('rental.product', ['category' => $category->slug, 'service' => $slug], $absolute);
+            }
+
+            return route('rental.product.uncategorised', ['service' => $slug], $absolute);
+        }
+
+        return route('service.show', ['service' => $slug], $absolute);
+    }
+
+    /**
+     * The category that is part of this rental item's PUBLIC address and breadcrumb - or null when it
+     * has none, or when the one it points at does not resolve for THIS tenant (legacy row written
+     * before the model guard existed, or by a path that skips model events). The single decision shared
+     * by {@see self::publicUrl()}, ServiceBreadcrumbs and the uncategorised product route, so the URL a
+     * page links to is always the URL that page answers at.
+     *
+     * Reads the `category` relation (eager-load it for lists). The organization check also covers an
+     * UNSCOPED eager load (LinkResolver / SitemapBuilder load without the tenant scope).
+     */
+    public function publicCategory(): ?RentalCategory
+    {
+        if (! $this->service_type?->isRental() || $this->rental_category_id === null) {
+            return null;
+        }
+
+        $category = $this->category;
+
+        return $category !== null && (int) $category->organization_id === (int) $this->organization_id
+            ? $category
+            : null;
+    }
+
+    /**
      * @return HasMany<Rental, $this>
      */
     public function rentals(): HasMany
@@ -320,22 +377,33 @@ class Service extends Model
             }
         });
 
+        // Cross-tenant guard on CREATE as well as update (a category id of another organization would put
+        // that organization's slug into this tenant's public address). Registered here, after the
+        // BelongsToOrganization trait's own `creating` hook, so `organization_id` is already assigned.
+        static::creating(fn (Service $service) => self::assertCategoryBelongsToOrganization($service));
+
         static::updating(function (Service $service) {
             // service_type is immutable after creation
             if ($service->isDirty('service_type')) {
                 $service->service_type = $service->getOriginal('service_type');
             }
 
-            // Cross-tenant guard: rental_category must belong to same org
-            if ($service->isDirty('rental_category_id') && $service->rental_category_id && $service->organization_id) {
-                $category = RentalCategory::withoutGlobalScope('organization')
-                    ->find($service->rental_category_id);
-
-                if ($category && $category->organization_id !== $service->organization_id) {
-                    throw new \InvalidArgumentException('Rental category does not belong to this organization.');
-                }
-            }
+            self::assertCategoryBelongsToOrganization($service);
         });
+    }
+
+    /** Cross-tenant guard: the rental category must belong to the same organization as the item. */
+    private static function assertCategoryBelongsToOrganization(Service $service): void
+    {
+        if (! $service->isDirty('rental_category_id') || ! $service->rental_category_id || ! $service->organization_id) {
+            return;
+        }
+
+        $category = RentalCategory::withoutGlobalScope('organization')->find($service->rental_category_id);
+
+        if ($category && (int) $category->organization_id !== (int) $service->organization_id) {
+            throw new \InvalidArgumentException('Rental category does not belong to this organization.');
+        }
     }
 
     // Route model binding

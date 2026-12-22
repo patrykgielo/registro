@@ -142,6 +142,18 @@ Route::post('/uslugi/{service:slug}/zapytaj', [\App\Http\Controllers\ServiceInqu
 Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])->group(function () {
     Route::get('/wypozyczalnia', [RentalController::class, 'index'])->name('rental.index');
     Route::get('/wypozyczalnia/{category:slug}', [RentalController::class, 'showCategory'])->name('rental.category');
+
+    // Rental product pages (offer phase 3). ORDER MATTERS: the literal `produkt` segment (a product
+    // WITHOUT a category) must be registered before `{category}/{service}`, or "produkt" would be read
+    // as a category slug - which is also why that slug is reserved (RentalCategory::RESERVED_SLUG).
+    // The two-parameter route binds `{service:slug}` THROUGH `RentalCategory::services()` (scoped
+    // bindings, inferred from the plural parameter name): a product under the wrong category, or a
+    // time-slot service, is a 404 - one canonical address, no redirects.
+    Route::get('/wypozyczalnia/produkt/{service:slug}', [ServiceController::class, 'showUncategorisedRentalProduct'])
+        ->name('rental.product.uncategorised');
+    Route::get('/wypozyczalnia/{category:slug}/{service:slug}', [ServiceController::class, 'showRentalProduct'])
+        ->scopeBindings()
+        ->name('rental.product');
 });
 
 // Rental availability AJAX endpoints (read-only, higher rate limit)

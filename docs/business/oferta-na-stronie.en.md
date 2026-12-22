@@ -94,12 +94,19 @@ of the menu, off removes it; removing the item in the menu editor turns the swit
 
 ## 3. Wording that fits the business
 
-> **Status: PLANNED (Phase 3).**
+> **Status: IN PROGRESS (Phase 3).**
 
 A rental business sees **"Products"** wherever the offer is mentioned, a service business sees
 **"Services"**, and a business running both sees a name covering both. This applies to the panel,
 the content-type choice in blocks and what the customer sees: breadcrumbs and product page
 addresses.
+
+A rental product page has an address that follows the catalogue:
+`/wypozyczalnia/category-name/product-name` (a product without a category:
+`/wypozyczalnia/produkt/product-name`). Services booked for a time slot stay at
+`/uslugi/service-name`. Moving a product to another category changes its address — menu
+items and buttons that point to a product picked from the list update themselves; a link
+typed by hand has to be corrected or replaced with a pick from the list.
 
 ## 4. Categories as the shop window
 

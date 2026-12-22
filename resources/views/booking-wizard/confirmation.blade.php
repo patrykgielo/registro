@@ -298,13 +298,13 @@
                 {{-- Secondary Actions Grid --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <a
-                        href="{{ route('services.index') }}"
+                        href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}"
                         class="confirmation-screen__btn confirmation-screen__btn--secondary flex items-center justify-center gap-2 px-6 py-3 bg-white hover:bg-gray-50 text-gray-900 font-medium border-2 border-gray-300 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-98"
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                         </svg>
-                        Przeglądaj Usługi
+                        {{ \App\Support\Terminology::forCurrentTenant()->browseLabel() }}
                     </a>
 
                     <a

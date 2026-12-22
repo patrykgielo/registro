@@ -261,7 +261,7 @@
 
                     <div class="mt-3 text-center">
                         <a
-                            href="{{ route('services.index') }}"
+                            href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}"
                             class="text-sm text-text-muted hover:text-brand transition-colors duration-200
                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 rounded"
                         >
@@ -284,10 +284,10 @@
                 {{ __('cart.empty_title') }}
             </h2>
             <p class="text-text-secondary mb-8">
-                {{ __('cart.empty_text') }}
+                {{ \App\Support\Terminology::forCurrentTenant()->cartEmptyText() }}
             </p>
-            <x-ui.button href="{{ route('services.index') }}" icon="arrow-left">
-                {{ __('cart.browse') }}
+            <x-ui.button href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}" icon="arrow-left">
+                {{ \App\Support\Terminology::forCurrentTenant()->browseLabel() }}
             </x-ui.button>
         </div>
 

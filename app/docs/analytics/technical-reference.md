@@ -259,7 +259,7 @@ Fired by `resources/js/tracker/registro-tracker.js` via `POST /api/track`.
 | Route pattern | page_type value |
 |--------------|----------------|
 | `home`, `page.*` | homepage |
-| `service.show` | service |
+| `service.show`, `rental.product`, `rental.product.uncategorised` | service |
 | `services.index`, `rental.*` | catalogue |
 | `cart.show` | cart |
 | `checkout.show` | checkout |

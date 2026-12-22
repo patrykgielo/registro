@@ -41,7 +41,7 @@ Konwencja: **każde pole linku `X` może mieć siostrę `X_ref`**. Typy wskazani
 | `page` | `Page.id` (int) | `route('page.show', slug, false)`; strona główna → `/` | `Page::published()` |
 | `catalogue` | `'rentals'` albo `'services'` | `/wypozyczalnia`, `/uslugi` | rentals: `Organization::supportsRentals()`; services: istnieje produkt `visibleOnSite()` |
 | `rental_category` | `RentalCategory.id` | `route('rental.category', slug, false)` | `is_active` |
-| `product` | `Service.id` | `route('service.show', slug, false)` | `Service::visibleOnSite()` |
+| `product` | `Service.id` | `Service::publicUrl(false)` (faza 3: `/wypozyczalnia/{kategoria}/{produkt}`, `/wypozyczalnia/produkt/{produkt}` albo `/uslugi/{slug}`) | `Service::visibleOnSite()` |
 | `promotion` | `Promotion.id` | `route('promotion.show', slug, false)` | `Promotion::activeAndValid()` |
 
 Warunki widoczności są **lustrem bramek tras publicznych** (te same co `SitemapBuilder`), nie nową definicją. Oddziały nie wchodzą (brak trasy publicznej — decyzja 6); wpisy i portfolio też nie (decyzja 6). Rejestr typów jest jedną klasą — dodanie typu = jeden `case` + jedna ścieżka + jeden warunek, a w Fazie 3 zmiana adresu produktu to **jedno miejsce** (`product`), bez dotykania danych.

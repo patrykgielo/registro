@@ -4,7 +4,7 @@
     <meta property="og:title" content="{{ $service->meta_title ?? $service->name }}">
     <meta property="og:description" content="{{ $service->meta_description ?? $service->excerpt }}">
     <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ route('service.show', $service) }}">
+    <meta property="og:url" content="{{ $service->publicUrl() }}">
     @if($service->featured_image)
         <meta property="og:image" content="{{ Storage::url($service->featured_image) }}">
     @endif
@@ -27,11 +27,20 @@
 <x-layout.container class="pt-6 pb-2">
     <nav class="text-sm text-text-muted" aria-label="Breadcrumb">
         <ol class="flex items-center gap-2">
-            <li><a href="{{ route('home') }}" class="hover:text-text-primary transition-colors">{{ __('common.home') }}</a></li>
-            <li><x-heroicon-m-chevron-right class="h-4 w-4" /></li>
-            <li><a href="{{ route('services.index') }}" class="hover:text-text-primary transition-colors">{{ __('services.show.breadcrumb_services') }}</a></li>
-            <li><x-heroicon-m-chevron-right class="h-4 w-4" /></li>
-            <li class="text-text-primary font-medium truncate">{{ $service->name }}</li>
+            {{-- One trail for this list and the JSON-LD (ServiceBreadcrumbs); an unreachable
+                 (inactive) category is shown as text, never as a link. --}}
+            @foreach($breadcrumbs as $crumb)
+                @if(! $loop->first)
+                    <li><x-heroicon-m-chevron-right class="h-4 w-4" /></li>
+                @endif
+                @if($loop->last)
+                    <li class="text-text-primary font-medium truncate" aria-current="page">{{ $crumb['name'] }}</li>
+                @elseif($crumb['url'] !== null)
+                    <li><a href="{{ $crumb['url'] }}" class="hover:text-text-primary transition-colors">{{ $crumb['name'] }}</a></li>
+                @else
+                    <li>{{ $crumb['name'] }}</li>
+                @endif
+            @endforeach
         </ol>
     </nav>
 </x-layout.container>
@@ -161,7 +170,7 @@
                         <h2 class="text-lg font-semibold text-text-primary mb-4">{{ __('services.show.related_products') }}</h2>
                         <x-layout.grid cols="2" gap="4">
                             @foreach($relatedServices as $related)
-                                <x-ui.card hover href="{{ route('service.show', $related) }}" class="group">
+                                <x-ui.card hover href="{{ $related->publicUrl() }}" class="group">
                                     @if($related->featured_image)
                                         <div class="-mx-6 -mt-6 mb-4 overflow-hidden rounded-t-xl">
                                             <x-media.image :src="$related->featured_image" :alt="$related->name" aspect="16/9" rounded="none" />
@@ -900,7 +909,7 @@
             <h2 class="text-2xl font-bold text-text-primary mb-8 text-center">{{ __('services.show.related_services') }}</h2>
             <x-layout.grid cols="3" gap="8">
                 @foreach($relatedServices as $related)
-                    <x-ui.card hover href="{{ route('service.show', $related) }}" class="group">
+                    <x-ui.card hover href="{{ $related->publicUrl() }}" class="group">
                         @if($related->featured_image)
                             <div class="-mx-6 -mt-6 mb-4 overflow-hidden rounded-t-xl">
                                 <x-media.image :src="$related->featured_image" :alt="$related->name" aspect="16/9" rounded="none" />

@@ -14,7 +14,7 @@ on create/update for any service where `service_type !== ItemRental`.
 
 ```mermaid
 flowchart TD
-    A["Product page /uslugi/{service:slug}"] --> B{price_on_request?}
+    A["Product page\n/wypozyczalnia/{category}/{product} or /uslugi/{slug}"] --> B{price_on_request?}
     B -- No --> C["Normal flow — see\nCustomer Journey: Rental"]
     B -- Yes --> D["Price hidden, calendar hidden\n'Zapytaj o cenę' button shown"]
     D --> E["Click → Alpine.js modal opens"]

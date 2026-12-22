@@ -22,8 +22,6 @@ return [
     'checkout' => 'Do kasy',
     'continue_shopping' => 'Kontynuuj zakupy',
     'empty_title' => 'Koszyk jest pusty',
-    'empty_text' => 'Nie masz jeszcze żadnych produktów w koszyku. Przeglądaj nasze usługi i dodaj coś do koszyka.',
-    'browse' => 'Przeglądaj usługi',
     'location_change' => [
         'title' => 'Zmienić oddział odbioru?',
         'intro_with_current' => 'Masz pozycje w koszyku z odbiorem w oddziale „:current”. Przełączenie na oddział :new zmieni miejsce odbioru całego zamówienia — sprawdziliśmy dostępność Twoich pozycji w nowym oddziale poniżej.',

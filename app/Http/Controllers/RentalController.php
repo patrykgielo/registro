@@ -24,6 +24,7 @@ class RentalController extends Controller
             ->get();
 
         $featuredServices = Service::rentable()->active()
+            ->with('category')
             ->ordered()
             ->limit(6)
             ->get();
@@ -40,6 +41,9 @@ class RentalController extends Controller
         abort_unless($category->is_active, 404);
 
         $services = $category->services()->active()->ordered()->get();
+        // Every tile links to /wypozyczalnia/{this category}/{product}: hand the already-loaded
+        // category to each one instead of letting Service::publicUrl() query it once per tile.
+        $services->each(fn (Service $service) => $service->setRelation('category', $category));
         $allCategories = RentalCategory::active()->ordered()->get();
 
         return view('rentals.category', [

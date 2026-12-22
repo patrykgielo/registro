@@ -319,7 +319,16 @@ final class LinkResolver
             ->where('services.organization_id', $organization->id)
             ->whereIn('services.id', $ids);
 
-        $products = $base()->get(['id', 'name', 'slug', 'is_active', 'published_at', 'service_type'])->keyBy('id');
+        // `rental_category_id` + the category: a rental item's address contains the category slug
+        // (Service::publicUrl()). Loaded in one extra query for all products, with the tenant guard
+        // off because the resolver runs outside a request - so the organization is spelled out here,
+        // exactly as SitemapBuilder does: another tenant's category must never reach an address.
+        $products = $base()
+            ->with(['category' => fn ($category) => $category
+                ->withoutGlobalScope('organization')
+                ->where('rental_categories.organization_id', $organization->id)])
+            ->get(['id', 'organization_id', 'name', 'slug', 'is_active', 'published_at', 'service_type', 'rental_category_id'])
+            ->keyBy('id');
         // The same gate as the product page and the sitemap, not a re-implementation of it.
         $visible = $base()->visibleOnSite()->pluck('services.id')->flip();
 
@@ -332,7 +341,7 @@ final class LinkResolver
                 continue;
             }
 
-            $path = $this->path('service.show', $product->slug);
+            $path = $this->productPath($product);
 
             $this->remember(new LinkRef(LinkRef::PRODUCT, $id), $organization, new LinkResolution(
                 $visible->has($product->id) && $path !== null ? LinkStatus::Ok : LinkStatus::Hidden,
@@ -421,6 +430,15 @@ final class LinkResolver
     private function remember(LinkRef $ref, Organization $organization, LinkResolution $resolution): void
     {
         $this->memo[$this->memoKey($ref, $organization)] = $resolution;
+    }
+
+    private function productPath(Service $product): ?string
+    {
+        try {
+            return $product->publicUrl(false);
+        } catch (UrlGenerationException) {
+            return null;
+        }
     }
 
     private function path(string $route, string $slug): ?string

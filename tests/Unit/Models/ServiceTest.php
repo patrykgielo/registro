@@ -53,7 +53,9 @@ class ServiceTest extends TestCase
     public function test_category_relationship(): void
     {
         $category = RentalCategory::factory()->create();
+        // The category must belong to the item's organization (Service refuses a foreign one on create).
         $service = Service::factory()->itemRental()->create([
+            'organization_id' => $category->organization_id,
             'rental_category_id' => $category->id,
         ]);
 

@@ -34,7 +34,7 @@
     @if($services->count() > 0)
         <x-layout.grid cols="3" gap="8">
             @foreach($services as $service)
-                <x-ui.card hover href="{{ route('service.show', $service) }}" class="group" data-animate data-animate-delay="{{ $loop->index * 80 }}">
+                <x-ui.card hover href="{{ $service->publicUrl() }}" class="group" data-animate data-animate-delay="{{ $loop->index * 80 }}">
                     @if($service->featured_image)
                         <div class="-mx-6 -mt-6 mb-6 overflow-hidden rounded-t-xl">
                             <x-media.image :src="$service->featured_image" :alt="$service->name" aspect="16/9" rounded="none" class="group-hover:scale-[1.03] transition-transform duration-300" />

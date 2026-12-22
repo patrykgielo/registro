@@ -121,7 +121,7 @@ class CatalogImportCommandTest extends TestCase
         $service = $this->services($org)->firstOrFail();
         $this->assertTrue(Service::withoutGlobalScope('organization')->visibleOnSite()->whereKey($service->id)->exists());
 
-        $this->actingAsTenant($org)->get(route('service.show', $service))->assertOk()->assertSee('Młot A');
+        $this->actingAsTenant($org)->get($service->publicUrl())->assertOk()->assertSee('Młot A');
         $this->actingAsTenant($org)->get(route('services.index'))->assertOk()->assertSee('Młot A');
 
         $customer = User::factory()->create();

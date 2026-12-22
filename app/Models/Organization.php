@@ -184,16 +184,6 @@ class Organization extends Model
     }
 
     /**
-     * Whether the tenant talks about "Produkty" (a pure rental business) rather than "Usługi".
-     * The single source for the panel labels; both ServiceResource and the CMS content-type picker
-     * read it, so they cannot disagree.
-     */
-    public function usesRentalTerminology(): bool
-    {
-        return $this->booking_type === 'item_rental';
-    }
-
-    /**
      * Check if this organization supports time-slot appointments.
      */
     public function supportsAppointments(): bool

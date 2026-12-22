@@ -62,7 +62,8 @@ class ServiceShowRelatedProductsTest extends TestCase
     /** @return array<int, string> slugs, in display order */
     private function related(string $slug): array
     {
-        $response = $this->get("http://rel.registro.local/uslugi/{$slug}");
+        $product = Service::where('organization_id', $this->org->id)->where('slug', $slug)->firstOrFail();
+        $response = $this->get('http://rel.registro.local'.$product->publicUrl(false));
         $response->assertOk();
 
         return $response->viewData('relatedServices')->pluck('slug')->all();

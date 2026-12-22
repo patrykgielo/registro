@@ -250,7 +250,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationB->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertSee('Obecnie niedostępne');
@@ -324,7 +324,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $product = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $product->assertSee('4 szt. dostępnych');
@@ -346,7 +346,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         ]);
 
         $response = $this->actingAsTenant($org)
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('szt. dostępnych');
@@ -374,7 +374,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertSee('Dostępne też w');
@@ -393,7 +393,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('Dostępne też w');
@@ -416,7 +416,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertSee('Dostępne też w');
@@ -440,7 +440,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         // "Dostępne też w" is the literal heading this feature's own markup
@@ -470,7 +470,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('Dostępne też w');
@@ -494,7 +494,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('Dostępne też w');
@@ -516,7 +516,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         $this->stock($org, $service, $locationB, 4);
 
         $response = $this->actingAsTenant($org)
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('Dostępne też w');
@@ -536,7 +536,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         $this->stock($org, $service, $onlyLocation, 5);
 
         $response = $this->actingAsTenant($org)
-            ->get(route('service.show', $service))
+            ->get($service->publicUrl())
             ->assertOk();
 
         $response->assertDontSee('Dostępne też w');
@@ -556,7 +556,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         $this->stock($org, $service, $locationA, 0);
         $this->stock($org, $service, $locationB, 2);
 
-        $productUrl = route('service.show', $service);
+        $productUrl = $service->publicUrl();
 
         $response = $this->actingAsTenant($org)
             ->withSession(['selected_location_id' => $locationA->id])
@@ -618,7 +618,7 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         $this->stock($org, $service, $locationA, 1);
         $this->stock($org, $service, $locationB, 2);
 
-        $productUrl = route('service.show', $service);
+        $productUrl = $service->publicUrl();
 
         DB::enableQueryLog();
         $this->actingAsTenant($org)

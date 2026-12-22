@@ -12,6 +12,14 @@ class RentalCategory extends Model
 {
     use BelongsToOrganization, HasFactory;
 
+    /**
+     * `/wypozyczalnia/produkt/{produkt}` is the address of a product WITHOUT a category, so a category
+     * called "produkt" would make `/wypozyczalnia/produkt/x` ambiguous (offer phase 3, D6). The panel
+     * rejects it; the places that GENERATE a slug (auto-slug, catalogue import) go through
+     * {@see self::storableSlug()}.
+     */
+    public const RESERVED_SLUG = 'produkt';
+
     protected $fillable = [
         'organization_id',
         'name',
@@ -30,10 +38,30 @@ class RentalCategory extends Model
     protected static function booted(): void
     {
         static::creating(function ($category) {
+            // `saving` runs BEFORE `creating`, so a slug generated here must be made storable here too.
             if (empty($category->slug) && ! empty($category->name)) {
-                $category->slug = Str::slug($category->name);
+                $category->slug = self::storableSlug(Str::slug($category->name));
             }
         });
+
+        // Last line of defence for code paths that do not validate (seeders, imports, tinker): on create AND
+        // whenever the slug changes. A row that ALREADY holds the reserved slug is left alone until its slug
+        // is edited (nothing renames a stored address behind the operator's back) - see
+        // app/docs/features/oferta-na-stronie/faza-3-terminologia.md.
+        static::saving(function ($category) {
+            if (! empty($category->slug) && $category->isDirty('slug')) {
+                $category->slug = self::storableSlug($category->slug);
+            }
+        });
+    }
+
+    /**
+     * The slug a category asked to be called may take: the reserved one gets a suffix. Compared
+     * case-insensitively ("Produkt" is as ambiguous as "produkt"); the suffixed result is lower case.
+     */
+    public static function storableSlug(string $slug): string
+    {
+        return mb_strtolower(trim($slug)) === self::RESERVED_SLUG ? self::RESERVED_SLUG.'-kategoria' : $slug;
     }
 
     public function services(): HasMany

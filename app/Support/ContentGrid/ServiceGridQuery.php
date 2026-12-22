@@ -113,7 +113,8 @@ final class ServiceGridQuery
             return new Collection;
         }
 
-        return self::builder($criteria, $organization)->limit($criteria->limit)->get();
+        // `category`: a rental tile links to /wypozyczalnia/{kategoria}/{produkt} (Service::publicUrl()).
+        return self::builder($criteria, $organization)->with('category')->limit($criteria->limit)->get();
     }
 
     /**

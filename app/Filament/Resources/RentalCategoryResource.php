@@ -6,6 +6,7 @@ use App\Filament\Resources\RentalCategoryResource\Pages;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\RentalCategory;
 use BackedEnum;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Schemas\Schema;
@@ -39,7 +40,7 @@ class RentalCategoryResource extends BaseResource
                 ->maxLength(255)
                 ->live(onBlur: true)
                 ->afterStateUpdated(function (string $state, callable $set) {
-                    $set('slug', Str::slug($state));
+                    $set('slug', RentalCategory::storableSlug(Str::slug($state)));
                 }),
 
             Forms\Components\TextInput::make('slug')
@@ -50,6 +51,14 @@ class RentalCategoryResource extends BaseResource
                     ignoreRecord: true,
                     modifyRuleUsing: TenantScopedUniqueRule::forCurrentTenant(),
                 )
+                // `/wypozyczalnia/produkt/{produkt}` is the address of a product with no category.
+                ->rules([
+                    fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                        if (is_string($value) && strtolower($value) === RentalCategory::RESERVED_SLUG) {
+                            $fail('Ten adres jest zarezerwowany (jest częścią adresu produktów bez kategorii). Wybierz inny.');
+                        }
+                    },
+                ])
                 ->helperText('Automatycznie generowany z nazwy'),
 
             Forms\Components\Textarea::make('description')
