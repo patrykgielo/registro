@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phase 2 BUILT (same release), phases 3–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 BUILT (same release), phases 4–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -94,7 +94,7 @@ of the menu, off removes it; removing the item in the menu editor turns the swit
 
 ## 3. Wording that fits the business
 
-> **Status: IN PROGRESS (Phase 3).**
+> **Status: BUILT (Phase 3)** — available with the next release.
 
 A rental business sees **"Products"** wherever the offer is mentioned, a service business sees
 **"Services"**, and a business running both sees a name covering both. This applies to the panel,
