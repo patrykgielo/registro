@@ -41,8 +41,10 @@ W bloku **Siatka treści** (typ treści: Produkty) wybierasz **Sposób wyboru �
 | Kolejność | najnowsze, najtańsze, najdroższe, najczęściej wynajmowane, Twoja kolejność | jak wyżej + zamówienia z ostatnich 90 dni |
 | Liczba produktów | 4, 8, 12 | — |
 
-**Podpowiedzi o danych.** Pod regułą panel pokazuje, ile produktów do niej pasuje, i mówi wprost,
-czego brakuje, żeby sekcja się zapełniła — np. „Żaden produkt nie został dodany w ostatnich
+**Podpowiedzi o danych.** Zaraz pod „Sposób wyboru” panel pokazuje, ile produktów pasuje do reguły
+i ile z nich trafi na stronę — ten wynik zostaje widoczny u góry, gdy przewijasz ustawienia bloku,
+więc po każdym przełączeniu filtru od razu widzisz skutek. Wskazówka stoi pod polem, którego dotyczy
+(np. pod „Tylko polecane”), i mówi wprost, czego brakuje, żeby sekcja się zapełniła — np. „Żaden produkt nie został dodany w ostatnich
 30 dniach", „Brak trwających promocji z przypisanymi produktami — przypisz produkty w Promocje",
 „Brak zamówień z ostatnich 90 dni — kolejność »najczęściej wynajmowane« użyje Twojej kolejności".
 Sekcja, do której nic nie pasuje, nie pojawia się na stronie — klient nie zobaczy pustej ramki.

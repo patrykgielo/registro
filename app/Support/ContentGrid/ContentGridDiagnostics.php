@@ -7,8 +7,11 @@ namespace App\Support\ContentGrid;
 use App\Enums\ServiceType;
 use App\Models\Organization;
 use App\Models\RentalCategory;
+use App\Support\TenantFeature;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * The editor's "what do I get and what is missing" read-out for an automatic block (offer phase 1,
@@ -30,17 +33,73 @@ final class ContentGridDiagnostics
         'stock' => 'na stanie',
     ];
 
+    private const UNREADABLE = 'unreadable';
+
     /** @var array<string, GridDiagnosis> */
     private array $memo = [];
+
+    /** @var array<string, true> keys whose build already failed (and was logged) in this request */
+    private array $failed = [];
 
     /**
      * @param  int  $prunedCategories  category ids the editor dropped on load because they no longer exist
      */
     public function for(ServiceGridCriteria $criteria, Organization $organization, int $prunedCategories = 0): GridDiagnosis
     {
-        $key = $organization->id.'|'.$criteria->hash().'|'.$prunedCategories;
+        return $this->memo[self::key($criteria, $organization, $prunedCategories)] ??= $this->build($criteria, $organization, $prunedCategories);
+    }
 
-        return $this->memo[$key] ??= $this->build($criteria, $organization, $prunedCategories);
+    /**
+     * The one entry point of the page editor (offer phase 1, 1.11): the summary on top of the block and
+     * the hint under every field all ask here with the block's `query` state, so one render builds the
+     * diagnosis once ({@see for()} memoises it) no matter how many places show a part of it.
+     *
+     * It must never break the editor: no tenant, or any failure (logged ONCE per request), returns null
+     * and every place then renders nothing.
+     */
+    public function forEditor(mixed $queryState): ?GridDiagnosis
+    {
+        // A failure before the criteria could even be read has no key: remember it under a fixed one, so a
+        // broken state is logged once per request and not once per field.
+        if (isset($this->failed[self::UNREADABLE])) {
+            return null;
+        }
+
+        $key = null;
+        $organization = null;
+
+        try {
+            $organization = TenantFeature::currentTenant();
+
+            if ($organization === null) {
+                return null;
+            }
+
+            $state = is_array($queryState) ? $queryState : [];
+            $criteria = ServiceGridCriteria::fromBlockData($state);
+            $pruned = (int) ($state['categories_pruned'] ?? 0);
+            $key = self::key($criteria, $organization, $pruned);
+
+            if (isset($this->failed[$key])) {
+                return null;
+            }
+
+            return $this->for($criteria, $organization, $pruned);
+        } catch (\Throwable $e) {
+            $this->failed[$key ?? self::UNREADABLE] = true;
+            Log::warning('Content grid diagnostics failed', [
+                'organization_id' => $organization?->id,
+                'exception' => $e::class,
+                'message' => Str::limit($e->getMessage(), 200),
+            ]);
+
+            return null;
+        }
+    }
+
+    private static function key(ServiceGridCriteria $criteria, Organization $organization, int $prunedCategories): string
+    {
+        return $organization->id.'|'.$criteria->hash().'|'.$prunedCategories;
     }
 
     private function build(ServiceGridCriteria $criteria, Organization $organization, int $prunedCategories): GridDiagnosis
@@ -105,13 +164,17 @@ final class ContentGridDiagnostics
     }
 
     /**
-     * @return list<array{level: string, message: string}>
+     * Every hint carries the criteria field it is about (`GridDiagnosis::FIELDS`) or null when it is about
+     * the shop as a whole; the editor shows it next to that field. Sentences, thresholds and counts are
+     * independent of where a hint is shown.
+     *
+     * @return list<array{level: string, message: string, field: string|null}>
      */
     private function hints(ServiceGridCriteria $criteria, Organization $organization, object $stats, int $total, int $matching, int $prunedCategories): array
     {
         $hints = [];
-        $add = function (string $level, string $message) use (&$hints): void {
-            $hints[] = ['level' => $level, 'message' => $message];
+        $add = function (string $level, string $message, ?string $field = null) use (&$hints): void {
+            $hints[] = ['level' => $level, 'message' => $message, 'field' => $field];
         };
 
         // 1. Nothing visible at all.
@@ -141,37 +204,37 @@ final class ContentGridDiagnostics
                     'Żaden produkt nie został dodany w %s (najnowszy: %s).',
                     self::lastDays($criteria->newDays),
                     Carbon::parse((string) $stats->newest)->format('d.m.Y'),
-                ));
+                ), GridDiagnosis::FIELD_ONLY_NEW);
             } elseif ((int) $stats->new_cnt === $total) {
                 $add(GridDiagnosis::INFO, sprintf(
                     'Wszystkie produkty (%d) dodano w ciągu %s (np. po imporcie katalogu) — filtr „nowe" niczego nie zawęża.',
                     $total,
                     self::lastDays($criteria->newDays, 'dni'),
-                ));
+                ), GridDiagnosis::FIELD_ONLY_NEW);
             }
         }
 
         // 4. "Tylko w promocji".
         if ($criteria->onlyPromo) {
-            $this->promotionHints($organization, $add);
+            $this->promotionHints($organization, fn (string $level, string $message) => $add($level, $message, GridDiagnosis::FIELD_ONLY_PROMO));
         }
 
         // 5. "Tylko polecane".
         if ($criteria->onlyFeatured && $total > 0 && (int) $stats->featured_cnt === 0) {
-            $add(GridDiagnosis::WARNING, 'Żaden produkt nie jest oznaczony jako Polecany — zaznacz go w Produkt → SEO i konwersja → Wyróżnienie na liście.');
+            $add(GridDiagnosis::WARNING, 'Żaden produkt nie jest oznaczony jako Polecany — zaznacz go w Produkt → SEO i konwersja → Wyróżnienie na liście.', GridDiagnosis::FIELD_ONLY_FEATURED);
         }
 
         // 6. "Najczęściej zamawiane".
         if ($criteria->sort === ServiceGridCriteria::SORT_POPULAR && $matching > 0) {
-            $this->popularityHints($criteria, $organization, $matching, $add);
+            $this->popularityHints($criteria, $organization, $matching, fn (string $level, string $message) => $add($level, $message, GridDiagnosis::FIELD_SORT));
         }
 
         // 7. Categories.
-        $this->categoryHints($criteria, $organization, $prunedCategories, $add);
+        $this->categoryHints($criteria, $organization, $prunedCategories, fn (string $level, string $message) => $add($level, $message, GridDiagnosis::FIELD_CATEGORY_IDS));
 
         // 8. Price.
         if ($criteria->priceRangeInvalid) {
-            $add(GridDiagnosis::WARNING, 'Cena „od" jest większa niż „do" — filtr ceny nie jest stosowany.');
+            $add(GridDiagnosis::WARNING, 'Cena „od" jest większa niż „do" — filtr ceny nie jest stosowany.', GridDiagnosis::FIELD_PRICE);
         }
         if ($criteria->hasPriceBound()) {
             $unpriced = (int) $stats->unpriced_cnt;
@@ -179,7 +242,7 @@ final class ContentGridDiagnostics
                 $add(GridDiagnosis::INFO, sprintf(
                     '%s „cena na zapytanie" lub bez ceny pominięto przez filtr ceny.',
                     self::products($unpriced),
-                ));
+                ), GridDiagnosis::FIELD_PRICE);
             }
             if ($stats->min_price !== null && $stats->max_price !== null) {
                 $cheapest = (float) $stats->min_price;
@@ -190,7 +253,7 @@ final class ContentGridDiagnostics
                         'Najtańszy produkt kosztuje %s, najdroższy %s — Twój zakres nie obejmuje żadnego.',
                         self::money($cheapest),
                         self::money($dearest),
-                    ));
+                    ), GridDiagnosis::FIELD_PRICE);
                 }
             }
         }
@@ -198,12 +261,12 @@ final class ContentGridDiagnostics
         // 9. "Tylko na stanie".
         if ($criteria->onlyInStock) {
             if (! $organization->supportsRentals()) {
-                $add(GridDiagnosis::INFO, 'Filtr dotyczy tylko produktów do wypożyczenia.');
+                $add(GridDiagnosis::INFO, 'Filtr dotyczy tylko produktów do wypożyczenia.', GridDiagnosis::FIELD_ONLY_IN_STOCK);
             } elseif ((int) $stats->no_stock_cnt > 0) {
                 $add(GridDiagnosis::INFO, sprintf(
                     '%s stan 0 — pominięte (filtr nie uwzględnia rezerwacji na daty).',
                     self::plural((int) $stats->no_stock_cnt, "{$stats->no_stock_cnt} produkt ma", "{$stats->no_stock_cnt} produkty mają", "{$stats->no_stock_cnt} produktów ma"),
-                ));
+                ), GridDiagnosis::FIELD_ONLY_IN_STOCK);
             }
         }
 
@@ -213,7 +276,7 @@ final class ContentGridDiagnostics
                 'Pasuje %s, na stronie pokażemy %d — dodaj link „Zobacz wszystkie".',
                 self::products($matching),
                 $criteria->limit,
-            ));
+            ), GridDiagnosis::FIELD_SEE_ALL_URL);
         }
 
         return $hints;
@@ -317,7 +380,12 @@ final class ContentGridDiagnostics
         $categories = RentalCategory::query()
             ->where('organization_id', $organization->id)
             ->whereIn('id', $criteria->categoryIds)
-            ->get(['id', 'name', 'is_active']);
+            ->get(['id', 'name', 'is_active'])
+            // Hints follow the order the owner picked the categories in. Without this the
+            // order is whatever the engine returns: insertion order on SQLite, index order
+            // on MySQL — the same page would list them differently per environment.
+            ->sortBy(fn (RentalCategory $category): int|false => array_search($category->id, $criteria->categoryIds))
+            ->values();
 
         $visibleCounts = ServiceGridQuery::base($organization)
             ->whereIn('services.rental_category_id', $categories->pluck('id')->all())

@@ -68,6 +68,10 @@ jest zarejestrowana `scoped` (pamięć znika z żądaniem). Teksty po polsku (pa
 `resources/views/filament/content-grid/diagnosis.blade.php` zawiera tylko markup. Wskazówki **nigdy nie blokują
 zapisu** (pusta sekcja jest legalna).
 
+Układ w edytorze (defekt 1.11): podsumowanie (nagłówek, lejek w jednej linijce, wskazówki ogólne) stoi zaraz pod
+„Sposób wyboru", przyklejone od `sm` w górę; każda wskazówka o konkretnym polu (`field` ∈ `GridDiagnosis::FIELDS`) jest
+pod tym polem. Wejście edytora: `ContentGridDiagnostics::forEditor()`; szczegóły w `faza-1-sekcje-algorytmiczne.md`.
+
 ## Produkty objęte promocją
 
 `PromotionResource` → sekcja „Produkty objęte promocją" (`Select::relationship('services')`, tylko z modułem
@@ -87,7 +91,8 @@ test z jej usunięciem pokazał, że samo `relationship()->multiple()` przepuszc
 `tests/Unit/Support/ContentGrid/{ServiceGridCriteriaTest,ContentGridDiagnosticsTest}.php`,
 `tests/Unit/Models/PromotionServiceRelationTest.php`, `tests/Feature/Cms/{ServiceGridQueryTest,
 ServiceGridPopularitySortTest,ContentGridQueryModeTest}.php`, `tests/Feature/Filament/{ContentGridModeEditorTest,
-ContentGridDiagnosisRenderTest,PromotionServicesRelationTest}.php`. Zapytania i popularność sprawdzone też na
+ContentGridDiagnosisRenderTest,ContentGridDiagnosisPlacementTest,PromotionServicesRelationTest}.php`
+(+ `tests/Unit/Support/ContentGrid/ContentGridHintFieldsTest.php`). Zapytania i popularność sprawdzone też na
 MySQL 8.0 (`CASE`/`NULLIF`, `ORDER BY … IS NULL`, `LEFT JOIN` na agregatach, `ONLY_FULL_GROUP_BY`).
 
 ## Weryfikacja w przeglądarce (2026-12-20)

@@ -190,10 +190,115 @@ Dla lokalnego tenanta (50 produktów utworzonych 07.11.2026, 9 kategorii, 0 prom
 
 ## Znane usterki po wdrożeniu (do poprawy)
 
-- **1.11 Podpowiedzi o danych są za nisko** (zgłoszone przez właściciela 2026-12-21 przy przeglądzie
+- **1.11 Podpowiedzi o danych są za nisko — zrealizowane w kodzie 2026-12-21, czeka na walidację w Chrome** (zgłoszone przez właściciela 2026-12-21 przy przeglądzie
   raportu). Wynik „Pasuje N produktów” i wskazówki renderują się pod wszystkimi polami bloku
   (`resources/views/filament/content-grid/diagnosis.blade.php`, wstawiany na końcu grupy kryteriów
   w `BuilderBlocks.php`), więc po przełączeniu filtru u góry skutku nie widać bez przewijania.
   Plan: wynik na górze bloku zaraz pod „Sposób wyboru” (przyklejony przy przewijaniu), wskazówka
   przy polu, które ją wywołuje („Tylko nowe”, „Tylko w promocji”, sortowanie), lejek jako jedna
   linijka pod wynikiem. Sama treść wskazówek i ich liczenie (`ContentGridDiagnostics`) bez zmian.
+
+### 1.11 — specyfikacja (2026-12-21, przed implementacją)
+
+**Cel:** właściciel, przełączając filtr, od razu widzi, ile produktów pokaże blok i co przeszkadza —
+bez przewijania i bez szukania, której wskazówki dotyczy który przełącznik.
+
+**Układ bloku „Siatka treści” w trybie automatycznym (od góry):**
+
+1. „Typ treści”, „Sposób wyboru” — bez zmian.
+2. **Podsumowanie** (nowe miejsce dotychczasowego wyniku), zaraz pod „Sposób wyboru”, przed sekcją
+   „Co pokazać”:
+   - nagłówek „Pasuje N produktów — pokażemy M” (ten sam tekst i kolor co dziś, nadal jedyny
+     region `aria-live="polite"`);
+   - lejek w **jednej linijce** pod nagłówkiem (zawija się dopiero na wąskim ekranie), krok, który
+     zeruje listę, wyróżniony jak dziś;
+   - tylko wskazówki **ogólne**, niezwiązane z żadnym polem (brak widocznych produktów w sklepie,
+     produkty pasujące, ale nieaktywne).
+   - Podsumowanie jest **przyklejone** przy przewijaniu kryteriów tego bloku (zostaje pod paskiem
+     górnym panelu, dopóki widać sekcje kryteriów) — na szerokości od `sm` w górę; na telefonie
+     zwykły blok, żeby nie zasłaniał pól. Nie może przykrywać rozwijanych list (Select) ani
+     dymków — warstwa niżej niż one.
+3. Sekcje „Co pokazać”, „Zawęź”, „Kolejność i liczba” — **wskazówka przy polu, które ją wywołuje**,
+   bezpośrednio pod tym polem:
+
+   | Wskazówka (`ContentGridDiagnostics::hints`) | Pole |
+   |---|---|
+   | 1. brak widocznych produktów | podsumowanie (ogólna) |
+   | 2. pasują, ale nieaktywne / wersja robocza | podsumowanie (ogólna) |
+   | 3. „Tylko nowe” — nic nowego / wszystkie nowe | `only_new` |
+   | 4. „Tylko w promocji” — brak promocji / pusta / wygasła | `only_promo` |
+   | 5. „Tylko polecane” — żaden nie jest polecany | `only_featured` |
+   | 6. „Najczęściej zamawiane” — brak zamówień itp. | `sort` |
+   | 7. kategorie (usunięte, puste, bez produktów) | `category_ids` |
+   | 8. cena (od > do, bez ceny, zakres poza ofertą) | `price_min` (jedna wskazówka dla pary pól ceny) |
+   | 9. „Tylko na stanie” | `only_in_stock` |
+   | 10. więcej pasuje niż limit, brak linku „Zobacz wszystkie” | `see_all_url` |
+
+4. „Styl kart”, „Kolumny” i reszta — bez zmian.
+
+**Bez zmian:** treść zdań, progi i liczenie (`ContentGridDiagnostics`), poziomy (informacja / uwaga /
+problem) z ikoną i prefiksem dla czytnika ekranu, zasada „wskazówki nigdy nie blokują zapisu”,
+zachowanie przy błędzie (nic się nie renderuje, wpis w logu).
+
+**Technicznie:**
+
+- Każda wskazówka dostaje klucz `field` (nazwa pola z tabeli albo `null` = ogólna); `GridDiagnosis`
+  bez innych zmian. Kolejność wskazówek w obrębie pola jak dziś.
+- Diagnoza liczona **raz na render**: wszystkie miejsca (podsumowanie i wskazówki przy polach) biorą
+  ją z pamięci `ContentGridDiagnostics::for()` (klucz: firma + hash kryteriów + usunięte kategorie) —
+  żadnych dodatkowych zapytań do bazy względem stanu sprzed zmiany; test liczby zapytań.
+- Wskazówka przy polu renderuje się pod polem (mechanizm pola Filament v4, nie osobny komponent
+  między polami, żeby nie rozbić siatki dwóch kolumn); bez wskazówki pole wygląda jak dziś.
+- Przyklejenie: CSS `position: sticky` z górnym odstępem równym wysokości paska górnego panelu;
+  sprawdzić, czy żaden przodek w Builderze nie ma `overflow` łamiącego sticky. Klasy muszą istnieć
+  w CSS panelu (motyw Filament), nie tylko w CSS sklepu.
+
+**Testy (minimum):** mapowanie każdej wskazówki na pole (jednostkowo, wszystkie 10 przypadków);
+w edytorze strony podsumowanie stoi w HTML przed sekcją „Co pokazać”; wskazówka „Tylko polecane”
+pojawia się przy tym przełączniku, a nie w podsumowaniu; wskazówki ogólne zostają w podsumowaniu;
+tryb ręczny nie renderuje niczego; liczba zapytań na render edytora nie rośnie.
+
+**Jak zrobione (2026-12-21).**
+
+- **Układ:** `BuilderBlocks` — jeden wspólny `Group` (`.fi-content-grid-auto`, bez `statePath`, więc ścieżki stanu bez
+  zmian) trzyma podsumowanie i grupę `query`. Powód: `position: sticky` porusza się tylko wewnątrz rodzica wyższego od
+  siebie, a element siatki jest uwięziony w swoim polu siatki — dlatego `.fi-sc` tego wrappera jest w
+  `resources/css/filament/admin.css` przestawione na kolumnę flex (przerwy Filamenta zostają).
+- **Przyklejenie:** CSS panelu (`admin.css`, nie CSS sklepu), od `sm` (40rem), `top: calc(var(--topbar-height) + .5rem)`,
+  `z-index: 1` (nad pozycjonowanymi częściami pól, pod listami Filamenta z `z-index: 10` i dymkami), pełne tło karty
+  zakładki, `max-height` z przewijaniem własnym. Komórkę siatki z podsumowaniem znajduje `:has()` (Filament nie daje klasy
+  na tym wrapperze); przeglądarka bez `:has()` pokaże zwykły blok. Przodkowie Buildera/Zakładek/Sekcji nie mają
+  `overflow` innego niż `clip` (sprawdzone w skompilowanym CSS Filamenta).
+- **Wskazówka przy polu:** `->helperText(closure)` pola — wbudowany slot Filamenta pod polem. Wskazówki doklejają się do
+  zdania pomocniczego, więc zostają w komórce siatki, są czytane razem z polem (`aria-describedby` wskazuje na ten sam
+  element) i pole bez wskazówki renderuje dokładnie to samo zdanie co wcześniej. `helperText()` i `belowContent()`
+  dzielą jeden slot (`BELOW_CONTENT`; ostatnie wywołanie wygrywa), a `Field::getHelperTextId()` działa tylko dla
+  `helperText()` — stąd nie `belowContent()`. Wyjątek: `LinkPicker` (pole linku „Zobacz wszystkie") nie ma własnego
+  helperText w slocie Filamenta, więc dostał opcjonalny parametr `belowContent`. **Ograniczenie:** wskazówka pod tym
+  polem leży bezpośrednio pod kontrolką, ale nie jest w jej `aria-describedby` (pole wyszukiwania nie ma dziś żadnego
+  opisu, a stan „karta / wyszukiwarka" przełącza Alpine) — czytnik ekranu trafia na nią jako na listę o nazwie „Wskazówki
+  do tego pola".
+- **Dane:** `ContentGridDiagnostics::hints()` dopisuje `field` (stałe `GridDiagnosis::FIELD_*`, `FIELDS`) — zdania, progi i
+  liczenie bez zmian; `GridDiagnosis::generalHints()` / `hintsFor($field)`. Para pól ceny ma jedną wskazówkę, pod „Cena od".
+- **Raz na render:** wszyscy konsumenci idą przez `ContentGridDiagnostics::forEditor()` (`for()` z pamięcią; błąd
+  logowany raz na żądanie z `organization_id`, klasą wyjątku i skróconą wiadomością, potem `null` = nic się nie
+  renderuje). Wszystkie części (podsumowanie i listy przy polach) powstają w **jednym przebiegu Blade**
+  (`diagnosis.blade.php` definiuje je jako `@section`, zbiera `BuilderBlocks::renderedDiagnosis()` przez
+  `View::renderSections()`), bo każdy widok kosztuje globalny view composer (`AppServiceProvider::shareFeatureFlags` —
+  ustawienia + w testach zapytanie o organizację na KAŻDY widok), a Filament woła closure pola kilka razy na render.
+- **Dwa bloki na jednej stronie:** nazwy sekcji mają prefiks unikalny dla każdej diagnozy (`cg1-summary`, `cg2-…`).
+  Podczas renderu strony fabryka widoków nie jest czyszczona, a `@section` o istniejącej nazwie **zachowuje PIERWSZĄ
+  treść** — bez prefiksu drugi blok pokazywałby liczby pierwszego. Blade jest w `try/catch`: wyjątek widoku = pusty wynik,
+  jeden wpis w logu, wynik zapamiętany jak każdy inny.
+- **Lejek:** jedna linijka (`flex-wrap`); zdanie wprowadzające („Jak zawęża się lista…") jest teraz nazwą listy
+  (`aria-label`), nie osobnym wierszem — żeby przyklejone podsumowanie było niskie.
+- **Testy:** `tests/Unit/Support/ContentGrid/ContentGridHintFieldsTest.php` (10 grup → pole),
+  `tests/Feature/Filament/ContentGridDiagnosisPlacementTest.php` (kolejność w HTML, wskazówka przy właściwym
+  przełączniku, ogólne w podsumowaniu, tryb ręczny, błąd diagnozy i błąd widoku, dwa bloki na stronie, wskazówka w opisie
+  każdego z 8 pól (data provider), struktura znaczników, od której zależy CSS `sticky`, koszt: widok diagnozy renderowany
+  i agregat `new_cnt` liczony dokładnie raz na blok — 1 / 2 / 0 dla jednego, dwóch i ręcznego bloku; bez bezwzględnej liczby
+  zapytań).
+
+**Walidacja w Chrome (kopia bazy):** włączenie „Tylko polecane” i „Tylko w promocji” w bloku
+strony głównej — wynik widoczny bez przewijania, wskazówka pod przełącznikiem, przewinięcie
+kryteriów z przyklejonym podsumowaniem, motyw jasny i ciemny, szerokość telefonu.
