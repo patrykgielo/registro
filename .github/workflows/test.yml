@@ -6,6 +6,20 @@ name: Run Tests
 # `pull_request` with no `types:` = opened / synchronize / reopened. It runs the
 # PR's merge result with a read-only token, so a fork PR gets no secrets (none are used).
 #
+# SHAPE (since 2026-12-22; why and how to rebalance: ci-cd-troubleshooting.md, same date):
+#
+#   changes ─┬─ lint           Pint + composer audit + "do the shards cover the suite?"
+#            ├─ migrate-smoke  plain `migrate` + `db:seed` on MySQL 8.0
+#            ├─ shards (xN)    the PHPUnit suite, split across N runners, each with its OWN
+#            │                 mysql:8.0 and its own `--parallel` workers
+#            └─ PHPUnit Tests  the gate: needs all of the above, and is the ONLY name a
+#                              branch-protection rule should ever require
+#
+# One 4-vCPU runner needed ~9.5 min for the whole suite (run 50927137145, 568 s of
+# `php artisan test --parallel`); the shards run side by side, so wall time is the slowest
+# shard, not the sum. The full suite INCLUDING the `slow` group still runs on real MySQL 8.0 on
+# every PR and every dispatch -- nothing was dropped, only spread out.
+#
 # A pull request that changes ONLY documentation skips the whole test job (doc-extension files
 # under docs/, app/docs/ and docs-site/, docs-site/mkdocs.yml, root *.md -- the exact rule and its tests: scripts/ci/pr-docs-only.sh,
 # tests/shell/cases/53_*). The small `changes` job decides; anything doubtful runs the tests.
@@ -28,7 +42,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Decides whether the test job below is needed. ~10 s; costs a runner, not a MySQL.
+  # Decides whether the test jobs below are needed. ~10 s; costs a runner, not a MySQL.
   changes:
     name: Detect docs-only change
     runs-on: ubuntu-latest
@@ -76,55 +90,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  test:
-    name: PHPUnit Tests
+  # Code style, the advisory audit, and the proof that the shard list is the whole suite.
+  # No MySQL, no Redis, no npm -- none of it needs them, and it runs ALONGSIDE the shards.
+  #
+  # Every job below that does real work shares ONE `if:`. Skip ONLY when the classifier
+  # succeeded AND said false. A failed, cancelled-out or unreadable `changes` job must not
+  # silently skip the tests; `!cancelled()` is what lets a job run at all after a failed
+  # dependency.
+  lint:
+    name: Code style and shard coverage
     needs: changes
-    # Skip ONLY when the classifier succeeded AND said false. A failed, cancelled-out or
-    # unreadable `changes` job must not silently skip the tests; `!cancelled()` is what
-    # lets this job run at all after a failed dependency.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
     runs-on: ubuntu-latest
-    # 25, not 10: a run is setup (composer + npm ci + vite build) plus
-    # Unit+Feature (~2800 tests, ~5 min measured locally on SQLite). The CI figure is
-    # NOT measured yet -- MySQL 8 on a hosted runner may be slower or faster --
-    # so 25 is a deliberately generous estimate, not a calibrated value.
-    # Tighten it once real run durations are known; a hang still ends in 25.
-    timeout-minutes: 25
+    # Measured on run 50927137145: setup ~25 s + Pint 46 s. Plus the audit and a
+    # `--list-tests` pass (a few seconds each) -- ~2 min expected, 10 is a hang guard.
+    timeout-minutes: 10
     permissions:
       contents: read
-
-    services:
-      # mysql:8.0, not mariadb -- must match docker-compose.prod.yml's `mysql`
-      # service exactly. Production runs MySQL 8.0.46 (verified from the UAT
-      # dump header, "mysqldump 10.13 Distrib 8.0.46"); MariaDB rejects the
-      # `->>` JSON operator MySQL 8 accepts, so a MariaDB gate can never pass
-      # a migration that is valid on the engine we actually deploy to. See
-      # ci-cd-troubleshooting.md, incident 2026-08-15 (deploy-production.yml).
-      mysql:
-        image: mysql:8.0
-        ports:
-          - 3306:3306
-        env:
-          MYSQL_ROOT_PASSWORD: secret
-          MYSQL_DATABASE: registro_test
-        options: >-
-          --health-cmd="mysqladmin ping -h127.0.0.1 -psecret --silent"
-          --health-interval=5s
-          --health-timeout=3s
-          --health-retries=10
-
-      # 7.2-alpine, not 7.0 -- must match docker-compose.prod.yml's `redis`
-      # service (image: redis:7.2-alpine). Same class of drift as mysql/mariadb
-      # above: a gate that never ran on the engine we deploy against.
-      redis:
-        image: redis:7.2-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     steps:
       - name: Checkout code
@@ -242,26 +224,90 @@ jobs:
             echo "blocking, see the 2026-08-16 entry in ci-cd-troubleshooting.md."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4.1.0
-        with:
-          node-version: '20'
-          cache: 'npm'
-
-      - name: Install NPM dependencies
-        run: npm ci
-
-      - name: Build frontend assets
-        run: npm run build
-
       - name: Run Laravel Pint (Code Style)
         run: ./vendor/bin/pint --test
 
-      # config:cache here only feeds the migrate step below; the test step starts
-      # with `config:clear`, so the cache never reaches the suite. That matters:
-      # a cached config freezes env() at cache time, and this step does not set
-      # QUEUE_CONNECTION / CACHE_* / SESSION_DRIVER / MAIL_MAILER (the test step does).
-      - name: Prepare test environment
+      # The shards are built from a `find` over tests/Unit and tests/Feature
+      # (scripts/ci/test-shards.sh). That is ONLY safe while it names exactly the files
+      # PHPUnit itself would run, so here PHPUnit lists its own default suite (no DB, no
+      # tests executed) and the two sets must be identical. A new suite in phpunit.xml's
+      # defaultTestSuite, a test file the suffix rule misses, or a class PHPUnit skips
+      # all turn THIS job red instead of quietly shrinking what CI runs.
+      # A failing `--list-tests` fails the step; nothing is compared on a guess.
+      - name: Shards cover exactly the PHPUnit default suite
+        run: |
+          php artisan test --list-tests > "$RUNNER_TEMP/phpunit-list.txt"
+          bash scripts/ci/test-shards.sh vs-phpunit "$RUNNER_TEMP/phpunit-list.txt"
+
+  # Plain `migrate` + `db:seed` against the engine production runs. The suite itself does
+  # NOT use this database under --parallel (each worker gets its own `_test_<token>` one and
+  # migrates it through RefreshDatabase), so this is what proves an ordinary `migrate` and the
+  # seeders work on MySQL 8.0. It used to be a step inside every test run; as a job of its own
+  # it costs the shards nothing and runs in parallel with them.
+  migrate-smoke:
+    name: Migrations and seeders on MySQL 8.0
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
+    runs-on: ubuntu-latest
+    # Measured on run 50927137145: container init 28 s + composer 8 s + migrate/seed 14 s.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    services:
+      # mysql:8.0 and redis:7.2-alpine -- see the long comment on `shards` below; the three
+      # blocks must stay identical to each other and to docker-compose.prod.yml.
+      mysql:
+        image: mysql:8.0
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: registro_test
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1 -psecret --silent"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@cf4cade2721270509d5b1c766ab3549210a39a2a  # v2.33.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, json, bcmath, pdo, pdo_sqlite, pdo_mysql, mysql, redis, exif, pcntl, gd, zip, intl, opcache
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@f4b3439a656ba812b8cb417d2d49f9c810103092  # v3.4.0
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      # config:cache here only feeds the migrate step below. A cached config freezes env() at
+      # cache time, which is harmless here because this job runs no tests.
+      - name: Prepare environment
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -274,10 +320,6 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: secret
 
-      # Smoke of the migrations + seeders on MySQL 8.0 in the `registro_test`
-      # database. The suite itself does NOT use this database under --parallel
-      # (see the test step), so this step is what proves a plain `migrate` works
-      # on the engine we deploy to.
       - name: Run migrations and seeders
         run: |
           php artisan migrate --force
@@ -289,6 +331,120 @@ jobs:
           DB_DATABASE: registro_test
           DB_USERNAME: root
           DB_PASSWORD: secret
+
+  # The PHPUnit suite, in SHARDS parallel runners. Each is its own machine with its own
+  # mysql:8.0 and redis, and keeps `--parallel` for the workers inside it.
+  #
+  # N is the length of the `shard:` list below -- and NOTHING else. The job reads its own
+  # position and the list length from the `strategy` context (job-index is 0-based,
+  # job-total is the list length), so the list can never disagree with the divisor: add or
+  # remove an entry and every shard recomputes the split for the new N. The values in the list
+  # are only labels. (Balancing: scripts/ci/test-shards.sh, scripts/ci/test-shard-weights.tsv.)
+  #
+  # fail-fast: false -- a red shard must not cancel the others; every shard reports.
+  shards:
+    name: PHPUnit shard ${{ matrix.shard }}/${{ strategy.job-total }}
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
+    runs-on: ubuntu-latest
+    # 15, a hang guard and not a target. The old single job ran 11.5 min (run 50927137145) under
+    # a 25 min limit. Expected per shard, ESTIMATED from local measurements and NOT yet from a
+    # sharded run on GitHub: ~3.5 min, and ~6.5 min for the shard that holds
+    # ServiceFormPerTabSaveTest (one file = 18% of all test time, unsplittable by ParaTest).
+    # Tighten this -- and refresh scripts/ci/test-shard-weights.tsv -- from the first real run;
+    # ci-cd-troubleshooting.md (2026-12-22) says how. A shard that hangs ends here as `failure`,
+    # which fails the gate.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    services:
+      # mysql:8.0, not mariadb -- must match docker-compose.prod.yml's `mysql`
+      # service exactly. Production runs MySQL 8.0.46 (verified from the UAT
+      # dump header, "mysqldump 10.13 Distrib 8.0.46"); MariaDB rejects the
+      # `->>` JSON operator MySQL 8 accepts, so a MariaDB gate can never pass
+      # a migration that is valid on the engine we actually deploy to. See
+      # ci-cd-troubleshooting.md, incident 2026-08-15 (deploy-production.yml).
+      mysql:
+        image: mysql:8.0
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: registro_test
+        options: >-
+          --health-cmd="mysqladmin ping -h127.0.0.1 -psecret --silent"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+      # 7.2-alpine, not 7.0 -- must match docker-compose.prod.yml's `redis`
+      # service (image: redis:7.2-alpine). Same class of drift as mysql/mariadb
+      # above: a gate that never ran on the engine we deploy against.
+      redis:
+        image: redis:7.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@cf4cade2721270509d5b1c766ab3549210a39a2a  # v2.33.0
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, json, bcmath, pdo, pdo_sqlite, pdo_mysql, mysql, redis, exif, pcntl, gd, zip, intl, opcache
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@f4b3439a656ba812b8cb417d2d49f9c810103092  # v3.4.0
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af  # v4.1.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install NPM dependencies
+        run: npm ci
+
+      # The suite NEEDS the Vite manifest: without public/build/manifest.json every test that
+      # renders a layout (@vite) answers 500 with ViteManifestNotFoundException. Measured
+      # 2026-12-22 by running the suite without it: dozens of Feature tests fail on exactly that.
+      - name: Build frontend assets
+        run: npm run build
+
+      # Prove the split is sound BEFORE spending minutes on it: from this very commit, the N
+      # shards must be pairwise disjoint and their union must be every Unit+Feature test file.
+      # Each shard checks the whole partition itself, so there is no cross-job arithmetic that
+      # could be skipped or mis-summed.
+      - name: Check the shard split
+        env:
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          bash scripts/ci/test-shards.sh check "$SHARD_TOTAL"
+          bash scripts/ci/test-shards.sh summary "$SHARD_TOTAL"
 
       # QUEUE_CONNECTION/CACHE_DRIVER/CACHE_STORE are deliberately sync/array here,
       # matching .env.testing exactly -- NOT redis, despite production running
@@ -302,24 +458,27 @@ jobs:
       # tracks .env.testing (determinism of the test), not production -- see
       # .claude/rules/tests.md and .claude/rules/ci-cd-troubleshooting.md.
       #
-      # Unit + Feature, in parallel, INCLUDING the `slow` group. This is the full
-      # suite on purpose: the local quality gate skips `slow` unless the product
-      # form / Filament / catalog importer changed, and this job is the net under
-      # that shortcut. No --testsuite flag: phpunit.xml defaultTestSuite is
-      # "Unit,Feature" (Browser and Concurrency need Chromium / a throwaway MySQL
-      # and must never run implicitly), and the same flag-less command is what was
-      # measured locally with --parallel (2799 passed).
+      # Unit + Feature, in parallel, INCLUDING the `slow` group: this is the full suite on
+      # purpose -- the local quality gate skips `slow` unless the product form / Filament /
+      # catalog importer changed, and CI is the net under that shortcut. The shard config
+      # (phpunit.shard.xml, generated from phpunit.xml with ONLY this shard's files in the
+      # testsuite) replaces `--testsuite`: phpunit.xml's defaultTestSuite is "Unit,Feature",
+      # and Browser (needs Chromium) and Concurrency (needs a throwaway MySQL) must never run
+      # implicitly. No `.env` is created and no config is cached: `.env.testing` carries
+      # APP_KEY and the rest, and the OS env below outranks it (the cache of the old single
+      # job was cleared before the run anyway).
       #
       # Parallel + MySQL: Laravel gives each worker its own database named
       # `<DB_DATABASE>_test_<token>` (here registro_test_test_1 .. _N) and creates
       # it with CREATE DATABASE through this connection, so DB_USERNAME must be
       # allowed to -- the service's root user is. The processes default to the
       # runner's core count. On SQLite :memory: Laravel skips all of this.
-      - name: Run PHPUnit tests
-        run: |
-          php artisan config:clear
-          php artisan test --parallel
+      #
+      # --log-junit feeds the two steps after this one. It does not change the exit code.
+      - name: Run PHPUnit shard
         env:
+          SHARD_TOTAL: ${{ strategy.job-total }}
+          SHARD_JOB_INDEX: ${{ strategy.job-index }}
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
@@ -331,3 +490,96 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           MAIL_MAILER: array
+        run: |
+          shard=$((SHARD_JOB_INDEX + 1))
+          echo "SHARD_INDEX=${shard}" >> "$GITHUB_ENV"
+          bash scripts/ci/test-shards.sh config "$shard" "$SHARD_TOTAL"
+          php artisan test --parallel --configuration=phpunit.shard.xml --log-junit "$RUNNER_TEMP/junit.xml"
+
+      # What RAN must equal what was ASSIGNED, as sets of files (a file silently dropped, or the
+      # whole suite running because the config was ignored, fails here even if every test passed).
+      - name: Verify this shard ran exactly its files
+        env:
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: bash scripts/ci/test-shards.sh verify "$SHARD_INDEX" "$SHARD_TOTAL" "$RUNNER_TEMP/junit.xml"
+
+      # Real per-file seconds on MySQL 8.0 -- the data scripts/ci/test-shard-weights.tsv should be
+      # refreshed from (how: ci-cd-troubleshooting.md, 2026-12-22). Runs even when tests failed.
+      - name: Report per-file timings
+        if: always() && !cancelled()
+        env:
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: |
+          [ -s "$RUNNER_TEMP/junit.xml" ] || { echo "no junit log -- nothing to report"; exit 0; }
+          bash scripts/ci/test-shards.sh times "$RUNNER_TEMP/junit.xml" > "$RUNNER_TEMP/shard-times.tsv" || exit 0
+          {
+            echo "### Shard ${SHARD_INDEX:-?}/${SHARD_TOTAL}: $(wc -l < "$RUNNER_TEMP/shard-times.tsv") files, $(awk -F'\t' '{s+=$1} END{printf "%.0f", s}' "$RUNNER_TEMP/shard-times.tsv") s of test time"
+            echo
+            echo "Slowest files (seconds):"
+            echo '```'
+            head -10 "$RUNNER_TEMP/shard-times.tsv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload per-file timings
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: shard-times-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-times.tsv
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # THE GATE. Name is EXACTLY "PHPUnit Tests": it is what the old single job was called, so
+  # it is what branch protection (when it is turned on) must require. Require this and
+  # nothing else -- the shard names change whenever N does.
+  #
+  # `if:` is the SAME expression as every job above, so a docs-only PR skips this job exactly
+  # as it used to skip the old one ("skipped" counts as passing for a required check) and #330's
+  # rule is kept to the letter: tests are skipped ONLY when `changes` succeeded AND said false.
+  #
+  # TRUTH TABLE (result of needs.* -> this job)
+  #
+  #   changes   run_tests  lint     migrate-smoke  shards          ->  PHPUnit Tests
+  #   -------   ---------  -------  -------------  --------------      ----------------------
+  #   success   false      skipped  skipped        skipped             SKIPPED (docs only)
+  #   success   true       success  success        success             success
+  #   success   true       failure  any            any                 FAILURE (style/coverage)
+  #   success   true       any      failure        any                 FAILURE (migrations)
+  #   success   true       any      any            failure             FAILURE (a test failed or
+  #                                                                    a shard timed out)
+  #   success   true       any      any            cancelled           FAILURE
+  #   success   true       any      any            skipped             FAILURE (cannot happen on
+  #                                                                    purpose; never read as ok)
+  #   failure   (empty)    success  success        success             success (an unreadable
+  #   cancelled (empty)    ...      ...            ...                 classifier runs the tests,
+  #                                                                    as before; `changes` stays
+  #                                                                    red on its own)
+  #   workflow cancelled (new push to the PR)                            SKIPPED (!cancelled())
+  #
+  # The assertion is on `== success` for the three work jobs -- never `!= failure`. A skipped or
+  # cancelled shard is not a pass: "I could not tell" must not read as "nothing is wrong".
+  tests-gate:
+    name: PHPUnit Tests
+    needs: [changes, lint, migrate-smoke, shards]
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every test job to have succeeded
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          LINT: ${{ needs.lint.result }}
+          SMOKE: ${{ needs.migrate-smoke.result }}
+          SHARDS: ${{ needs.shards.result }}
+        run: |
+          echo "changes=${CHANGES} lint=${LINT} migrate-smoke=${SMOKE} shards=${SHARDS}"
+          bad=0
+          for pair in "lint:${LINT}" "migrate-smoke:${SMOKE}" "shards:${SHARDS}"; do
+            if [ "${pair#*:}" != "success" ]; then
+              echo "::error::${pair%%:*} did not succeed (result: ${pair#*:})"
+              bad=1
+            fi
+          done
+          exit "$bad"

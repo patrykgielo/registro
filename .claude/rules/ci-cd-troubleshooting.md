@@ -1251,6 +1251,8 @@ które faktycznie coś znajdzie.
 
 ### `composer audit --locked`, krok w jobie `test` (`test.yml` I `deploy-production.yml`)
 
+> Od 2026-12-22 w `test.yml` ten krok jest w jobie `lint` (job `test` rozbity na shardy — wpis 2026-12-22 niżej).
+
 **`--locked` czyta bezpośrednio `composer.lock`, nie zainstalowane pakiety** — zweryfikowane
 źródłowo (`AuditCommand::getPackages()`: przy `--locked` woła `$composer->getLocker()
 ->getLockedRepository(...)`, nigdy `InstalledRepository`) I empirycznie (uruchomienie `composer
@@ -1900,3 +1902,106 @@ bez listy rozszerzeń — każda wywala konkretny przypadek.
 **Nie zweryfikowane:** prawdziwy przebieg na GitHubie (zdarzenie `pull_request`, ref
 `refs/pull/N/merge`, `fetch-depth: 2`, ewaluacja wyrażenia `if:`) — to pokaże dopiero pierwszy PR
 po merge'u. Lokalnie wykonano prawdziwy blok `run:` kroku z `test.yml` na prawdziwym skrypcie.
+
+## 2026-12-22: PHPUnit w CI podzielony na shardy (`test.yml`) — 11,5 min → ~7 min teraz, ~3,5 min po rozbiciu jednego pliku
+
+### Problem
+Run `50927137145` (PR na `develop`, 4 vCPU `ubuntu-latest`): job `PHPUnit Tests` trwał **11,5 min**.
+Kroki: kontenery MySQL+Redis 28 s, composer 8 s, `npm ci` + Vite 13 s, Pint 46 s, migracje+seed 14 s,
+**`php artisan test --parallel` 568 s** (~3790 testów). Wszystko szło szeregowo na jednej maszynie.
+(Ten konkretny run był czerwony z dwóch prawdziwych porażek — `ContentGridHintFieldsTest`,
+`ContentGridDiagnosisPlacementTest` — niezwiązanych z czasem.)
+
+### Pomiar (lokalnie 2026-12-22, SQLite, 8 procesów; 3762 testy w 373 plikach)
+Suma czasu testów 754 s, ściana 193 s. **Rozkład jest skrajnie nierówny:** `ServiceFormPerTabSaveTest`
+sam to 145 s (134 s samotnie w jednym procesie) = **19% całości**, potem `ServiceFormEditCharacterizationTest`
+59 s, a trzeci plik już 20 s. Ten sam plik na MySQL 8.0 (Docker lokalnie, jeden proces): **294 s**.
+ParaTest/Pest równolegli **na poziomie pliku** (`--functional` nie jest wystawione przez runner Pesta),
+więc jeden plik jest jednostką niepodzielną i **podłogą czasu ściany, ile by nie było shardów ani procesów**.
+Stary przebieg 568 s to — prawdopodobnie (wniosek, nie pomiar) — ten plik wystartowany w połowie kolejki alfabetycznej.
+
+### Rozwiązanie
+`test.yml` ma teraz: `changes` → `lint` (Pint + `composer audit` + dowód pokrycia), `migrate-smoke`
+(sam `migrate` + `db:seed` na MySQL 8.0), `shards` (macierz, **N = długość listy `shard:`**, każdy
+shard = osobny runner z własnym `mysql:8.0` + Redis i własnym `--parallel`), oraz bramka **`PHPUnit Tests`**
+(`tests-gate`) — jedyna nazwa, którą ma wymagać ochrona gałęzi.
+- **Podział:** `scripts/ci/test-shards.sh` — deterministyczny LPT (najcięższy plik na najlżejszy shard)
+  po wagach z `scripts/ci/test-shard-weights.tsv`; plik bez wagi dostaje średnią. Każdy shard liczy
+  CAŁY podział sam, więc nie ma stanu do współdzielenia.
+- **Konfiguracja shardu:** `test-shards.sh config K N` generuje `phpunit.shard.xml` (gitignorowany) z
+  `phpunit.xml` z jednym `<testsuite>` zawierającym `<file>` tylko tego shardu, **najcięższy pierwszy**
+  (ParaTest rozdaje pliki workerom w kolejności zestawu — najwolniejszy startuje w t=0). Uruchomienie:
+  `php artisan test --parallel --configuration=phpunit.shard.xml --log-junit …`. Laravel dokleja własne
+  `--configuration=…/phpunit.xml`, ale wygrywa ostatnie — sprawdzone: probe z 6 plikami uruchomił 6 testów.
+- **N = 4.** Po rozbiciu najcięższego pliku shard ma ~47 „sekund lokalnych" na 4 workery (SZACUNEK: ~2,5× na
+  MySQL + runnerze GitHuba ≈ 2 min) + ~1 min setupu ≈ 3,5 min; N=3 daje ~4,2 min, N=5 zyskuje ~25 s kosztem
+  runnera. **Dopóki jest ten jeden plik, każde N≥2 daje ten sam czas** (podłoga ≈ 5,5 min testów + setup).
+- **Pełny zestaw, w tym `slow`, na prawdziwym MySQL 8.0, przy każdym PR** — nic nie zdjęto.
+- **Vite jest potrzebny w testach** (zmierzone: bez `public/build/manifest.json` dziesiątki testów
+  odpowiadają 500 `ViteManifestNotFoundException`), więc `npm ci` + `npm run build` zostały w shardach.
+- `.env` i `config:cache` w shardach pominięte: `.env.testing` niesie `APP_KEY`, a `config:clear`
+  i tak kasował cache. Migracje+seed (smoke) wyniesione do własnego joba: 14 s × N przestaje wydłużać shardy.
+
+### Gwarancja „żaden test nie wypadł"
+1. `test-shards.sh check N` (krok każdego shardu, przed testami): shardy rozłączne i suma == `find tests/Unit tests/Feature -name '*Test.php'`.
+2. `vs-phpunit` (job `lint`): ta lista == klasy z `php artisan test --list-tests` (własne odkrywanie PHPUnit),
+   w obie strony — nowy suite w `defaultTestSuite` albo plik, który reguła sufiksu pomija, zaczerwieni `lint`.
+3. `verify K N junit.xml` (po testach): pliki, które FAKTYCZNIE się wykonały == przydzielone (zbiory, nie liczby).
+4. Bramka: `needs.lint/migrate-smoke/shards.result == success` — pominięty lub anulowany shard to NIE zaliczenie.
+Zamiast sumy liczników między jobami (wymagałaby artefaktów i drugiego checkoutu) każdy shard dowodzi całego
+podziału sam; N nie może się rozjechać z macierzą, bo dzielnik to `strategy.job-total`, a pozycja `strategy.job-index`.
+
+### Bramka `PHPUnit Tests` — tabela prawdy
+`if:` bramki i jobów roboczych jest TĄ SAMĄ ekspresją co w #330: pominięcie TYLKO gdy
+`needs.changes.result == 'success' && needs.changes.outputs.run_tests == 'false'`.
+| changes | run_tests | lint / smoke / shards | `PHPUnit Tests` |
+|---|---|---|---|
+| success | false | skipped | **skipped** (docs-only; „skipped" liczy się jako zaliczony) |
+| success | true | wszystkie success | success |
+| success | true | którykolwiek failure / cancelled / skipped | **failure** |
+| failure / cancelled | puste | wszystkie success | success (testy i tak ruszyły; `changes` zostaje czerwony sam) |
+| (workflow anulowany) | — | — | skipped (`!cancelled()`) |
+
+### Dlaczego nie `pest --shard=K/N`
+Zbadane w zainstalowanym Pest 4.3.2 (`src/Plugins/Shard.php`): dzieli listę KLAS **po liczbie** (zero wag
+czasu — pliki `slow` mogą wylądować razem), a wybrany kawałek podaje z powrotem jako `--filter 'A|B|…'`,
+czyli regex dopasowujący **podciąg** (`FooTest` zaznaczyłby też `FooTestExtraTest`), do tego woła goły `php`
+do listowania. Wagi czasu przychodzą dopiero w nowszym Peście. Własny splitter jest plikowo-dokładny.
+
+### Pułapki znalezione po drodze
+- `phpunit.xml` cytuje `defaultTestSuite="Unit,Feature"` także w komentarzu — naiwny `sed` trafia dwa razy.
+  `config` podmienia tylko wiersz-atrybut i **wymaga dokładnie jednego trafienia** (inaczej błąd i brak pliku).
+- `artisan test --parallel` na **tylko-do-odczytu** `vendor/` kończy się kodem **255** mimo zielonych testów:
+  Pest zapisuje `vendor/pestphp/pest/.temp/test-results`. Dotyczy tylko lokalnego montowania; CI ma `vendor` do zapisu.
+- Dla lokalnego sprawdzenia shardów na MySQL użyj `docker run --entrypoint sh` i jednorazowego `mysql:8.0` w
+  osobnej sieci; Docker-owy MySQL na dysku WSL jest wielokrotnie wolniejszy niż runner (fsync + migracje na każdy
+  worker), więc jego CZASY nie są miarą CI — tylko poprawność.
+
+### Jak zmienić N, dodać i przebalansować
+- **N:** zmień długość listy `shard:` w `.github/workflows/test.yml` (wartości to tylko etykiety). Nic więcej.
+- **Nowy plik testu:** nic — dostaje średnią wagę, bramka i `vs-phpunit` go widzą.
+- **Odśwież wagi z prawdziwego CI** (pierwszy run po tej zmianie, potem co kilka miesięcy lub po rozbiciu dużego pliku):
+  ```bash
+  gh run download <RUN_ID> -p 'shard-times-*' -D /tmp/shard-times
+  { grep '^#' scripts/ci/test-shard-weights.tsv; cat /tmp/shard-times/*/shard-times.tsv | LC_ALL=C sort -t$'\t' -k1,1nr -k2,2; } > /tmp/w.tsv \
+    && mv /tmp/w.tsv scripts/ci/test-shard-weights.tsv
+  bash scripts/ci/test-shards.sh summary 4    # ~równe sumy?
+  bash tests/shell/run.sh
+  ```
+  Kolumna 1 to sekundy na MySQL 8.0 (z JUnit), kolumna 2 ścieżka. Stare wagi psują tylko balans, nigdy pokrycie.
+- **Plik > ~1/N całości = podłoga czasu.** Dziś: `ServiceFormPerTabSaveTest` (63 testy). Rozbicie go na 3 klasy
+  (wspólny trait/klasa bazowa) zbija podłogę z ~5,5 min do ~2 min — to zmiana w `tests/`, nie w CI.
+
+### Zapobieganie
+`tests/shell/cases/54_ci_phpunit_shards_partition.sh` — PRAWDZIWY splitter na prawdziwym drzewie `tests/` (N=1..8,
+porównanie z niezależnym `find`) i na syntetycznym (prefiks klasy `FooTest`/`FooTestExtraTest`, pomocnicze pliki,
+brak wagi), generowany config, `verify`, `vs-phpunit`, odmowy (K>N, pusty shard, nazwa z `&`) oraz 11 mutantów skryptu
+(gubi ostatni plik, nakłada shardy, wciąga Browser, poszerza sufiks, ślepy `check`/`verify`/`vs-phpunit`…) — każdy musi
+zaczerwienić przypadek. `55_ci_test_workflow_gate_wiring.sh` — wykonuje prawdziwy skrypt bramki po całej tabeli
+(5×5×5 wyników) i ewaluuje prawdziwe `if:` po (changes × run_tests × cancelled); pilnuje piny SHA, `fail-fast:false`,
+braku literalnego N, obrazu `mysql:8.0` == `docker-compose.prod.yml`, braku `--exclude-group` + 10 mutantów.
+
+**Nie zweryfikowane:** prawdziwy przebieg na GitHubie. Nie wiadomo jeszcze: czy `strategy.job-total` / `job-index`
+działają w `name:` i `env:` tak, jak opisuje dokumentacja; realne czasy shardów na MySQL runnera (oszacowanie
+~3,5 min / ~6,5 min to ekstrapolacja z lokalnych pomiarów, nie pomiar); czy `upload-artifact` przyjmie
+`if-no-files-found: ignore`. Wagi w repo to SEED z lokalnego SQLite — pierwszy run da prawdziwe.

@@ -39,6 +39,11 @@ plus `docs-site/mkdocs.yml`, root `*.md`) skips the PHPUnit job. It then reports
 required check. The rule and its tests: `scripts/ci/pr-docs-only.sh`, `tests/shell/cases/53_*`;
 anything doubtful (not a merge commit, empty diff, git error) runs the full job.
 
+The PHPUnit suite is **sharded** (since 2026-12-22): `lint` (Pint, audit), `migrate-smoke` and N `shards` run in parallel,
+and the gate job named exactly **`PHPUnit Tests`** passes only when all of them succeeded (skipped on a docs-only PR, as before).
+That gate is the one name branch protection should require -- never the shard names, which change with N.
+How to change N or rebalance: `.claude/rules/ci-cd-troubleshooting.md`, entry 2026-12-22.
+
 Promote `develop` to `staging` the same way, once develop is ready to cut a release candidate:
 `gh pr create --base staging --title "chore: promote develop to staging"` (from `develop`).
 

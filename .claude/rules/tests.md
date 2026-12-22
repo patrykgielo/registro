@@ -39,6 +39,10 @@ dostają atrybut `#[Group('slow')]`; reszta biegnie zawsze.
   (to nie pass) — szczegóły i test: `claude-code-config.md`, case `52`.
 - **Zielone „fast" ≠ zielone „full".** Bramka drukuje, który zakres przeszedł. Przed merge'em ufaj CI
   (`test.yml`, zawsze pełny — poza PR-ami wyłącznie z dokumentacją, które job pomija: `ci-cd-troubleshooting.md`), nie bramce.
+- **CI dzieli zestaw na shardy** (od 2026-12-22): `scripts/ci/test-shards.sh` + wagi `scripts/ci/test-shard-weights.tsv`,
+  każdy shard = osobny runner z własnym MySQL 8.0 i `--parallel`; bramka `PHPUnit Tests` wymaga wszystkich. Plik testu
+  większy niż ~1/N całości (dziś `ServiceFormPerTabSaveTest`, 19%) to **podłoga czasu CI** — rozbij go, nie dokładaj
+  shardów. Nowy plik testu nie wymaga niczego. Jak zmienić N / odświeżyć wagi: `ci-cd-troubleshooting.md` (2026-12-22).
 - `--parallel` z SQLite `:memory:` nie wymaga niczego; z MySQL (CI) każdy proces dostaje bazę
   `<DB_DATABASE>_test_<N>`, tworzoną przez `CREATE DATABASE` — użytkownik DB musi mieć to uprawnienie.
 - **Wspólny dysk = wyścig między procesami** (baza jest per proces, `storage_path()` nie): patrz
@@ -564,6 +568,9 @@ refactors. Full catalog of what's pinned today:
 `scripts/ci/pr-docs-only.sh` (decides whether `test.yml` may skip PHPUnit for a docs-only PR) is
 pinned by case `53` the same way: the real script against a throwaway merge commit.
 
+The PHPUnit shard splitter (`scripts/ci/test-shards.sh`) is pinned by case `54` (real tree, disjoint + union == suite,
+mutants) and the `test.yml` gate / `if:` / matrix wiring by case `55` (executes the real gate script over its truth table).
+
 ## Laravel Pint (Code Style)
 
 **CRITICAL:** All code MUST pass Pint before commit.
@@ -576,8 +583,8 @@ pinned by case `53` the same way: the real script against a throwaway merge comm
 ./vendor/bin/pint
 ```
 
-**CI runs `./vendor/bin/pint --test` before PHPUnit tests.**
-If Pint fails, tests won't even run!
+**CI runs `./vendor/bin/pint --test` in its own job (`lint`), alongside the PHPUnit shards.**
+If Pint fails, the `PHPUnit Tests` gate is red even when every test passed.
 
 ---
 
