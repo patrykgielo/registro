@@ -1907,7 +1907,7 @@ po merge'u. Lokalnie wykonano prawdziwy blok `run:` kroku z `test.yml` na prawdz
 
 **Incydent.** Run `50927137145`: jeden job `PHPUnit Tests` = **11,5 min** (`artisan test --parallel` 568 s, ~3790 testów, jedna maszyna).
 **Wynik (pomiar, run `51015039874`, zielony):** ściana **4 min 52 s** — lint 1:11, migrate-smoke 1:16, shardy 3:17 / 3:00 / 4:23 / 2:18,
-bramka 2 s. Najcięższy plik (`ServiceFormPerTabSaveTest`, 140 s na CI) **nie był wąskim gardłem** — jego shard skończył drugi;
+bramka 2 s. Najcięższy plik (`ServiceFormPerTabSaveTest`, 140 s na CI; **rozbity 2026-12-22 na `ServiceFormPerTabSave{Ownership,AccessAndFeedback,DataIntegrity}Test`**, wspólne fixtury w abstrakcyjnej `ServiceFormPerTabSaveTestCase` — plik już nie istnieje) **nie był wąskim gardłem** — jego shard skończył drugi;
 najwolniejszy był po prostu najbardziej obciążony (wagi były jeszcze z lokalnego SQLite). Wagi w repo pochodzą teraz z tego runu.
 **Koszt:** każdy shard powtarza setup — 56-68 s poza krokiem testów (kontenery 24-33 s, composer 7 s, npm+Vite 11 s) i migrację bazy
 każdego workera. Na publicznym repo minuty są darmowe, ale to dlatego N nie jest większe.

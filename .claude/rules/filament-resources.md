@@ -83,7 +83,7 @@ produktu — `catalog-json-importer.md`), więc ponowny import nie zetrze gwiazd
   więc `->options(ServiceType::class)` w formularzu i filtrze tabeli pokazuje polskie nazwy.
 
 **Etap 5a (2026-11-24) — silnik zapisu per zakładka** (`App\Filament\Traits\SavesFormPerTab`, użyty w `EditService`; testy
-`ServiceFormPerTabSaveTest`; bez UI — pasek to 5b). `saveTab('<klucz>')` woła `EditRecord::saveFormComponentOnly($tab)`: walidowane i
+`ServiceFormPerTabSave{Ownership,AccessAndFeedback,DataIntegrity}Test`, fixtury w `ServiceFormPerTabSaveTestCase`; bez UI — pasek to 5b). `saveTab('<klucz>')` woła `EditRecord::saveFormComponentOnly($tab)`: walidowane i
 zapisywane są TYLKO pola tej zakładki, reszta wierszy/kluczy JSON zostaje bajt w bajt (dla wierszy już znormalizowanych — patrz „Hooki
 `saving`" niżej), a niezapisane edycje innych zakładek zostają w `$this->data` (nie w bazie). Pełne `save()` bez zmian poza przypięciem
 `service_type` (testy charakterystyczne bez zmian).

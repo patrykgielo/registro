@@ -105,5 +105,5 @@ zakładki produktu (routing stanu i hook `saved`), awaria w `afterCreate` nie zo
 klienta; dwa testy kontrolne z wyłączoną flagą (pełny zapis i zakładka) pokazują, że ten sam scenariusz bez
 transakcji zostawia zapis (inaczej testy rollbacku niczego by nie dowodziły). Mutacja (flaga → `false` na
 czterech stronach) wywraca wszystkie 7 testów rollbacku tego pliku, test pamięci po awarii w
-`ServiceFormPerTabSaveTest` i test-strażnik — sprawdzone 2026-11-25. `RefreshDatabase` owija test w transakcję, więc transakcja strony jest w
+`ServiceFormPerTabSaveDataIntegrityTest` (do 2026-12-22 `ServiceFormPerTabSaveTest`, rozbity na trzy klasy) i test-strażnik — sprawdzone 2026-11-25. `RefreshDatabase` owija test w transakcję, więc transakcja strony jest w
 teście savepointem — to dokładnie ten sam mechanizm cofnięcia.

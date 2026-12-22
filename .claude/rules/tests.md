@@ -41,7 +41,8 @@ dostają atrybut `#[Group('slow')]`; reszta biegnie zawsze.
   (`test.yml`, zawsze pełny — poza PR-ami wyłącznie z dokumentacją, które job pomija: `ci-cd-troubleshooting.md`), nie bramce.
 - **CI dzieli zestaw na shardy** (od 2026-12-22): `scripts/ci/test-shards.sh` + wagi `scripts/ci/test-shard-weights.tsv`,
   każdy shard = osobny runner z własnym MySQL 8.0 i `--parallel`; bramka `PHPUnit Tests` wymaga wszystkich. Plik testu
-  porównywalny z całym shardem to **podłoga czasu CI** — rozbij go, nie dokładaj shardów (`test-shards.sh summary N` +
+  porównywalny z całym shardem to **podłoga czasu CI** — rozbij go (wzór: `ServiceFormPerTabSaveTest` → trzy klasy wg zachowania + abstrakcyjna
+  `ServiceFormPerTabSaveTestCase` z fixturami, 2026-12-22; metoda z data providerem jest niepodzielna, więc dziel po metodach), nie dokładaj shardów (`test-shards.sh summary N` +
   wagi pokażą, który). Nowy plik `*Test.php` nie wymaga rejestracji (dostaje średnią wagę) — **ale pomocników (abstrakcyjna
   baza, trait) nie nazywaj `*Test.php`**: taki plik zaczerwieni CI w `lint` (`vs-phpunit`) i w shardzie (`verify`).
   Zmiana N / odświeżenie wag: `ci-cd-troubleshooting.md` (2026-12-22).
