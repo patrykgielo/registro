@@ -612,7 +612,7 @@ class BuilderBlocks
                                         ])
                                         ->default('auto')
                                         ->selectablePlaceholder(false)
-                                        ->helperText('Wybierz styl kart lub pozostaw automatyczny')
+                                        ->helperText('Automatyczny dobiera wygląd kart do tła sekcji, ale produkty ze zdjęciem dostają wtedy ciemną kartę.')
                                         ->visible(fn ($get) => $get('content_type') === 'services'),
 
                                     Forms\Components\Select::make('columns')

@@ -15,6 +15,8 @@ produkty, kończysz promocję albo klienci zaczynają coś częściej wynajmowa�
 Stronę główną składasz w panelu: **Strony → strona główna → bloki**. Do dyspozycji są m.in.
 Hero, Lista funkcji (przewagi, „Jak to działa"), Siatka treści (produkty, oddziały, wpisy,
 promocje), CTA Banner. W siatce produktów wskazujesz konkretne produkty z listy.
+W polu **„Styl kart”** wybór „Jasny” daje produktowi ze zdjęciem białą kartę ze zdjęciem u góry,
+a „Automatyczny” — ciemną kartę.
 
 W trybie „Ręcznie" po dodaniu nowego produktu dopisz go do siatki, jeśli ma się pojawić na stronie
 głównej. Tryb „Automatycznie" (niżej) zdejmuje z Ciebie ten krok.

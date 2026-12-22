@@ -1,6 +1,7 @@
 # Faza 5 — Karta produktu w siatkach: analiza UI i przeprojektowanie
 
-**Status:** 🔵 zaplanowana (dalszy etap, decyzja właściciela 2026-12-20). Podstawa projektowa
+**Status:** 🟡 w toku od 2026-12-22: 5.0 naprawione, 5.1 — mapa danych i makieta gotowe, makieta
+czeka na akceptację właściciela (bez niej nie zaczyna się 5.2). Decyzja o fazie: 2026-12-20. Podstawa projektowa
 ustalona 2026-12-22: karta `ProductCard/Offer` z Rental Web Kit (sekcja „Podstawa projektowa").
 
 ## Cel biznesowy
@@ -49,23 +50,63 @@ w październiku 2026 w projekcie `astro-figma-prototype` (Rental Web Kit):
   Nowy research tylko wtedy, gdy mapa danych pokaże lukę, której kit nie rozwiązuje.
 - **5.2 Komponent** `x-product-card` (nowy) z wariantami z kitu: siatka (Grid), rząd
   (Horizontal), kompakt (Compact — rzędy kategorii z Fazy 4, koszyk, rekomendacje); motyw
-  jasny / ciemny wybierany w bloku (to zamyka usterkę 5.0); `<img>` z `alt`, `loading="lazy"`, `srcset`; odznaki „Nowość" (z Fazy 1),
-  „Promocja" (z Fazy 1/8), „Polecane"; stan dostępności z `availableQuantity` (dziś siatka
-  CMS go nie przekazuje — zbiorcze pobranie przez `RentalAvailabilityService::availabilityForServices()`).
+  jasny / ciemny wybierany w bloku; `<img>` z `alt`, `loading="lazy"`, `srcset`; odznaki „Nowość" (z Fazy 1),
+  „Promocja" (z Fazy 1/8), „Polecane"; stan dostępności z `availableQuantity` (siatka CMS przekazuje go już dziś, zbiorczo przez `TileAvailability`).
 - **5.3 Migracja** wszystkich miejsc użycia `x-ios.service-card` (siatka CMS, `/uslugi`,
   `/wypozyczalnia`, podobne, rekomendacje); stary komponent usunięty.
 - **5.4 Dostępność i jakość:** WCAG 2.2 AA (kontrast, focus, cała karta jako jeden link bez
   zagnieżdżonych linków), CLS przez stałe proporcje zdjęcia, test wizualny na mobile.
 
-## Znana usterka obecnej karty (przed przeprojektowaniem)
+## 5.1 Mapa danych (tenant `firma`, 2026-12-22)
 
-- **5.0 „Styl kart: jasny” jest ignorowany** (zgłoszone przez właściciela 2026-12-21). Blok
-  Siatka treści przekazuje wybór do karty (`content-grid.blade.php`, `service_card_variant` →
-  `<x-ios.service-card :variant>`), ale karta wymusza ciemny wygląd, gdy produkt ma zdjęcie:
-  `resources/views/components/ios/service-card.blade.php:65`
-  `$isDark = $variant === 'dark' || $featuredImage;`. Na tenancie `firma` wszystkie produkty mają
-  zdjęcia, więc „jasny” nigdy nie działa. Plan (2026-12-22): poprawka jako pierwszy krok fazy — wybór
-  z bloku wygrywa nad zdjęciem — a w nowej karcie motyw jest osobnym wariantem (5.2).
+Policzone na kopii bazy: 50 produktów, wszystkie typu `item_rental` i aktywne.
+
+| Element karty | Pole | Wypełnione | Uwagi |
+|---|---|---|---|
+| Zdjęcie | `featured_image` | 50/50 | część pionowa na białym tle — kadrowanie do 4:3 obcina maszynę |
+| Kategoria | `rental_category_id` | 50/50 | |
+| Nazwa | `name` | 50/50 | średnio 51 znaków, najdłuższa 65 |
+| Parametry | `metadata.specs` | 50/50 (4–12 na produkt) | **`highlight` ma 0/50**; bywają długie wartości |
+| Cena za dobę | `price_per_day` | 50/50 | brutto; „na zapytanie” 0/50 |
+| Druga stawka | `price_per_day_long` + `price_threshold_days` | 50/50 | „od 14 dni: X zł / doba” zamiast „Weekend” z kitu (takiego pola nie ma) |
+| Kaucja | `deposit_amount` | 50/50 | |
+| Stan | `availableQuantity` | 50/50 | |
+| Odznaka „Polecane” | `is_popular` | **0/50** | odznaki na makiecie są przykładowe |
+
+**Do uzupełnienia w danych:** oznaczyć po 3 najważniejsze parametry na produkt (`highlight`)
+i wybrać produkty polecane. Część zdjęć pokazuje inny model niż nazwa (np. „PFT G4 X” ma zdjęcie
+PFT Ritmo L, „Honda EU 22i” zdjęcie EU 2000i) — do podmiany.
+
+**Różnice makiety względem kitu**, wymuszone przez dane:
+- parametry jako wiersze „etykieta — wartość” (kit: ikona + sama wartość; u nas parametry nie mają ikon);
+- gdy żaden parametr nie ma `highlight`, karta bierze pierwsze trzy;
+- nazwa: 2 linie w siatce 3-kolumnowej, 3 linie w 4 kolumnach i w kompakcie;
+- zdjęcie pionowe jest wpisane w ramkę na białym tle, pozostałe wypełniają ramkę;
+- plakietka stanu leży na zdjęciu.
+
+**Propozycja do akceptacji właściciela (wyjątek od decyzji 2 z 2026-10-15):** na telefonie układ
+„rząd” ma mniejsze zdjęcie i nie pokazuje parametrów ani przycisku „Zobacz szczegóły”; cała karta
+pozostaje linkiem. Bez zgody przycisk zostaje.
+
+**Względem dzisiejszej karty:** znikają ikona, opis, powtórzona cena i lista „✓”; dochodzą kategoria,
+druga stawka i kaucja; zdjęcie przechodzi z tła na pierwszy plan.
+
+Makieta jest prywatna; link do niej jest w zgłoszeniu ClickUp 123k99d43mm.
+
+## Usterka obecnej karty naprawiona przed przeprojektowaniem
+
+- **5.0 „Styl kart: jasny” był ignorowany** (zgłoszone przez właściciela 2026-12-21, naprawione
+  2026-12-22). Karta wymuszała ciemny wygląd, gdy produkt miał zdjęcie, a blok Siatka treści
+  przekazywał dla „Jasny” tę samą wartość `default`, którą karta dostaje, gdy nikt nic nie wybrał.
+  Na tenancie `firma` wszystkie produkty mają zdjęcia, więc „jasny” nigdy nie działał.
+  Od poprawki zapisana w bloku wartość `default` trafia do karty jako `variant="light"` (wartości
+  opcji i dane bez zmian). `light` wygrywa nad zdjęciem: biała karta, zdjęcie jako `<img>` 4:3 z
+  `alt` i `loading="lazy"` w miejscu ikony, odznaka „Polecane” na zdjęciu, bez tła i nakładki.
+  „Automatyczny”, miejsca bez wariantu (`/wypozyczalnia`, strona kategorii) i `dark` działają jak
+  przed poprawką — karta ze zdjęciem jest ciemna. W nowej karcie motyw jest osobnym wariantem (5.2).
+  Pliki: `components/ios/service-card.blade.php`, `components/content-blocks/content-grid.blade.php`,
+  `app/Filament/Support/BuilderBlocks.php` (podpowiedź pola). Testy:
+  `tests/Feature/Storefront/ServiceCardLightStyleTest.php`.
 
 ## Testy (minimum)
 Render z ALT i ceną brutto dla obu typów; brak przycisku koszyka i telefonu na karcie;

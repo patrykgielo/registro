@@ -15,6 +15,8 @@ end a promotion or customers start renting something more often.
 You assemble the homepage in the admin panel: **Pages → homepage → blocks**. Available blocks
 include Hero, Feature list (advantages, "How it works"), Content grid (products, branches, posts,
 promotions) and CTA Banner. In the product grid you pick specific products from a list.
+In the **"Card style"** ("Styl kart") field, "Light" ("Jasny") gives a product with a photo a white
+card with the photo on top, while "Automatic" ("Automatyczny") gives it a dark card.
 
 In "Manual" mode, after adding a new product add it to the grid if it should appear on the
 homepage. "Automatic" mode (below) takes that step off your hands.
