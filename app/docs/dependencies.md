@@ -375,7 +375,7 @@ docker compose exec app php -r "echo phpversion('redis');"
 - Creates PRs for security updates
 - Runs CI/CD tests automatically
 
-**Composer Audit:** runs as a step in CI since 2026-08-16 (`test` job of `test.yml` and
+**Composer Audit:** runs as a step in CI since 2026-08-16 (`lint` job of `test.yml`, `test` job of
 `deploy-production.yml`), not on a weekly schedule — both workflows are `workflow_dispatch`-only,
 so this runs whenever someone dispatches one of them, and is report-only (does not fail the job).
 See `.claude/rules/ci-cd-troubleshooting.md`, 2026-08-16 entry, for measured counts and how to

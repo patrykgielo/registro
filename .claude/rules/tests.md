@@ -39,6 +39,12 @@ dostają atrybut `#[Group('slow')]`; reszta biegnie zawsze.
   (to nie pass) — szczegóły i test: `claude-code-config.md`, case `52`.
 - **Zielone „fast" ≠ zielone „full".** Bramka drukuje, który zakres przeszedł. Przed merge'em ufaj CI
   (`test.yml`, zawsze pełny — poza PR-ami wyłącznie z dokumentacją, które job pomija: `ci-cd-troubleshooting.md`), nie bramce.
+- **CI dzieli zestaw na shardy** (od 2026-12-22): `scripts/ci/test-shards.sh` + wagi `scripts/ci/test-shard-weights.tsv`,
+  każdy shard = osobny runner z własnym MySQL 8.0 i `--parallel`; bramka `PHPUnit Tests` wymaga wszystkich. Plik testu
+  porównywalny z całym shardem to **podłoga czasu CI** — rozbij go, nie dokładaj shardów (`test-shards.sh summary N` +
+  wagi pokażą, który). Nowy plik `*Test.php` nie wymaga rejestracji (dostaje średnią wagę) — **ale pomocników (abstrakcyjna
+  baza, trait) nie nazywaj `*Test.php`**: taki plik zaczerwieni CI w `lint` (`vs-phpunit`) i w shardzie (`verify`).
+  Zmiana N / odświeżenie wag: `ci-cd-troubleshooting.md` (2026-12-22).
 - `--parallel` z SQLite `:memory:` nie wymaga niczego; z MySQL (CI) każdy proces dostaje bazę
   `<DB_DATABASE>_test_<N>`, tworzoną przez `CREATE DATABASE` — użytkownik DB musi mieć to uprawnienie.
 - **Wspólny dysk = wyścig między procesami** (baza jest per proces, `storage_path()` nie): patrz
@@ -290,6 +296,13 @@ Przed pushem: `--filter` zmienionych testów na jednorazowym `mysql:8.0` w izolo
 potem bajtowo) i ze spacją po `:`/`,`; SQLite oddaje tekst bez zmian. Asercję na tablicy asocjacyjnej
 z kolumny JSON pisz przez `assertSameJson()` (`Tests\TestCase`: sortuje klucze obiektów, zachowuje
 kolejność list, typy porównuje ściśle - NIE `assertEquals`); surowy string JSON najpierw `json_decode`.
+
+**Listowanie tabel:** na MySQL `Schema::getTables()` / `getTableListing()` / `getViews()` BEZ schematu
+wymieniają tabele KAŻDEJ bazy na serwerze, nie tylko bieżącej. Pod `--parallel` to także bazy innych
+workerów (`registro_test_test_N`) - tabela, która istnieje tylko tam (np. `service_availabilities`
+odtworzona przez test rollbacku), trafia na listę i `select` na własnej bazie rzuca `42S02`.
+Zawsze `Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false)`.
+Incydent: CI run 51019826770, `CatalogImportRevertTest::dumpAll()`. `Schema::hasTable()` jest bezpieczne.
 
 **Praktycznie:** każda asercja na `DB::getQueryLog()`, każdy surowy SQL i każde porównanie
 wyniku agregatu wymaga przebiegu na `mysql:8.0`, choćby zmiana nie tknęła bazy.
@@ -571,6 +584,9 @@ refactors. Full catalog of what's pinned today:
 `scripts/ci/pr-docs-only.sh` (decides whether `test.yml` may skip PHPUnit for a docs-only PR) is
 pinned by case `53` the same way: the real script against a throwaway merge commit.
 
+The PHPUnit shard splitter (`scripts/ci/test-shards.sh`) is pinned by case `54` (real tree, disjoint + union == suite,
+mutants) and the `test.yml` gate / `if:` / matrix wiring by case `55` (executes the real gate script over its truth table).
+
 ## Laravel Pint (Code Style)
 
 **CRITICAL:** All code MUST pass Pint before commit.
@@ -583,8 +599,8 @@ pinned by case `53` the same way: the real script against a throwaway merge comm
 ./vendor/bin/pint
 ```
 
-**CI runs `./vendor/bin/pint --test` before PHPUnit tests.**
-If Pint fails, tests won't even run!
+**CI runs `./vendor/bin/pint --test` in its own job (`lint`), alongside the PHPUnit shards.**
+If Pint fails, the `PHPUnit Tests` gate is red even when every test passed.
 
 ---
 

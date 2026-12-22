@@ -9,6 +9,8 @@
 /.idea
 /.nova
 /.phpunit.cache
+# generated per CI shard by scripts/ci/test-shards.sh config
+/phpunit.shard.xml
 /.vscode
 /.zed
 /auth.json
