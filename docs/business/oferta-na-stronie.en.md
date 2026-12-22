@@ -125,6 +125,12 @@ The product card in grids will be redesigned: the product photo up front, name, 
 a few key specifications, "New" and "Promotion" badges. Less data, more clarity — a card should be
 judged in a second.
 
+The design builds on the card prepared in October from a review of 207 rental websites. The
+whole card leads to the product page, shows the gross price per day and carries no cart or phone
+button — those live on the product page. The card comes in grid, row and compact versions, in a
+light or dark look chosen in the block. Before it ships, the owner approves a mock-up built on
+their own products.
+
 ## 6. Trust and enquiries
 
 > **Status: PLANNED (Phase 6).**
