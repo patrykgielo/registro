@@ -76,7 +76,13 @@ class CatalogImportRevertTest extends TestCase
 
         // Schema::getTableListing() asks the driver itself (sqlite_master on SQLite, information_schema
         // on MySQL) -- a hand-written `select ... from sqlite_master` does not exist on MySQL.
-        $tables = collect(Schema::getTableListing(schemaQualified: false))
+        //
+        // The schema MUST be passed. Without it MySQL lists the tables of EVERY non-system database on
+        // the server; under `--parallel` that includes the other workers' databases (registro_test_test_N),
+        // so a table that exists only there (e.g. service_availabilities, recreated by a rollback test)
+        // is selected from this worker's own database, where it does not exist -> SQLSTATE[42S02]
+        // (CI run 51019826770). getCurrentSchemaName() is the connection's own database on MySQL.
+        $tables = collect(Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false))
             ->sort()
             ->reject(fn (string $t) => str_starts_with($t, 'sqlite_') || str_starts_with($t, 'catalog_import_') || $t === 'audit_logs');
 

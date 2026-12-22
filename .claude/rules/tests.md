@@ -290,6 +290,13 @@ potem bajtowo) i ze spacją po `:`/`,`; SQLite oddaje tekst bez zmian. Asercję 
 z kolumny JSON pisz przez `assertSameJson()` (`Tests\TestCase`: sortuje klucze obiektów, zachowuje
 kolejność list, typy porównuje ściśle - NIE `assertEquals`); surowy string JSON najpierw `json_decode`.
 
+**Listowanie tabel:** na MySQL `Schema::getTables()` / `getTableListing()` / `getViews()` BEZ schematu
+wymieniają tabele KAŻDEJ bazy na serwerze, nie tylko bieżącej. Pod `--parallel` to także bazy innych
+workerów (`registro_test_test_N`) - tabela, która istnieje tylko tam (np. `service_availabilities`
+odtworzona przez test rollbacku), trafia na listę i `select` na własnej bazie rzuca `42S02`.
+Zawsze `Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false)`.
+Incydent: CI run 51019826770, `CatalogImportRevertTest::dumpAll()`. `Schema::hasTable()` jest bezpieczne.
+
 **Praktycznie:** każda asercja na `DB::getQueryLog()`, każdy surowy SQL i każde porównanie
 wyniku agregatu wymaga przebiegu na `mysql:8.0`, choćby zmiana nie tknęła bazy.
 
