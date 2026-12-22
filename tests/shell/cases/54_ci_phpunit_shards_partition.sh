@@ -23,7 +23,7 @@
 # RED-THEN-GREEN: TEST_SHARDS_SCRIPT points the whole case at a MUTATED copy
 # of the script. The mutations the last section applies (drop the last file of
 # the last shard, send a file to two shards, include Browser, skip the
-# `defaultTestSuite` rewrite, ...) must each turn at least one assertion red
+# `defaultTestSuite` rewrite, count stale weights in the mean, ...) must each turn at least one assertion red
 # -- that section fails the case if a mutant survives.
 ###############################################################################
 set -uo pipefail
@@ -101,7 +101,7 @@ cat >"$T/phpunit.xml" <<'XML'
     </php>
 </phpunit>
 XML
-printf '# a comment\n\n100\ttests/Feature/Deep/er/HeavyTest.php\n30\ttests/Feature/Deep/MidTest.php\n4\ttests/Feature/FooTest.php\n4\ttests/Feature/FooTestExtraTest.php\n3\ttests/Unit/AlphaTest.php\n3\ttests/Unit/Sub/BetaTest.php\n2\ttests/Feature/ZuluTest.php\n1\ttests/Unit/TinyTest.php\nnot-a-number\ttests/Unit/Tiny2Test.php\n9\tstale/path/GoneTest.php\n' >"$T/weights.tsv"
+printf '# a comment\n\n100\ttests/Feature/Deep/er/HeavyTest.php\n30\ttests/Feature/Deep/MidTest.php\n4\ttests/Feature/FooTest.php\n4\ttests/Feature/FooTestExtraTest.php\n3\ttests/Unit/AlphaTest.php\n3\ttests/Unit/Sub/BetaTest.php\n2\ttests/Feature/ZuluTest.php\n1\ttests/Unit/TinyTest.php\nnot-a-number\ttests/Unit/Tiny2Test.php\n900\tstale/path/GoneTest.php\n' >"$T/weights.tsv"
 
 syn() { TEST_SHARD_ROOT="$T" TEST_SHARD_WEIGHTS="$T/weights.tsv" bash "$SCRIPT" "$@"; }
 
@@ -123,6 +123,12 @@ assert_contains "$(syn files 1 2; syn files 2 2)" "tests/Feature/NewlyAddedTest.
 assert_contains "$(syn files 1 2; syn files 2 2)" "tests/Unit/Tiny2Test.php" "synthetic: a malformed weight line does not drop the file"
 syn summary 3 >"$SANDBOX/summary" 2>&1 || fail "synthetic: summary failed"
 assert_eq "3" "$(grep -c '^shard ' "$SANDBOX/summary")" "synthetic N=3: summary reports every shard"
+
+# The mean given to the two unweighted files (NewlyAddedTest, and Tiny2Test whose weight line is malformed) is
+# taken over the weights of files that EXIST: (100+30+4+4+3+3+2+1)/8 = 18.375 each, so the ten files total 183.75
+# -> "184". The stale 900 s entry for a deleted file must not count; if it did, the mean would be 116.3 and the
+# total ~380. N=1 puts every file in one shard, so `summary 1` prints exactly that total.
+assert_eq "shard 1: 10 files, ~184 s of test time" "$(syn summary 1 2>&1)" "synthetic: the weight of an unweighted file is the mean over files that exist (a stale entry for a deleted file does not shift it)"
 
 # No weights file at all: still a valid partition (by count), and it says so.
 out="$(TEST_SHARD_ROOT="$T" TEST_SHARD_WEIGHTS="$SANDBOX/nope.tsv" bash "$SCRIPT" check 3 2>&1)" || fail "no weights: check failed: $out"
@@ -287,6 +293,7 @@ if [ -z "${TEST_SHARDS_SCRIPT:-}" ]; then
     run_mutant widens-suffix "s|-name '\*Test.php'|-name '*.php'|"   # helpers become "tests"
     run_mutant keeps-default-suite 's|sub(/defaultTestSuite="\[^"\]\*"/, "defaultTestSuite=\\"Shard\\"", line); dflt++|dflt++|'
     run_mutant check-blind '/^cmd_check() {/,/^}/ s|\[ -z "$missing" \] \|\| die|true \|\| die|'   # `check` stops looking for lost files
+    run_mutant mean-counts-stale-entries 's/if (p in inu && w\[p\] > 0)/if (w[p] > 0)/'   # a deleted file's weight inflates the mean
     run_mutant empty-shard-ok 's|\[ -n "$out" \] \|\| die "shard $k of $n would be EMPTY[^"]*"|true|'
     run_mutant verify-ignores-extra 's|\[ -z "$extra" \] \|\| die "shard $k/$n: ran but NOT assigned|true \|\| die "shard $k/$n: ran but NOT assigned|'
     run_mutant verify-ignores-missing 's|\[ -z "$missing" \] \|\| die "shard $k/$n: assigned but NOT run|true \|\| die "shard $k/$n: assigned but NOT run|'

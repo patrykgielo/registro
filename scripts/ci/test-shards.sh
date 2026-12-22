@@ -37,11 +37,11 @@
 # order reaches it -- on the old single run that tail effect alone cost minutes.
 #
 # WEIGHTS: scripts/ci/test-shard-weights.tsv, `<seconds><TAB><path>` per line (`#` = comment),
-# produced by scripts/ci/junit-file-times.sh from a real run. A file without an entry (a new
-# test file) is given the MEAN of the known weights; a missing/empty weights file degrades to
-# plain count-balancing and says so on stderr. Stale weights cost balance, never coverage:
-# coverage is decided by the universe alone. See ci-cd-troubleshooting.md (2026-12-22) for
-# how to refresh them.
+# produced by `test-shards.sh times` from the JUnit log of a real run. A file without an entry (a
+# new test file) is given the MEAN of the weights of the files that exist now (entries for deleted
+# files do not count); a missing/empty weights file degrades to plain count-balancing and says so
+# on stderr. Stale weights cost balance, never coverage: coverage is decided by the universe
+# alone. See ci-cd-troubleshooting.md (2026-12-22) for how to refresh them.
 #
 # FAIL-SAFE: anything that cannot be determined (no test files, a path that would break the
 # XML/TSV, K outside 1..N, phpunit.xml in an unexpected shape) is an ERROR with a non-zero
@@ -105,11 +105,15 @@ assign() {
     } | awk -F'\t' -v n="$n" '
         $1 == "W" {
             # W <seconds> <path>; anything malformed is ignored (weights are advisory)
-            if ($2 ~ /^[0-9]+(\.[0-9]+)?$/ && $3 != "") { w[$3] = $2 + 0; sum += $2 + 0; cnt++ }
+            if ($2 ~ /^[0-9]+(\.[0-9]+)?$/ && $3 != "") w[$3] = $2 + 0
             next
         }
-        $1 == "F" { f[++nf] = $2 }
+        $1 == "F" { f[++nf] = $2; inu[$2] = 1 }
         END {
+            # The mean given to a file with no weight is taken over the weights of files that EXIST in
+            # the universe. Entries for deleted or renamed files are ignored: a heavy stale entry must
+            # not inflate what every new test file is assumed to cost.
+            for (p in w) if (p in inu && w[p] > 0) { sum += w[p]; cnt++ }
             mean = (cnt > 0) ? sum / cnt : 1
             if (mean <= 0) mean = 1
             for (i = 1; i <= nf; i++) {

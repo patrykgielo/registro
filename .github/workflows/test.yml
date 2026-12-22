@@ -15,10 +15,20 @@ name: Run Tests
 #            └─ PHPUnit Tests  the gate: needs all of the above, and is the ONLY name a
 #                              branch-protection rule should ever require
 #
-# One 4-vCPU runner needed ~9.5 min for the whole suite (run 50927137145, 568 s of
-# `php artisan test --parallel`); the shards run side by side, so wall time is the slowest
-# shard, not the sum. The full suite INCLUDING the `slow` group still runs on real MySQL 8.0 on
-# every PR and every dispatch -- nothing was dropped, only spread out.
+# MEASURED. Before: ONE job, 11.5 min (run 50927137145; 568 s of `php artisan test --parallel`).
+# After, 4 shards (run 51015039874): wall 4 min 52 s -- lint 1:11, migrate-smoke 1:16, shards
+# 3:17 / 3:00 / 4:23 / 2:18, gate 2 s. Wall time is the slowest shard, not the sum. The heaviest
+# test file (ServiceFormPerTabSaveTest, 140 s on CI) was NOT the bottleneck: its shard finished
+# second. The slowest shard was simply the most loaded one -- the weights were still a local SQLite
+# seed -- and test-shard-weights.tsv now holds the CI timings of that run.
+# The full suite INCLUDING the `slow` group still runs on real MySQL 8.0 on every PR and every
+# dispatch -- nothing was dropped, only spread out.
+#
+# COST of sharding: every shard repeats its own setup. Measured outside the test step: 56-68 s
+# (containers 24-33 s, composer 7 s, npm + Vite 11 s, checkout + PHP ~7 s), and each ParaTest
+# worker still creates and migrates its own database inside the test step. Minutes are free on a
+# public repo, but it is why N is 4 and not 8: once a shard's test time approaches the heaviest
+# file, more shards only add setup.
 #
 # A pull request that changes ONLY documentation skips the whole test job (doc-extension files
 # under docs/, app/docs/ and docs-site/, docs-site/mkdocs.yml, root *.md -- the exact rule and its tests: scripts/ci/pr-docs-only.sh,
@@ -255,8 +265,9 @@ jobs:
       contents: read
 
     services:
-      # mysql:8.0 and redis:7.2-alpine -- see the long comment on `shards` below; the three
-      # blocks must stay identical to each other and to docker-compose.prod.yml.
+      # mysql:8.0 and redis:7.2-alpine: same tags as docker-compose.prod.yml (case 55 pins that).
+      # This job keeps Redis because it runs `migrate` and `db:seed` on a config that still has
+      # QUEUE_CONNECTION=redis (.env.example); the shards below do not (see there).
       mysql:
         image: mysql:8.0
         ports:
@@ -333,7 +344,7 @@ jobs:
           DB_PASSWORD: secret
 
   # The PHPUnit suite, in SHARDS parallel runners. Each is its own machine with its own
-  # mysql:8.0 and redis, and keeps `--parallel` for the workers inside it.
+  # mysql:8.0, and keeps `--parallel` for the workers inside it.
   #
   # N is the length of the `shard:` list below -- and NOTHING else. The job reads its own
   # position and the list length from the `strategy` context (job-index is 0-based,
@@ -347,13 +358,10 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}
     runs-on: ubuntu-latest
-    # 15, a hang guard and not a target. The old single job ran 11.5 min (run 50927137145) under
-    # a 25 min limit. Expected per shard, ESTIMATED from local measurements and NOT yet from a
-    # sharded run on GitHub: ~3.5 min, and ~6.5 min for the shard that holds
-    # ServiceFormPerTabSaveTest (one file = 18% of all test time, unsplittable by ParaTest).
-    # Tighten this -- and refresh scripts/ci/test-shard-weights.tsv -- from the first real run;
-    # ci-cd-troubleshooting.md (2026-12-22) says how. A shard that hangs ends here as `failure`,
-    # which fails the gate.
+    # 15 is a hang guard, not a target. Measured shards (run 51015039874, seed weights): 2:18 to
+    # 4:23, test step 80-195 s. The old single job ran 11.5 min under a 25 min limit. A shard that
+    # hangs ends here as `failure`, which fails the gate. Re-weight from a newer run when the
+    # suite changes a lot: ci-cd-troubleshooting.md (2026-12-22).
     timeout-minutes: 15
     permissions:
       contents: read
@@ -382,18 +390,12 @@ jobs:
           --health-timeout=3s
           --health-retries=10
 
-      # 7.2-alpine, not 7.0 -- must match docker-compose.prod.yml's `redis`
-      # service (image: redis:7.2-alpine). Same class of drift as mysql/mariadb
-      # above: a gate that never ran on the engine we deploy against.
-      redis:
-        image: redis:7.2-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+      # NO redis here, deliberately (removed 2026-12-22). Under APP_ENV=testing nothing in
+      # Unit/Feature reaches Redis: CACHE/QUEUE/SESSION are array/sync (env below), and the only
+      # two Redis call sites in app/ and routes/ are MaintenanceService::cacheStore() (returns the
+      # default store when the environment is `testing`) and the /health route (no test requests
+      # it). No test names Redis. If a test ever does, it fails loudly with "connection refused":
+      # put the redis service from `migrate-smoke` back, with the same image tag.
 
     steps:
       - name: Checkout code
@@ -505,6 +507,7 @@ jobs:
 
       # Real per-file seconds on MySQL 8.0 -- the data scripts/ci/test-shard-weights.tsv should be
       # refreshed from (how: ci-cd-troubleshooting.md, 2026-12-22). Runs even when tests failed.
+      # The weights are only advisory, so nothing from here down may fail the job (see the upload).
       - name: Report per-file timings
         if: always() && !cancelled()
         env:
@@ -521,11 +524,17 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # upload-artifact v4+ artifacts are immutable per run AND name. "Re-run failed jobs" keeps the
+      # same run_id, so a re-run shard would upload `shard-times-<n>` a second time and get a 409 --
+      # and with `if: always()` that would turn a shard red for a diagnostics-only reason. Hence the
+      # attempt in the name (a re-run is a new attempt), and `continue-on-error`: timings are
+      # advisory, a failed upload must never fail a shard. Pinned by case 55.
       - name: Upload per-file timings
         if: always() && !cancelled()
+        continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
-          name: shard-times-${{ matrix.shard }}
+          name: shard-times-attempt-${{ github.run_attempt }}-shard-${{ matrix.shard }}
           path: ${{ runner.temp }}/shard-times.tsv
           retention-days: 14
           if-no-files-found: ignore
@@ -559,6 +568,14 @@ jobs:
   #
   # The assertion is on `== success` for the three work jobs -- never `!= failure`. A skipped or
   # cancelled shard is not a pass: "I could not tell" must not read as "nothing is wrong".
+  #
+  # KNOWN GAP, harmless while no branch protection requires this check: a run cancelled BY HAND
+  # (not by a newer push, which supersedes it) leaves this job "skipped" because of `!cancelled()`,
+  # and GitHub counts a skipped required check as passing. If required status checks are ever turned
+  # on, change the gate's `if:` to `always() && (needs.changes.result != 'success' ||
+  # needs.changes.outputs.run_tests != 'false')` -- its own docs-only rule, so a cancelled run makes
+  # the gate FAIL (the script below already treats any non-success result as a failure) -- and
+  # update the cancelled rows of the table in case 55, which pin today's behaviour.
   tests-gate:
     name: PHPUnit Tests
     needs: [changes, lint, migrate-smoke, shards]

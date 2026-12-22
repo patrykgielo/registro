@@ -193,6 +193,18 @@ for k, v in want_env.items():
 for needed in ("Check the shard split", "Verify this shard ran exactly its files", "Build frontend assets"):
     if needed not in steps_text:
         bad("shards: step %r is missing" % needed)
+# The timing upload is diagnostics only. upload-artifact v4+ is immutable per (run_id, name), and
+# "Re-run failed jobs" keeps the run_id: without the attempt in the name a re-run shard 409s, and
+# without continue-on-error that turns the shard red for a reason that has nothing to do with tests.
+up = steps_text.get("Upload per-file timings", {})
+if not up:
+    bad("shards: the 'Upload per-file timings' step is missing")
+else:
+    art = (up.get("with") or {}).get("name", "")
+    if "github.run_attempt" not in art or "matrix.shard" not in art:
+        bad("shards: the timing artifact name must contain both github.run_attempt and matrix.shard (re-run collision): %r" % art)
+    if up.get("continue-on-error") is not True:
+        bad("shards: the timing upload must be `continue-on-error: true` (advisory data must never fail a shard)")
 names = [s.get("name") for s in shard_steps]
 if "Check the shard split" in names and "Run PHPUnit shard" in names and names.index("Check the shard split") > names.index("Run PHPUnit shard"):
     bad("shards: the split must be proven BEFORE the tests run")
@@ -205,8 +217,13 @@ for k in ("migrate-smoke", "shards"):
     svc = jobs.get(k, {}).get("services", {})
     if prod_mysql and svc.get("mysql", {}).get("image") != prod_mysql.group(1):
         bad("%s: mysql image %r != docker-compose.prod.yml %r" % (k, svc.get("mysql", {}).get("image"), prod_mysql.group(1)))
-    if prod_redis and svc.get("redis", {}).get("image") != prod_redis.group(1):
-        bad("%s: redis image %r != docker-compose.prod.yml %r" % (k, svc.get("redis", {}).get("image"), prod_redis.group(1)))
+    # Redis: the migration smoke needs it (.env.example queues on redis); the shards run with
+    # CACHE/QUEUE/SESSION array/sync and carry none -- but if one is ever added back it must be
+    # production's tag, not a drifted one.
+    if k == "migrate-smoke" and "redis" not in svc:
+        bad("migrate-smoke: the redis service is missing")
+    if prod_redis and "redis" in svc and svc["redis"].get("image") != prod_redis.group(1):
+        bad("%s: redis image %r != docker-compose.prod.yml %r" % (k, svc["redis"].get("image"), prod_redis.group(1)))
     if svc.get("mysql", {}).get("env", {}).get("MYSQL_DATABASE") != "registro_test":
         bad("%s: MYSQL_DATABASE must stay registro_test" % k)
 if not prod_mysql:
@@ -272,6 +289,12 @@ if [ -z "${TEST_WORKFLOW_FILE:-}" ]; then
     mutant excludes-slow 's|php artisan test --parallel --configuration=phpunit.shard.xml|php artisan test --parallel --exclude-group=slow --configuration=phpunit.shard.xml|'
     # MariaDB back in (the 2026-08-15 incident)
     mutant mariadb "/^  shards:/,/^  tests-gate:/ s|image: mysql:8.0|image: mariadb:10.11|"
+    # the re-run collision: the artifact name loses the attempt, so "Re-run failed jobs" uploads the same name twice
+    mutant artifact-without-attempt 's|shard-times-attempt-\${{ github.run_attempt }}-shard-|shard-times-|'
+    # a failed diagnostics upload is allowed to fail the shard
+    mutant upload-can-fail-shard '/^      - name: Upload per-file timings/,/^  tests-gate:/ {/^        continue-on-error: true$/d}'
+    # the smoke job's Redis drifts from production's tag (the shards carry none, so this is the one that is pinned)
+    mutant redis-tag-drift "/^  migrate-smoke:/,/^  shards:/ s|image: redis:7.2-alpine|image: redis:7.0-alpine|"
     # a mutable action tag instead of a SHA
     mutant unpinned-action "0,/actions\\/checkout@[0-9a-f]\\{40\\}  # v4.2.2/ s|actions/checkout@[0-9a-f]\\{40\\}  # v4.2.2|actions/checkout@v4|"
     # the gate renamed (branch protection would wait forever for the old name)
