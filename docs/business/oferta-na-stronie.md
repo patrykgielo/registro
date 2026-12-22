@@ -122,6 +122,12 @@ Karta produktu w siatkach zostanie zaprojektowana od nowa: zdjęcie produktu na 
 nazwa, cena i najwyżej kilka kluczowych parametrów, odznaki „Nowość" i „Promocja". Mniej danych,
 więcej czytelności — kartę ma się dać ocenić w sekundę.
 
+Projekt bazuje na karcie przygotowanej w październiku na podstawie przeglądu 207 stron
+wypożyczalni. Cała karta prowadzi do strony produktu, pokazuje cenę brutto za dobę i nie ma na
+niej koszyka ani telefonu — te są na stronie produktu. Karta ma wersję do siatki, do rzędu
+i kompaktową, w jasnym i ciemnym wyglądzie do wyboru w bloku. Przed wdrożeniem właściciel
+akceptuje makietę na swoich produktach.
+
 ## 6. Zaufanie i zapytania
 
 > **Status: PLANOWANE (Faza 6).**
