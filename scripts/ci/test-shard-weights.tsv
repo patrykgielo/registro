@@ -2,15 +2,18 @@
 # SOURCE: CI run 51015039874 (test.yml, 4 shards), MySQL 8.0 on ubuntu-latest, `--parallel`: the 'shard-times-*' artifacts,
 # concatenated and sorted. A weight is the SUM of that file's testcase times (CPU-ish seconds across workers, not wall time).
 # Refresh: the recipe in the troubleshooting entry. A path that no longer exists is harmless (ignored); a new file gets the mean.
-140.252	tests/Feature/Filament/ServiceFormPerTabSaveTest.php
+# DERIVED (2026-12-22): the three ServiceFormPerTabSave*Test entries replace the 140.252 s ServiceFormPerTabSaveTest.php of that run, split by each new file's share of a SQLite run (58.0 / 47.2 / 57.0 s of 162.2 s); not measured on CI.
 116.254	tests/Feature/Database/BackfillOrganizationIdForServiceAreaWaitlistMigrationTest.php
 115.514	tests/Feature/Filament/ServiceFormEditCharacterizationTest.php
 60.681	tests/Feature/Filament/BuilderLinkPickerTest.php
 52.258	tests/Feature/Filament/ServiceFormCreateCharacterizationTest.php
+50.152	tests/Feature/Filament/ServiceFormPerTabSaveOwnershipTest.php
 49.997	tests/Feature/Filament/ContentGridModeEditorTest.php
 49.791	tests/Feature/Filament/ServiceFormFieldMovesTest.php
+49.284	tests/Feature/Filament/ServiceFormPerTabSaveDataIntegrityTest.php
 47.935	tests/Feature/Filament/LogoSizeLimitPagesTest.php
 41.318	tests/Feature/Filament/MenuEditorTest.php
+40.816	tests/Feature/Filament/ServiceFormPerTabSaveAccessAndFeedbackTest.php
 39.126	tests/Feature/Filament/ServiceFormTileHighlightsTest.php
 39.006	tests/Feature/Filament/ServiceFormRentalPriceTest.php
 38.562	tests/Feature/Filament/BuilderLinkFieldsTest.php

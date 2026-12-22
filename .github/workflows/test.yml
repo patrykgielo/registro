@@ -18,7 +18,8 @@ name: Run Tests
 # MEASURED. Before: ONE job, 11.5 min (run 50927137145; 568 s of `php artisan test --parallel`).
 # After, 4 shards (run 51015039874): wall 4 min 52 s -- lint 1:11, migrate-smoke 1:16, shards
 # 3:17 / 3:00 / 4:23 / 2:18, gate 2 s. Wall time is the slowest shard, not the sum. The heaviest
-# test file (ServiceFormPerTabSaveTest, 140 s on CI) was NOT the bottleneck: its shard finished
+# test file (ServiceFormPerTabSaveTest, 140 s on CI; split on 2026-12-22 into
+# ServiceFormPerTabSave{Ownership,AccessAndFeedback,DataIntegrity}Test) was NOT the bottleneck: its shard finished
 # second. The slowest shard was simply the most loaded one -- the weights were still a local SQLite
 # seed -- and test-shard-weights.tsv now holds the CI timings of that run.
 # The full suite INCLUDING the `slow` group still runs on real MySQL 8.0 on every PR and every
