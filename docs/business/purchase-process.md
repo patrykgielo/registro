@@ -19,7 +19,7 @@ Cała ścieżka zakupowa znajduje się za uwierzytelnieniem — zobacz
 | # | Trasa | Zabezpieczenie | Opis |
 |---|-------|-----------------|------|
 | 1 | `GET /wypozyczalnia` lub `GET /uslugi` | brak | Katalog (`RentalController`/`ServiceController`) |
-| 2 | `GET /uslugi/{service:slug}` | brak | Strona produktu — kalendarz dostępności, „Dodaj do koszyka" |
+| 2 | `GET /wypozyczalnia/{kategoria}/{produkt}` | brak | Strona produktu — kalendarz dostępności, „Dodaj do koszyka" |
 | 3 | `POST /koszyk/dodaj` (`cart.add`) | auth + tenant | Dodaje przedmiot + zakres dat do koszyka |
 | 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Przegląd koszyka; dostępność ponownie sprawdzana przy każdej aktualizacji |
 | 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Jednostronicowy formularz checkoutu. Pierwsze wejście zapisuje `checkout_started_at`, wywołuje zdarzenie analityczne `checkout.started`, wypełnia dane z profilu użytkownika |

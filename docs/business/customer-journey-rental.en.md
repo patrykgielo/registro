@@ -16,7 +16,7 @@ gated by the `rentals` module. This is the alternative purchase path to the
 |-----|-----------|---------|
 | `GET /wypozyczalnia` | `RentalController::index()` | Category grid + up to 6 featured items |
 | `GET /wypozyczalnia/{category:slug}` | `RentalController::showCategory()` | Category page, item grid |
-| `GET /uslugi/{service:slug}` | `ServiceController::show()` | Product page: gallery, specs, sticky pricing sidebar, Alpine.js availability calendar |
+| `GET /wypozyczalnia/{category}/{product}` (no category: `/wypozyczalnia/produkt/{product}`) | `ServiceController::showRentalProduct()` | Product page: gallery, specs, sticky pricing sidebar, Alpine.js availability calendar |
 | `GET /api/rental/{service:slug}/kalendarz` | — | Monthly calendar data (blocked dates), throttled 60/min |
 | `GET /api/rental/{service:slug}/dostepnosc` | — | Date-range availability check, throttled 60/min |
 
@@ -30,7 +30,7 @@ flowchart TD
     START(["Customer lands on site"])
     START --> CAT["/wypozyczalnia\nCatalogue"]
     CAT --> BROWSE["/wypozyczalnia/{category:slug}\nCategory browse"]
-    BROWSE --> PRODUCT["/uslugi/{service:slug}\nProduct page"]
+    BROWSE --> PRODUCT["/wypozyczalnia/{category}/{product}\nProduct page"]
 
     PRODUCT --> PIR{price_on_request?}
     PIR -- Yes --> INQ["Inquiry flow — see\nCustomer Journey: Inquiry"]

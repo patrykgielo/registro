@@ -84,6 +84,8 @@ class StorefrontLocaleHttpTest extends TestCase
         $user = User::factory()->create();
         $service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
+            // No category: the rental-index assertions below ("no categories") describe a tenant without one.
+            'rental_category_id' => null,
             'name' => 'Wiertarka udarowa',
             'quantity_total' => 5,
             'price_per_day' => 120,
@@ -152,7 +154,7 @@ class StorefrontLocaleHttpTest extends TestCase
         app()->setLocale($locale);
         [$user, $service] = $this->userWithRentalItemInCart();
 
-        $html = $this->actingAs($user)->get(route('service.show', $service))->assertOk()->getContent();
+        $html = $this->actingAs($user)->get($service->publicUrl())->assertOk()->getContent();
 
         $this->assertShows($html, $locale, [
             'pl' => ['Cennik', 'za dzień', 'Kaucja zwrotna', 'Dodaj do koszyka', 'Wtorek', 'Ograniczone', '120 zł'],

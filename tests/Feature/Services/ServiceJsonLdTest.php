@@ -50,7 +50,7 @@ class ServiceJsonLdTest extends TestCase
             'area_served' => null,
         ]);
 
-        $response = $this->get("http://wypox.registro.local/uslugi/{$service->slug}");
+        $response = $this->get('http://wypox.registro.local'.$service->publicUrl(false));
         $response->assertOk();
 
         return json_decode($response->viewData('schemaService'), true, flags: JSON_THROW_ON_ERROR);

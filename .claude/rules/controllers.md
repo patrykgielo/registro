@@ -166,3 +166,17 @@ weak.
 ma sens) od konfiguracyjnej (brak poświadczeń — retry nie zadziała NIGDY, klient zapętli się na
 tworzenie i anulowanie zamówienia). Typowany wyjątek (`PaymentGatewayNotConfiguredException`) +
 osobny komunikat, nie jeden generyczny tekst.
+
+## Adres z segmentem rodzica: kolejność tras i powiązanie zawężone (oferta, faza 3, 2026-12-22)
+
+**Problem:** produkt wypożyczalni dostał adres `/wypozyczalnia/{kategoria}/{produkt}` (bez kategorii `/wypozyczalnia/produkt/{produkt}`).
+**Przyczyna / pułapki:** (1) `/wypozyczalnia/produkt/x` pasuje też do `{category}/{service}` — wygrywa trasa zarejestrowana
+**wcześniej**; (2) `{service:slug}` pod `{category:slug}` jest zawężane automatycznie przez relację o nazwie parametru w liczbie
+mnogiej (`services()`) — zmiana nazwy parametru albo relacji po cichu wyłącza zawężenie i produkt „znajduje się” pod każdą
+kategorią; (3) relacja `RentalCategory::services()` niesie `where service_type`, więc to ona (nie kontroler) daje 404 usłudze z terminem;
+(4) lista bez `->with('category')` = zapytanie na kafelek.
+**Rozwiązanie:** literalna trasa przed parametryczną, `scopeBindings()` jawnie, 404 zamiast przekierowań, adres tylko z
+`Service::publicUrl()` (nigdy `route('service.show', …)` w widoku), `->with('category')` na każdej liście.
+**Zapobieganie:** `RentalProductUrlTest` (zła kategoria / produkt bez kategorii pod kategorią / usługa pod `/wypozyczalnia` → 404)
+i `RentalProductLinksQueryCountTest` (liczba zapytań 2 vs 8 produktów). Fabryka `Service::itemRental()` musi dawać kategorię
+**tej samej organizacji** — kategoria obcego tenanta daje 404 strony produktu.

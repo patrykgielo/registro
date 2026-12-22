@@ -566,7 +566,7 @@ class ImportCatalog
         $reused = [];
 
         foreach ($products as $p) {
-            $slug = $p['category']['slug'];
+            $slug = RentalCategory::storableSlug($p['category']['slug']);
             isset($existing[$slug]) ? $reused[$slug] = true : $created[$slug] = true;
             $result->counts['units'] += count($p['units'] ?? []);
         }
@@ -720,10 +720,14 @@ class ImportCatalog
      */
     private function resolveCategory(Organization $org, CatalogImportBatch $batch, array $data, array &$categories): RentalCategory
     {
-        $slug = $data['slug'];
+        // The pack's own slug is the memo key; the STORED slug differs only for the reserved one
+        // ("produkt" -> "produkt-kategoria", see RentalCategory::RESERVED_SLUG), and a re-import must
+        // find that category again by the stored slug.
+        $packSlug = $data['slug'];
+        $slug = RentalCategory::storableSlug($packSlug);
 
-        if (isset($categories[$slug])) {
-            return $categories[$slug];
+        if (isset($categories[$packSlug])) {
+            return $categories[$packSlug];
         }
 
         $existing = RentalCategory::withoutGlobalScope('organization')
@@ -739,7 +743,7 @@ class ImportCatalog
                 'slug' => $existing->slug,
             ]);
 
-            return $categories[$slug] = $existing;
+            return $categories[$packSlug] = $existing;
         }
 
         $category = RentalCategory::withoutGlobalScope('organization')->create([
@@ -761,7 +765,7 @@ class ImportCatalog
             'slug' => $category->slug,
         ]);
 
-        return $categories[$slug] = $category;
+        return $categories[$packSlug] = $category;
     }
 
     /**

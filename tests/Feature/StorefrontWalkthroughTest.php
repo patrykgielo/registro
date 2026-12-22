@@ -367,7 +367,7 @@ class StorefrontWalkthroughTest extends TestCase
         }, $violations);
 
         $this->check('service.show (tenant A, real slug)', function () {
-            $r = $this->expectStatus($this->get($this->hostA.'/uslugi/'.$this->serviceA->slug), 200, 'service.show');
+            $r = $this->expectStatus($this->get($this->hostA.$this->serviceA->publicUrl(false)), 200, 'service.show');
             $this->expectContains($r, $this->serviceA->name, 'service.show');
             $this->expectContains($r, 'MARKER-SERVICE-TENANT-A', 'service.show');
         }, $violations);
@@ -446,7 +446,7 @@ class StorefrontWalkthroughTest extends TestCase
         // the interesting case per the brief: requesting it from the OTHER host must resolve
         // to that host's OWN row, never tenant A's.
         $this->check("service.show (tenant A slug, requested from host B) resolves to B's own row", function () {
-            $r = $this->expectStatus($this->get($this->hostB.'/uslugi/'.$this->serviceA->slug), 200, 'service.show cross-tenant');
+            $r = $this->expectStatus($this->get($this->hostB.$this->serviceA->publicUrl(false)), 200, 'service.show cross-tenant');
             $this->expectContains($r, 'MARKER-SERVICE-TENANT-B', 'service.show cross-tenant');
             $this->expectNotContains($r, 'MARKER-SERVICE-TENANT-A', 'service.show cross-tenant');
         }, $violations);
@@ -502,7 +502,7 @@ class StorefrontWalkthroughTest extends TestCase
         // per-request global scope -- is symmetric; a second full pass would be redundant with
         // the eight checks above, but zero reverse coverage would leave the direction untested).
         $this->check("service.show (tenant B slug, requested from host A) resolves to A's own row", function () {
-            $r = $this->expectStatus($this->get($this->hostA.'/uslugi/'.$this->serviceB->slug), 200, 'service.show reverse cross-tenant');
+            $r = $this->expectStatus($this->get($this->hostA.$this->serviceB->publicUrl(false)), 200, 'service.show reverse cross-tenant');
             $this->expectContains($r, 'MARKER-SERVICE-TENANT-A', 'service.show reverse cross-tenant');
             $this->expectNotContains($r, 'MARKER-SERVICE-TENANT-B', 'service.show reverse cross-tenant');
         }, $violations);

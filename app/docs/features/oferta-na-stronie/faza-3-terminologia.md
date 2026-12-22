@@ -1,6 +1,6 @@
 # Faza 3 — Nazewnictwo per branża (Produkty / Usługi) i adresy
 
-**Status:** 🟡 w realizacji (2026-12-22, gałąź `feature/offer-phase3-terminology-urls`).
+**Status:** ✅ zaimplementowana (2026-12-22, gałąź `feature/offer-phase3-terminology-urls`) — sekcja „Implementacja” na końcu.
 Decyzja właściciela o adresach zapadła 2026-12-22 — sekcja „Decyzje".
 
 ## Cel biznesowy
@@ -85,3 +85,89 @@ adresami; brak N+1 na liście kategorii; parytet kluczy pl/en; MySQL i SQLite.
   --references` po tej fazie rozpoznaje nowe adresy i potrafi je zamienić na wskazania.
 - Zmiana widoczności produktów w nieaktywnych kategoriach (D7).
 - Treść listy `/uslugi` w czystej wypożyczalni.
+
+## Implementacja
+
+### Adres publiczny — jedna metoda
+`Service::publicUrl(bool $absolute = true)` (`app/Models/Service.php:170`) — **jedyne** miejsce budujące adres pozycji.
+Decyduje własny `service_type` pozycji (D4): produkt wypożyczalni z kategorią → `rental.product`, bez kategorii →
+`rental.product.uncategorised`, usługa z terminem → `service.show`. Metoda na modelu, nie osobna klasa: każde z 9 miejsc ma
+już `Service` w ręku, a „adres pozycji” jest jej własnością (jak `getRouteKeyName()`); `$absolute = false` daje ścieżkę
+(menu, `LinkResolver`). Czyta relację `category` — **każdy kod renderujący listę ją dociąga** (`->with('category')`), inaczej
+to jedno zapytanie na pozycję; usługa z terminem nigdy jej nie dotyka.
+
+Wołający (wszystkie przez `publicUrl()`): `ServiceController` (JSON-LD `url` + okruszki), `SitemapBuilder::addServices`,
+`LinkResolver::loadProducts` (`productPath()`), `ServiceResource` („Podgląd”), `ios/service-card`, `services/index`,
+`services/show` (`og:url`, powiązane ×2).
+
+### Trasy (`routes/web.php:142-157`, grupa z `throttle:60,1`, przed catch-all `/{slug}`)
+| Trasa | Nazwa | Akcja |
+|---|---|---|
+| `/wypozyczalnia/produkt/{service:slug}` | `rental.product.uncategorised` | `ServiceController::showUncategorisedRentalProduct` — 404, gdy pozycja ma kategorię albo nie jest produktem wypożyczalni |
+| `/wypozyczalnia/{category:slug}/{service:slug}` | `rental.product` | `ServiceController::showRentalProduct` — `{service}` wiązany **przez** `RentalCategory::services()` |
+| `/uslugi/{service:slug}` | `service.show` | `ServiceController::show` — `abort_if` produkt wypożyczalni (D3) |
+
+Kolejność ma znaczenie: literalny segment `produkt` przed `{category}/{service}` (stąd rezerwacja slugu, D6). Powiązanie
+zawężone to **automatyczne** zawężanie Laravela (`{service:slug}` pod `{category:slug}` → relacja `services()` od nazwy parametru
+w liczbie mnogiej) — `->scopeBindings()` w trasie jest jawnym potwierdzeniem, nie wymogiem; `RentalCategory::services()` ma
+`where service_type = item_rental`, więc usługa z terminem (nawet z zabłąkanym `rental_category_id`) też daje 404. Kategoria
+nieaktywna **nie** blokuje trasy produktu (D7; `RentalController::showCategory` nadal ją blokuje dla własnej strony).
+Dodatkowy `abort_unless` na zgodność `rental_category_id` jest pasem bezpieczeństwa na wypadek zmiany tego powiązania.
+
+`PageTypeComposer`: `rental.product*` → `service`. Formularz zapytania `POST /uslugi/{service:slug}/zapytaj` **zostaje** —
+to akcja formularza, nie strona; klient ani wyszukiwarka nigdy nie widzą jej adresu, a zmiana wymagałaby trzeciej trasy
+bez żadnej korzyści (test: `RentalProductUrlTest::test_the_price_inquiry_post_still_accepts_a_rental_item`).
+
+### Okruszki (3.4)
+`App\Support\Seo\ServiceBreadcrumbs` — jedna ścieżka dla widocznego `<nav>` i dla JSON-LD (`for()` / `listItems()`):
+produkt wypożyczalni Start → Wypożyczalnia → [Kategoria] → Produkt, usługa Start → Usługi → Usługa. Nieaktywna kategoria =
+tekst bez linku w HTML i **pominięta** w JSON-LD (element listy bez adresu jest niepoprawny). „Powiązane usługi”
+zostają w gałęzi usług z terminem; gałąź wypożyczalni używa `related_products` (sprawdzone).
+
+### Slug `produkt` (D6)
+`RentalCategory::RESERVED_SLUG` + `storableSlug()` (`app/Models/RentalCategory.php:21,53`). Panel: reguła w
+`RentalCategoryResource` (bez rozróżniania wielkości liter), auto-slug z nazwy „Produkt” daje `produkt-kategoria`. Model:
+hak `creating` dopisuje `-kategoria` także dla jawnie podanego `produkt` (seedery, tinker). Import katalogu
+(`ImportCatalog::resolveCategory/countPlan`) szuka i tworzy po slugu **zapisanym**, a pamięta po slugu **z paczki** — kolejny
+import tej samej kategorii znajduje ją zamiast tworzyć duplikat. `Page::RESERVED_SLUGS` + `wypozyczalnia` (strona o tym
+slugu i tak była przysłonięta trasą; teraz panel jej nie przyjmie — **istniejąca** strona-zaślepka o tym slugu przestanie
+przechodzić walidację przy następnej edycji).
+
+### Terminologia (3.1-3.3)
+`App\Support\Terminology` (`app/Support/Terminology.php`): `forOrganization()` / `forBookingType()` / `forCurrentTenant()`;
+warianty `product` (`item_rental`) / `service` (`time_slot`, brak tenanta, nieznany typ) / `offer` (`both`). API: `panelSingular()`,
+`panelPlural()`, `cmsPlural()`, `orderItem()`, `browseLabel()`, `cartEmptyText()`, `catalogueRoute()`/`catalogueUrl()`,
+`navigationGroup()`/`navigationSort()`. Teksty: `lang/{pl,en}/terminology.php` (klucze `panel.singular|plural.*`,
+`cms.plural.*`, `order_item.*`, `browse.*`, `cart_empty.*`, każdy z `product|service|offer`); `match` w klasie wypisuje
+każdy klucz dosłownie — test pokrycia kluczy nie zweryfikuje klucza składanego ze zmiennej.
+Podłączone: `ServiceResource` (etykiety, grupa, sort; firma mieszana: „Oferta”/„Pozycja oferty”, grupa `content`, sort 1),
+`ContentGridResolver::availableContentTypes` („Produkty i usługi” dla `both`), `OrderItemsRelationManager`. Usunięte:
+`Organization::usesRentalTerminology()` (zastąpione; nic innego jej nie czytało) oraz klucze `cart.empty_text`, `cart.browse`,
+`orders.browse`. Poprawiony błędny docblock `ServiceResource` (firma mieszana trzyma produkty wypożyczalni w tym samym zasobie,
+nie w `RentalResource`). Etykiety wizyt i usług pracownika bez zmian („Usługa”).
+Linki „przeglądaj ofertę” (D10): koszyk, lista zamówień, potwierdzenie rezerwacji → `Terminology::catalogueUrl()` + `browseLabel()`.
+
+### Pozostałe powiązania
+- `LinkTargetMatcher`: 3 segmenty `/wypozyczalnia/{kat}/{prod}` i `/wypozyczalnia/produkt/{prod}` → `product`; dopasowanie po slugu
+  produktu, a **kategorię rozstrzyga test „w obie strony”** (wskazanie musi rozwiązać się do tej samej ścieżki). `/uslugi/{slug}`
+  zostaje tolerancyjne z tego samego powodu: produkt wypożyczalni rozwiązuje się gdzie indziej, więc stary adres (404) nigdy
+  nie staje się wskazaniem — świadomie, bo `url` zapisany obok wskazania zostałby martwą ścieżką.
+- `LinkTargetObserver`: obserwuje `rental_category_id`; zmiana sluga kategorii już była obserwowana (`slug` na `RentalCategory`) —
+  oba przypadki unieważniają cache menu (`RentalProductMenuInvalidationTest`).
+- `registro-tracker.js`: `add_to_cart` czyta slug z adresu poprzedniej strony wzorcem trzech kształtów (`productSlugFromReferrer()`);
+  `body.dataset.serviceSlug` opisuje stronę **bieżącą**, a koszyk to inny dokument, więc referer zostaje źródłem.
+- Eager loading `category`: `ServiceController::index`/powiązane, `RentalController::index` (+ `setRelation` na stronie
+  kategorii — zero zapytań), `ServiceGridQuery::resolve`, `ContentGridResolver::resolveItems`, `SitemapBuilder`, `LinkResolver`,
+  `ServiceResource` (tabela), `BookingController` (wybór usługi).
+- `ServiceFactory::itemRental()`: kategoria należy teraz do **tej samej organizacji** co pozycja (wcześniej: kategoria obcego
+  tenanta — niewidoczne, dopóki adres nie zawierał kategorii; po tej zmianie takie dane dają 404 strony produktu).
+
+### Testy
+Nowe: `Feature/Rental/RentalProductUrlTest` (trasy, 404-ki, okruszki HTML i JSON-LD, D7, zapytanie), `RentalProductLinksQueryCountTest`
+(brak N+1: indeks wypożyczalni, `/uslugi`, kategoria, powiązane, siatka CMS, mapa strony), `RentalCategoryReservedSlugTest`,
+`PageReservedSlugWypozyczalniaTest`, `Feature/Catalog/CatalogImportReservedCategorySlugTest`, `Feature/Cms/RentalProductLinkTargetsTest`,
+`Feature/Navigation/RentalProductMenuInvalidationTest`, `Feature/Seo/SitemapRentalProductUrlTest`,
+`Feature/Storefront/BrowseLinkByTenantTypeTest`, `Unit/Support/TerminologyTest`. Zaktualizowane: etykiety (`ServiceResourceTenantLabelTest`,
+`ContentGridResolverTest`) i wszystkie testy z adresem produktu wypożyczalni. Każdy nowy test falsyfikowany mutacją kodu
+(trasa bez powiązania zawężonego, brak `abort_if`, brak `with('category')` w 5 miejscach, obserwator bez `rental_category_id`,
+matcher bez 3 segmentów, brak sufiksu sluga, importer bez sufiksu, okruszek z linkiem do nieaktywnej kategorii).

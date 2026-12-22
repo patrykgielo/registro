@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServiceType;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Services\RentalAvailabilityService;
 use App\Support\LocationContext;
 use App\Support\Seo\MetaTagBuilder;
+use App\Support\Seo\ServiceBreadcrumbs;
 use App\Support\Settings\SettingsManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -24,7 +26,9 @@ class ServiceController extends Controller
      */
     public function index()
     {
+        // `category`: rental tiles link to /wypozyczalnia/{kategoria}/{produkt} (Service::publicUrl()).
         $services = Service::visibleOnSite()
+            ->with('category')
             ->ordered()
             ->paginate(24);
 
@@ -77,9 +81,40 @@ class ServiceController extends Controller
     }
 
     /**
-     * Display the specified service.
+     * `/uslugi/{slug}`: a time-slot service. A rental item has no page here - its address is
+     * /wypozyczalnia/... (offer phase 3, D3: no redirect, the old address answers 404).
      */
     public function show(Service $service)
+    {
+        abort_if($service->service_type === ServiceType::ItemRental, 404);
+
+        return $this->render($service);
+    }
+
+    /**
+     * `/wypozyczalnia/{kategoria}/{produkt}`. The route binds the product THROUGH the category
+     * (`RentalCategory::services()`, rental items only), so a product under another category or a
+     * time-slot service never gets here. The category is NOT required to be active: the product page
+     * stays reachable as before, only its breadcrumb stops linking to the category page (D7).
+     */
+    public function showRentalProduct(RentalCategory $category, Service $service)
+    {
+        abort_unless((int) $service->rental_category_id === (int) $category->id, 404);
+
+        $service->setRelation('category', $category);
+
+        return $this->render($service);
+    }
+
+    /** `/wypozyczalnia/produkt/{produkt}`: a rental item that has no category. */
+    public function showUncategorisedRentalProduct(Service $service)
+    {
+        abort_unless($service->service_type === ServiceType::ItemRental && $service->rental_category_id === null, 404);
+
+        return $this->render($service);
+    }
+
+    private function render(Service $service)
     {
         // time_slot: must be published. item_rental: only needs is_active.
         if ($service->service_type === ServiceType::TimeSlot) {
@@ -93,6 +128,7 @@ class ServiceController extends Controller
         // rental category come first, the rest of the catalogue fills up to three.
         // A single query: the CASE only reorders, it adds no round trip.
         $relatedServices = Service::visibleOnSite()
+            ->with('category')
             ->where('service_type', $service->service_type)
             ->where('id', '!=', $service->id)
             ->when(
@@ -113,6 +149,7 @@ class ServiceController extends Controller
             'relatedServices' => $relatedServices,
             'schemaService' => $schemaService,
             'schemaBreadcrumbs' => $schemaBreadcrumbs,
+            'breadcrumbs' => ServiceBreadcrumbs::for($service),
             'pageType' => 'service',
             ...$this->rentalAvailabilityFor($service),
             ...MetaTagBuilder::forModel($service),
@@ -247,7 +284,7 @@ class ServiceController extends Controller
                 '@type' => 'LocalBusiness',
                 'name' => $this->settings->brandName(),
             ],
-            'url' => route('service.show', $service),
+            'url' => $service->publicUrl(),
         ];
 
         // Service area: the product's own field, else the cities of the tenant's active
@@ -296,26 +333,7 @@ class ServiceController extends Controller
         $schema = [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
-            'itemListElement' => [
-                [
-                    '@type' => 'ListItem',
-                    'position' => 1,
-                    'name' => __('common.home'),
-                    'item' => route('home'),
-                ],
-                [
-                    '@type' => 'ListItem',
-                    'position' => 2,
-                    'name' => __('services.show.breadcrumb_services'),
-                    'item' => route('services.index'),
-                ],
-                [
-                    '@type' => 'ListItem',
-                    'position' => 3,
-                    'name' => $service->name,
-                    'item' => route('service.show', $service),
-                ],
-            ],
+            'itemListElement' => ServiceBreadcrumbs::listItems($service),
         ];
 
         return json_encode($schema, JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);

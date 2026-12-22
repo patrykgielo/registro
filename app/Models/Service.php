@@ -153,6 +153,36 @@ class Service extends Model
     }
 
     /**
+     * THE public address of this item - every place that links to a product page calls this and
+     * nothing else builds one (offer phase 3, D2-D5):
+     *
+     *  - rental item with a category  -> /wypozyczalnia/{kategoria}/{produkt}
+     *  - rental item without one      -> /wypozyczalnia/produkt/{produkt}
+     *  - time-slot service            -> /uslugi/{slug}
+     *
+     * The decision follows the item's OWN `service_type`, not the tenant's `booking_type`, so a mixed
+     * tenant gets the right shape per row. The other shape answers 404 (no redirects, D3).
+     *
+     * Reads the `category` relation: callers that render several items MUST eager-load it
+     * (`->with('category')`), otherwise this is one query per rental item. A time-slot item never
+     * touches the relation. `$absolute = false` gives the path only (links stored in the menu).
+     */
+    public function publicUrl(bool $absolute = true): string
+    {
+        if ($this->service_type?->isRental()) {
+            $category = $this->rental_category_id !== null ? $this->category : null;
+
+            if ($category !== null) {
+                return route('rental.product', ['category' => $category->slug, 'service' => $this->slug], $absolute);
+            }
+
+            return route('rental.product.uncategorised', ['service' => $this->slug], $absolute);
+        }
+
+        return route('service.show', ['service' => $this->slug], $absolute);
+    }
+
+    /**
      * @return HasMany<Rental, $this>
      */
     public function rentals(): HasMany

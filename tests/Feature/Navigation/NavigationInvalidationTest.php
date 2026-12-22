@@ -118,7 +118,7 @@ class NavigationInvalidationTest extends TestCase
             'organization_id' => $this->org->id, 'rental_category_id' => null, 'name' => 'Wiertarka', 'slug' => 'wiertarka',
         ]);
         $promotion = Promotion::factory()->active()->create(['organization_id' => $this->org->id, 'title' => 'Wiosna', 'slug' => 'wiosna']);
-        $this->pointingAt('Produkt w menu', new LinkRef('product', $product->id), '/uslugi/wiertarka');
+        $this->pointingAt('Produkt w menu', new LinkRef('product', $product->id), '/wypozyczalnia/produkt/wiertarka');
         $this->pointingAt('Promocja w menu', new LinkRef('promotion', $promotion->id), '/promocje/wiosna');
         $this->warm();
         $html = $this->html();

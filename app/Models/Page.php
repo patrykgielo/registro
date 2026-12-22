@@ -52,6 +52,7 @@ class Page extends Model
     public const RESERVED_SLUGS = [
         'admin',
         'uslugi',
+        'wypozyczalnia',
         'aktualnosci',
         'promocje',
         'portfolio',

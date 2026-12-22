@@ -12,6 +12,14 @@ class RentalCategory extends Model
 {
     use BelongsToOrganization, HasFactory;
 
+    /**
+     * `/wypozyczalnia/produkt/{produkt}` is the address of a product WITHOUT a category, so a category
+     * called "produkt" would make `/wypozyczalnia/produkt/x` ambiguous (offer phase 3, D6). The panel
+     * rejects it; the places that GENERATE a slug (auto-slug, catalogue import) go through
+     * {@see self::storableSlug()}.
+     */
+    public const RESERVED_SLUG = 'produkt';
+
     protected $fillable = [
         'organization_id',
         'name',
@@ -33,7 +41,18 @@ class RentalCategory extends Model
             if (empty($category->slug) && ! empty($category->name)) {
                 $category->slug = Str::slug($category->name);
             }
+
+            // Last line of defence for code paths that do not validate (seeders, imports, tinker).
+            if (! empty($category->slug)) {
+                $category->slug = self::storableSlug($category->slug);
+            }
         });
+    }
+
+    /** The slug a category asked to be called may take: the reserved one gets a suffix. */
+    public static function storableSlug(string $slug): string
+    {
+        return $slug === self::RESERVED_SLUG ? $slug.'-kategoria' : $slug;
     }
 
     public function services(): HasMany

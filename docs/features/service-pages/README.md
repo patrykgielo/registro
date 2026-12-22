@@ -5,7 +5,7 @@ Complete implementation of dedicated SEO-friendly service pages with CMS functio
 ## Overview
 
 Service Pages extend the basic `services` table with full CMS capabilities, allowing each service to have:
-- Dedicated public-facing page at `/uslugi/{slug}`
+- Dedicated public-facing page at `/uslugi/{slug}` (time-slot services; rental items live under `/wypozyczalnia/{category}/{product}` since offer phase 3 — `Service::publicUrl()`)
 - Rich content editing (RichEditor + Builder blocks)
 - SEO optimization (meta tags, Schema.org structured data)
 - Publishing workflow (draft, scheduled, published)

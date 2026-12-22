@@ -24,7 +24,6 @@ return [
         'col_actions' => 'Akcje',
         'pagination_label' => 'Nawigacja po stronach',
     ],
-    'browse' => 'Przeglądaj usługi',
     'details_aria' => 'Szczegóły zamówienia #:number',
     'details' => 'Szczegóły',
     'order_aria' => 'Zamówienie #:number',

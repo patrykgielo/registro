@@ -22,8 +22,6 @@ return [
     'checkout' => 'Checkout',
     'continue_shopping' => 'Continue shopping',
     'empty_title' => 'Your cart is empty',
-    'empty_text' => 'You have no products in your cart yet. Browse our services and add something to your cart.',
-    'browse' => 'Browse services',
     'location_change' => [
         'title' => 'Change the pickup branch?',
         'intro_with_current' => 'You have items in your cart for pickup at the “:current” branch. Switching to the :new branch will change the pickup location of the whole order — we have checked the availability of your items at the new branch below.',

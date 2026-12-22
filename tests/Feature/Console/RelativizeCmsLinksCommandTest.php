@@ -320,7 +320,7 @@ class RelativizeCmsLinksCommandTest extends TestCase
             '/wypozyczalnia',
             '/uslugi',
             '/wypozyczalnia/wiertarki',
-            '/uslugi/wiertarka',
+            '/wypozyczalnia/produkt/wiertarka',
             '/promocje/wiosna',
             '/wypozyczalnia/ukryta',
             '/nie-ma-takiej',

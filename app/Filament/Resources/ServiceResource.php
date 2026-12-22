@@ -12,6 +12,7 @@ use App\Filament\Support\BuilderBlockSummary;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Service;
 use App\Support\TenantFeature;
+use App\Support\Terminology;
 use BackedEnum;
 use Closure;
 use Filament\Actions;
@@ -47,18 +48,16 @@ class ServiceResource extends BaseResource
     /** `excerpt` limit: the field's maxLength and the "N / 500" counter below it read the same number. */
     private const EXCERPT_MAX_LENGTH = 500;
 
-    protected static ?string $modelLabel = 'Usługa';
-
-    protected static ?string $pluralModelLabel = 'Usługi';
-
     /**
-     * Pure rental tenants (booking_type === 'item_rental') never store
-     * time-slot services, so this resource presents as their product
-     * catalogue ("Produkty") grouped under Wypożyczenia. Mixed tenants
-     * (booking_type === 'both') still use this resource for actual
-     * time-slot services alongside RentalResource for rental items —
-     * they must keep the default "Usługi"/content label, otherwise their
-     * time-slot services would be mislabeled as rental products.
+     * Every item the tenant sells lives in this ONE resource, whatever its type - rental products
+     * included, for a pure rental tenant and for a mixed one alike (RentalResource is the list of
+     * rental ORDERS/hires, not of products). What the resource is CALLED therefore follows the
+     * tenant's `booking_type` through {@see Terminology}:
+     *
+     *  - item_rental -> "Produkty", grouped under "Wypożyczenia" (second entry),
+     *  - time_slot   -> "Usługi", under "Treść" (first entry) - no tenant behaves the same,
+     *  - both        -> "Oferta" / "Pozycja oferty", under "Treść": one word that is true for a
+     *                   rental item and a time-slot service sitting in the same list.
      *
      * Known narrow gap: a tenant with booking_type = 'item_rental' but
      * industry left null (reachable only via a manual super-admin edit in
@@ -69,29 +68,24 @@ class ServiceResource extends BaseResource
      * never registers in the sidebar for that tenant shape. Not fixed here;
      * out of scope for this label/grouping change.
      */
-    private static function isPureRentalTenant(): bool
-    {
-        return TenantFeature::currentTenant()?->usesRentalTerminology() ?? false;
-    }
-
     public static function getModelLabel(): string
     {
-        return static::isPureRentalTenant() ? 'Produkt' : static::$modelLabel;
+        return Terminology::forCurrentTenant()->panelSingular();
     }
 
     public static function getPluralModelLabel(): string
     {
-        return static::isPureRentalTenant() ? 'Produkty' : static::$pluralModelLabel;
+        return Terminology::forCurrentTenant()->panelPlural();
     }
 
     public static function getNavigationGroup(): string|UnitEnum|null
     {
-        return static::isPureRentalTenant() ? 'rentals' : static::$navigationGroup;
+        return Terminology::forCurrentTenant()->navigationGroup();
     }
 
     public static function getNavigationSort(): ?int
     {
-        return static::isPureRentalTenant() ? 2 : static::$navigationSort;
+        return Terminology::forCurrentTenant()->navigationSort();
     }
 
     public static function form(Schema $schema): Schema
@@ -656,6 +650,8 @@ class ServiceResource extends BaseResource
     public static function table(Table $table): Table
     {
         return $table
+            // The "Podgląd" action's address contains the category slug (Service::publicUrl()).
+            ->modifyQueryUsing(fn ($query) => $query->with('category'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nazwa usługi')
@@ -745,7 +741,7 @@ class ServiceResource extends BaseResource
                 Actions\Action::make('preview')
                     ->label('Podgląd')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (Service $record) => route('service.show', $record))
+                    ->url(fn (Service $record) => $record->publicUrl())
                     ->openUrlInNewTab()
                     ->visible(fn (Service $record) => $record->service_type === ServiceType::ItemRental
                         ? $record->is_active

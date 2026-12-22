@@ -81,11 +81,16 @@ class SitemapBuilder
 
     private function addServices(SimpleXMLElement $urlset, Organization $tenant): void
     {
+        // `category` is part of a rental item's address (Service::publicUrl()); loaded in one query,
+        // with the tenant spelled out - the sitemap must not depend on an ambient tenant for it.
         Service::where('organization_id', $tenant->id)
             ->visibleOnSite()
+            ->with(['category' => fn ($category) => $category
+                ->withoutGlobalScope('organization')
+                ->where('rental_categories.organization_id', $tenant->id)])
             ->get()
             ->each(
-                fn (Service $service) => $this->addUrl($urlset, route('service.show', $service->slug), $service->updated_at)
+                fn (Service $service) => $this->addUrl($urlset, $service->publicUrl(), $service->updated_at)
             );
     }
 

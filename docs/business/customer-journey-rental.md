@@ -16,7 +16,7 @@ rekordy `Order` + `OrderItem` (bieżący przepływ), a nie rekordy `Appointment`
 |-----|-----------|-----|
 | `GET /wypozyczalnia` | `RentalController::index()` | Siatka kategorii + do 6 wyróżnionych przedmiotów |
 | `GET /wypozyczalnia/{category:slug}` | `RentalController::showCategory()` | Strona kategorii, siatka przedmiotów |
-| `GET /uslugi/{service:slug}` | `ServiceController::show()` | Strona produktu: galeria, specyfikacja, przypięty pasek boczny z ceną, kalendarz dostępności Alpine.js |
+| `GET /wypozyczalnia/{kategoria}/{produkt}` (bez kategorii: `/wypozyczalnia/produkt/{produkt}`) | `ServiceController::showRentalProduct()` | Strona produktu: galeria, specyfikacja, przypięty pasek boczny z ceną, kalendarz dostępności Alpine.js |
 | `GET /api/rental/{service:slug}/kalendarz` | — | Dane kalendarza miesięcznego (zablokowane daty), throttling 60/min |
 | `GET /api/rental/{service:slug}/dostepnosc` | — | Sprawdzenie dostępności zakresu dat, throttling 60/min |
 
@@ -30,7 +30,7 @@ flowchart TD
     START(["Klient trafia na stronę"])
     START --> CAT["/wypozyczalnia\nKatalog"]
     CAT --> BROWSE["/wypozyczalnia/{category:slug}\nPrzeglądanie kategorii"]
-    BROWSE --> PRODUCT["/uslugi/{service:slug}\nStrona produktu"]
+    BROWSE --> PRODUCT["/wypozyczalnia/{kategoria}/{produkt}\nStrona produktu"]
 
     PRODUCT --> PIR{price_on_request?}
     PIR -- Tak --> INQ["Przepływ zapytania — zobacz\nPodróż klienta: Zapytanie"]

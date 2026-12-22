@@ -42,7 +42,7 @@ flowchart TD
     AVAIL -- No --> ELSEWHERE["Also available in: Gdansk (2 units)\nlink switches branch"]
     ELSEWHERE --> SWITCH
 
-    AVAIL -- Yes --> PRODUCT["/uslugi/{service:slug}\nAvailability calendar for THIS branch"]
+    AVAIL -- Yes --> PRODUCT["/wypozyczalnia/{category}/{product}\nAvailability calendar for THIS branch"]
     PRODUCT --> DATES["Pick a date range"]
     DATES --> CART["Add to cart"]
 

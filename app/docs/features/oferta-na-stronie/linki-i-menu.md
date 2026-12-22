@@ -83,7 +83,7 @@ synchronizuje `PageMenuSync` w obie strony.
 `list<{label, href|null, children[{label, href}]}>`, niedostępne pominięte; bez tenanta pusto), `resolveNodes()` (reguły, jeden kod dla
 sklepu i podglądu edytora), `footerColumns()`, `flatten()`. „Aktywna" liczy `isActive()` per żądanie. Unieważnianie: `MenuItem`
 (saved/deleted), `Page` (jak dotąd), `LinkTargetObserver` na `RentalCategory`/`Service`/`Promotion` (tylko gdy zmienił się
-`slug`, `is_active`, `active`, `published_at`, `valid_from`, `valid_until`, `service_type` albo rekord usunięto), `MenuTree::save()` po commicie.
+`slug`, `is_active`, `active`, `published_at`, `valid_from`, `valid_until`, `service_type`, `rental_category_id` albo rekord usunięto), `MenuTree::save()` po commicie.
 Granica: wygaśnięcie promocji bez zdarzenia modelu i zmiana `booking_type` ujawniają się najpóźniej po TTL 30 min.
 
 Seeder (`SeedTenantWebsite`): pozycja „Wypożyczalnia" (position 0) zamiast strony-zaślepki, potem strona „O nas" (dopisuje się na koniec

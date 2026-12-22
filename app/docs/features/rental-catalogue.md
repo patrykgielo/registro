@@ -32,7 +32,7 @@ Reużywa: `x-ios.service-card`, `x-ui.card`, `x-layout.section`, `x-layout.grid`
 
 ## Co NIE zostało zmienione
 
-- Strona produktu `/uslugi/{slug}` (kalendarze, koszyk, pricing) — bez zmian
+- Strona produktu (kalendarze, koszyk, pricing) — treść bez zmian; adres od fazy 3 oferty: `/wypozyczalnia/{kategoria}/{produkt}` (`Service::publicUrl()`), stary `/uslugi/{slug}` dla produktu wypożyczalni = 404
 - API dostępności `/api/rental/*` — bez zmian
 - Cart/Checkout/Przelewy24 — bez zmian
 - `/uslugi` index — nadal miesza time_slot i item_rental (celowo)

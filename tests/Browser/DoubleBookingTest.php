@@ -138,7 +138,7 @@ it('refuses a second customer\'s stale add-to-cart for equipment already sold fo
         ->waitForEvent('load')
         ->assertDontSee('Zaloguj się');
 
-    $page->navigate("{$baseUrl}/uslugi/{$service->slug}");
+    $page->navigate($baseUrl.$service->publicUrl(false));
     $page->assertNoJavaScriptErrors();
 
     // Single-day rental on "today" — same [aria-current="date"] trick as

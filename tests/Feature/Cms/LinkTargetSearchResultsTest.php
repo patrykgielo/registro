@@ -68,7 +68,7 @@ class LinkTargetSearchResultsTest extends TestCase
         ], $results['Kategorie'][0]);
         $this->assertSame('Produkt', $results['Produkty'][0]['type_label']);
         $this->assertStringContainsString('60', (string) $results['Produkty'][0]['meta'], 'the price of the product');
-        $this->assertSame('/uslugi/nagrzewnica-master-blp-33', $results['Produkty'][0]['path']);
+        $this->assertSame('/wypozyczalnia/nagrzewnice-olejowe/nagrzewnica-master-blp-33', $results['Produkty'][0]['path']);
     }
 
     public function test_the_catalogue_suggestion_shows_its_address_and_nothing_hidden_or_foreign_is_suggested(): void

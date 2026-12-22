@@ -48,8 +48,8 @@ class ContentGridResolver
 
         foreach (self::CONTENT_TYPES as $key => $config) {
             if ($tenant === null || $tenant->hasModule($config['module'])) {
-                $options[$key] = $key === 'services' && $tenant?->usesRentalTerminology()
-                    ? 'Produkty'
+                $options[$key] = $key === 'services'
+                    ? Terminology::forOrganization($tenant)->cmsPlural()
                     : $config['label'];
             }
         }
@@ -259,6 +259,7 @@ class ContentGridResolver
         $orderByRaw = 'CASE '.implode(' ', $clauses).' ELSE ? END';
 
         return self::visibleQuery($type)
+            ->when($type === 'services', fn ($query) => $query->with('category'))
             ->whereIn('id', $ids)
             ->orderByRaw($orderByRaw, $bindings)
             ->get();

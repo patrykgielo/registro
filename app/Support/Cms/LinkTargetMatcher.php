@@ -33,6 +33,7 @@ final class LinkTargetMatcher
         $ref = match (count($segments)) {
             1 => $this->single($segments[0], $organization),
             2 => $this->nested($segments[0], $segments[1], $organization),
+            3 => $this->rentalProduct($segments, $organization),
             default => null,
         };
 
@@ -61,10 +62,27 @@ final class LinkTargetMatcher
     {
         return match ($first) {
             'wypozyczalnia' => $this->id(RentalCategory::class, $slug, LinkRef::RENTAL_CATEGORY, $organization),
+            // Looked up by slug whatever the item's type; the round trip in match() is what keeps this
+            // honest: a RENTAL item resolves to /wypozyczalnia/..., not /uslugi/..., so an old
+            // /uslugi/{rental} address (a 404 since offer phase 3) is never turned into a pointer.
             'uslugi' => $this->id(Service::class, $slug, LinkRef::PRODUCT, $organization),
             'promocje' => $this->id(Promotion::class, $slug, LinkRef::PROMOTION, $organization),
             default => null,
         };
+    }
+
+    /**
+     * `/wypozyczalnia/{kategoria}/{produkt}` and `/wypozyczalnia/produkt/{produkt}`: a rental product.
+     * Only the product slug is looked up; whether the category segment is the right one is decided by
+     * the round trip in match() (the pointer must resolve to this very path).
+     *
+     * @param  array<int, string>  $segments
+     */
+    private function rentalProduct(array $segments, Organization $organization): ?LinkRef
+    {
+        return $segments[0] === 'wypozyczalnia'
+            ? $this->id(Service::class, $segments[2], LinkRef::PRODUCT, $organization)
+            : null;
     }
 
     /**

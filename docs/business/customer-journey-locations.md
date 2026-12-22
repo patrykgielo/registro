@@ -40,7 +40,7 @@ flowchart TD
     AVAIL -- Nie --> ELSEWHERE["Dostępne też w: Gdańsk (2 szt.)\nlink przełącza oddział"]
     ELSEWHERE --> SWITCH
 
-    AVAIL -- Tak --> PRODUCT["/uslugi/{service:slug}\nKalendarz dostępności TEGO oddziału"]
+    AVAIL -- Tak --> PRODUCT["/wypozyczalnia/{kategoria}/{produkt}\nKalendarz dostępności TEGO oddziału"]
     PRODUCT --> DATES["Wybór zakresu dat"]
     DATES --> CART["Dodanie do koszyka"]
 

@@ -871,3 +871,13 @@ element NIE renderuje się, nigdy `#` i nigdy 500. Brak FK do celu (polimorficzn
 `organization_id` + `withoutGlobalScope('organization')`** — scope modelu nie działa w konsoli/kolejce. Na MySQL kolumna
 JSON zwraca klucze w innej kolejności niż zapisano (`id` przed `type`): asercje na tablicy ze wskazaniem = `assertEquals`.
 Opis: `app/docs/features/oferta-na-stronie/linki-i-menu.md`.
+
+## `Service::publicUrl()` — jedyny budowniczy adresu pozycji (oferta, faza 3, 2026-12-22)
+
+**Problem:** adres produktu budowany `route('service.show', …)` w 9 miejscach; po zmianie adresu produktów wypożyczalni (zawiera
+slug kategorii) każde z nich trzeba było znaleźć ręcznie. **Rozwiązanie:** `$service->publicUrl($absolute = true)` decyduje po
+`service_type` pozycji (nie po `booking_type` tenanta). **Zapobieganie:** nowy link do produktu = `publicUrl()`; lista kafelków/linków
+= `->with('category')` (poza `LinkResolver`/mapą strony, gdzie scope tenanta jest wyłączony jawnie:
+`with(['category' => fn ($q) => $q->withoutGlobalScope('organization')])`). Zmiana `rental_category_id` albo sluga kategorii zmienia
+adres → `LinkTargetObserver` czyści cache menu (obie kolumny są obserwowane). Slug kategorii `produkt` jest zarezerwowany
+(`RentalCategory::storableSlug()`).

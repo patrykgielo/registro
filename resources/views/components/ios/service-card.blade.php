@@ -30,7 +30,7 @@
         $isRental = $service->service_type === ServiceType::ItemRental;
         $price = $isRental ? $service->price_per_day : ($service->price_from ?? $service->price);
         $duration = $isRental ? null : $service->duration_minutes;
-        $url = route('service.show', $service->slug ?? $service->id);
+        $url = $service->publicUrl();
         $icon = $service->icon ?? ($isRental ? 'cube' : 'sparkles');
 
         // Seller's own pick ("Polecane"). No ratings or booking counters are rendered:
