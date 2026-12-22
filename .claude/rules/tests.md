@@ -277,7 +277,14 @@ To prawda i to **nieistotne**. Właściwe kryterium nie brzmi „czy zmieniam sc
 
 Znane w tym repo: cytowanie identyfikatorów, kolejność kluczy JSON, typ wyniku `SUM()`
 (MySQL oddaje string), wiele `NULL` w UNIQUE, `ONLY_FULL_GROUP_BY`, niejawny COMMIT przy DDL,
-brak egzekwowania FK przy `DROP TABLE` na SQLite. Cztery z nich kosztowały już wdrożenie.
+brak egzekwowania FK przy `DROP TABLE` na SQLite, **kolejność wierszy bez `ORDER BY`**
+(SQLite: kolejność wstawienia; MySQL: kolejność indeksu użytego przez `whereIn`). Cztery z nich
+kosztowały już wdrożenie.
+
+**2026-12-22, PR #331:** oba naraz — test z `'from "services"'` i lista wskazówek kategorii w
+kolejności zwróconej przez silnik. Lokalnie zielono na SQLite, w CI (MySQL) 2 czerwone po 11 min.
+Gdy kolejność wyniku widzi użytkownik, ustal ją w kodzie (tu: kolejność wyboru), nie w teście.
+Przed pushem: `--filter` zmienionych testów na jednorazowym `mysql:8.0` w izolowanej sieci.
 
 **Kolejność kluczy JSON:** MySQL oddaje kolumnę JSON z kluczami posortowanymi (krótszy klucz pierwszy,
 potem bajtowo) i ze spacją po `:`/`,`; SQLite oddaje tekst bez zmian. Asercję na tablicy asocjacyjnej

@@ -380,7 +380,12 @@ final class ContentGridDiagnostics
         $categories = RentalCategory::query()
             ->where('organization_id', $organization->id)
             ->whereIn('id', $criteria->categoryIds)
-            ->get(['id', 'name', 'is_active']);
+            ->get(['id', 'name', 'is_active'])
+            // Hints follow the order the owner picked the categories in. Without this the
+            // order is whatever the engine returns: insertion order on SQLite, index order
+            // on MySQL — the same page would list them differently per environment.
+            ->sortBy(fn (RentalCategory $category): int|false => array_search($category->id, $criteria->categoryIds))
+            ->values();
 
         $visibleCounts = ServiceGridQuery::base($organization)
             ->whereIn('services.rental_category_id', $categories->pluck('id')->all())

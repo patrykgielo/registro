@@ -298,7 +298,8 @@ class ContentGridDiagnosisPlacementTest extends TestCase
         $service = new ContentGridDiagnostics;
         $poisoned = true;
         DB::listen(function ($query) use (&$poisoned): void {
-            if ($poisoned && str_contains($query->sql, 'from "services"')) {
+            // Both quote styles: SQLite quotes identifiers with ", MySQL with ` (tests.md).
+            if ($poisoned && preg_match('/from [`"]services[`"]/', $query->sql) === 1) {
                 throw new \RuntimeException('database went away');
             }
         });
