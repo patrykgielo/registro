@@ -4,7 +4,7 @@ Jak właściciel firmy pokazuje ofertę na stronie: bloki CMS z produktami, link
 karta produktu, zaufanie, rekomendacje i promocje. Opis biznesowy (pl/en):
 [`docs/business/oferta-na-stronie.md`](../../../../docs/business/oferta-na-stronie.md).
 
-**Status:** 🟢 Fazy 0–2 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21); na UAT jeszcze nie ma — czekają w paczce na najbliższy tag rc. Fazy 3–9 zaplanowane. Źródło: konfiguracja strony
+**Status:** 🟢 Fazy 0–3 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21; #334 — 2026-12-22); na UAT jeszcze nie ma — czekają w paczce na najbliższy tag rc. Fazy 4–9 zaplanowane. Źródło: konfiguracja strony
 głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożyczalni
 (`astro-figma-prototype/design/claude/`, październik 2026).
 
@@ -15,7 +15,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 0 | [faza-0-poprawki.md](faza-0-poprawki.md) | kolumny bloków, podobne z kategorii, bloki widoczne od razu, mapa strony, uczciwe oznaczenia kart (UOKiK), ścieżki względne w przyciskach, JSON-LD produktu | ✅ zmergowana 2026-12-20 ([PR #323](https://github.com/patrykgielo/registro/pull/323)) |
 | 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | ✅ zmergowana 2026-12-20 ([PR #324](https://github.com/patrykgielo/registro/pull/324)); usprawnienia 1.9 i 1.10 przeniesione do Fazy 9 (wydajność); usterka 1.11 (podpowiedzi o danych za nisko) naprawiona 2026-12-22 — wynik na górze bloku, wskazówki przy polach |
 | 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) · [linki-i-menu.md](linki-i-menu.md) | pole linku z autosugestią (wskazanie `{type,id}` rozwiązywane przy renderze), pozycje menu typu link, komenda `cms:relativize-links`; 2026-12-21: menu jako drzewo (2.6, nagłówek i stopka, 2 poziomy, strony w drzewie) i jedno pole linku z opisem celu (2.7) | ✅ zmergowana 2026-12-21 ([PR #327](https://github.com/patrykgielo/registro/pull/327)); opis techniczny: [linki-i-menu.md](linki-i-menu.md) |
-| 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta; adresy produktów `/wypozyczalnia/{kategoria}/{produkt}` (bez przekierowań — decyzja 2026-12-22) | ✅ zaimplementowana, czeka na merge |
+| 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta; adresy produktów `/wypozyczalnia/{kategoria}/{produkt}` (bez przekierowań — decyzja 2026-12-22) | ✅ zmergowana 2026-12-22 ([PR #334](https://github.com/patrykgielo/registro/pull/334)) |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), blok kafli, rzędy kategorii, strona kategorii | 🔵 zaplanowana |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | 🔵 zaplanowana |
 | 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 zaplanowana |
@@ -90,3 +90,12 @@ z podzadaniami „N.M …").
   poprawki (serwer, potem interfejs, kolejno) → security review (3 niskie poprawione, 1 przyjęty)
   → ponowne code review: zatwierdzone. Sprawdzone w przeglądarce: dodanie kategorii, podmenu
   strzałkami, zapis, rozwijana lista w nagłówku sklepu obsługiwana klawiaturą.
+- **Faza 3** — [PR #334](https://github.com/patrykgielo/registro/pull/334), zmergowana 2026-12-22 (`8007aaf`).
+  Decyzja właściciela: produkty wypożyczalni pod `/wypozyczalnia/{kategoria}/{produkt}`, bez
+  przekierowań ze starych adresów. Specyfikacja jako pierwszy commit → implementacja → code review
+  (bez blokerów; 5 poprawek: adres przy kategorii innej firmy, rezerwacja slugu `produkt` przy
+  edycji, dokumentacja, testy liczby zapytań) → security review (bez krytycznych/wysokich/średnich;
+  1 niski — kategoria innej firmy przy podmienionym formularzu) → jedna runda poprawek (z etykietami
+  „Nazwa usługi" znalezionymi w przeglądarce) → ponowne code review: bez blokerów. Sprawdzone
+  w przeglądarce na kopii bazy: nowe adresy, 404 dla starych, okruszki, JSON-LD, mapa strony, panel.
+  Po wdrożeniu: `npm run build` (zmieniony skrypt śledzenia).

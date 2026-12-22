@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), faza 2 WDROŻONA w kodzie (z tym samym wydaniem), fazy 3–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 WDROŻONE w kodzie (z tym samym wydaniem), fazy 4–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -93,7 +93,7 @@ menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten pr
 
 ## 3. Nazewnictwo dopasowane do branży
 
-> **Status: W REALIZACJI (Faza 3).**
+> **Status: WDROŻONE (Faza 3)** — dostępne z najbliższym wydaniem.
 
 W wypożyczalni wszędzie, gdzie mowa o ofercie, widzisz **„Produkty"**, w firmie usługowej —
 **„Usługi"**, w firmie łączącej oba modele — nazwę obejmującą oba. Dotyczy panelu, wyboru typu

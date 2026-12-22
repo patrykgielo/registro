@@ -1,6 +1,6 @@
 # Faza 3 — Nazewnictwo per branża (Produkty / Usługi) i adresy
 
-**Status:** ✅ zaimplementowana (2026-12-22, gałąź `feature/offer-phase3-terminology-urls`) — sekcja „Implementacja” na końcu.
+**Status:** ✅ zmergowana 2026-12-22 ([PR #334](https://github.com/patrykgielo/registro/pull/334), `8007aaf`); na UAT jeszcze nie ma — czeka w paczce na najbliższy tag rc. Sekcja „Implementacja” na końcu.
 Decyzja właściciela o adresach zapadła 2026-12-22 — sekcja „Decyzje".
 
 ## Cel biznesowy
