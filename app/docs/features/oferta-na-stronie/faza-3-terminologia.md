@@ -28,6 +28,10 @@ autonomii, z uzasadnieniem.
 | D9 | Źródło terminologii | nowe `App\Support\Terminology` na podstawie `organizations.booking_type`; `Organization::term()` / `Industry::terminology()` (oparte na `industry`, nieużywane) bez zmian | panel już przełącza się po `booking_type` (`usesRentalTerminology()`); dwa źródła byłyby sprzeczne |
 | D10 | Linki „przeglądaj ofertę" (koszyk, zamówienia, potwierdzenie) | wypożyczalnia → `/wypozyczalnia`; usługi i firma mieszana → `/uslugi` | `/uslugi` w firmie mieszanej pokazuje oba typy |
 
+Uwaga do D7: nazwa nieaktywnej kategorii **zostaje widoczna** na stronie produktu jako zwykły tekst w okruszku (bez linku, bez wpisu
+w JSON-LD). To zamierzone — produkt jest nadal dostępny i jego okruszek ma mówić, gdzie leży; ukrycie samej nazwy to ta sama
+decyzja o widoczności, której D7 świadomie nie rusza.
+
 ## Stan przed zmianą (zmierzony 2026-12-22 na `develop` @ dd0798d)
 
 - Trasy: `/uslugi` (`services.index`), `/uslugi/{service:slug}` (`service.show`) — obsługuje oba
@@ -103,14 +107,16 @@ Wołający (wszystkie przez `publicUrl()`): `ServiceController` (JSON-LD `url` +
 ### Trasy (`routes/web.php:142-157`, grupa z `throttle:60,1`, przed catch-all `/{slug}`)
 | Trasa | Nazwa | Akcja |
 |---|---|---|
-| `/wypozyczalnia/produkt/{service:slug}` | `rental.product.uncategorised` | `ServiceController::showUncategorisedRentalProduct` — 404, gdy pozycja ma kategorię albo nie jest produktem wypożyczalni |
+| `/wypozyczalnia/produkt/{service:slug}` | `rental.product.uncategorised` | `ServiceController::showUncategorisedRentalProduct` — 404, gdy `Service::publicCategory()` nie jest `null` (pozycja ma kategorię rozwiązującą się w tym tenancie) albo nie jest produktem wypożyczalni |
 | `/wypozyczalnia/{category:slug}/{service:slug}` | `rental.product` | `ServiceController::showRentalProduct` — `{service}` wiązany **przez** `RentalCategory::services()` |
 | `/uslugi/{service:slug}` | `service.show` | `ServiceController::show` — `abort_if` produkt wypożyczalni (D3) |
 
 Kolejność ma znaczenie: literalny segment `produkt` przed `{category}/{service}` (stąd rezerwacja slugu, D6). Powiązanie
-zawężone to **automatyczne** zawężanie Laravela (`{service:slug}` pod `{category:slug}` → relacja `services()` od nazwy parametru
-w liczbie mnogiej) — `->scopeBindings()` w trasie jest jawnym potwierdzeniem, nie wymogiem; `RentalCategory::services()` ma
-`where service_type = item_rental`, więc usługa z terminem (nawet z zabłąkanym `rental_category_id`) też daje 404. Kategoria
+zawężone to zawężanie Laravela (`{service:slug}` pod `{category:slug}` → relacja `services()` od nazwy parametru w liczbie
+mnogiej); `->scopeBindings()` w trasie czyni je jawnym. Gdyby relacja zniknęła albo zmieniła nazwę, zawężenie **nie** wyłączy się po
+cichu: `scopeBindings()` rzuca wtedy `BadMethodCallException` (500) przy pierwszym żądaniu (sprawdzone mutacją: relacja przemianowana
+→ testy tras czerwone). `RentalCategory::services()` ma `where service_type = item_rental`, więc usługa z terminem (nawet
+z zabłąkanym `rental_category_id`) też daje 404. Kategoria
 nieaktywna **nie** blokuje trasy produktu (D7; `RentalController::showCategory` nadal ją blokuje dla własnej strony).
 Dodatkowy `abort_unless` na zgodność `rental_category_id` jest pasem bezpieczeństwa na wypadek zmiany tego powiązania.
 
@@ -119,26 +125,35 @@ to akcja formularza, nie strona; klient ani wyszukiwarka nigdy nie widzą jej ad
 bez żadnej korzyści (test: `RentalProductUrlTest::test_the_price_inquiry_post_still_accepts_a_rental_item`).
 
 ### Okruszki (3.4)
-`App\Support\Seo\ServiceBreadcrumbs` — jedna ścieżka dla widocznego `<nav>` i dla JSON-LD (`for()` / `listItems()`):
+`App\Support\Seo\ServiceBreadcrumbs` — jedna ścieżka dla widocznego `<nav>` i dla JSON-LD (`for()` buduje ścieżkę raz, `listItems($trail)` zamienia ją na węzły JSON-LD):
 produkt wypożyczalni Start → Wypożyczalnia → [Kategoria] → Produkt, usługa Start → Usługi → Usługa. Nieaktywna kategoria =
 tekst bez linku w HTML i **pominięta** w JSON-LD (element listy bez adresu jest niepoprawny). „Powiązane usługi”
 zostają w gałęzi usług z terminem; gałąź wypożyczalni używa `related_products` (sprawdzone).
 
 ### Slug `produkt` (D6)
-`RentalCategory::RESERVED_SLUG` + `storableSlug()` (`app/Models/RentalCategory.php:21,53`). Panel: reguła w
-`RentalCategoryResource` (bez rozróżniania wielkości liter), auto-slug z nazwy „Produkt” daje `produkt-kategoria`. Model:
-hak `creating` dopisuje `-kategoria` także dla jawnie podanego `produkt` (seedery, tinker). Import katalogu
+`RentalCategory::RESERVED_SLUG` + `storableSlug()` (`app/Models/RentalCategory.php`, porównanie bez rozróżniania wielkości liter).
+Panel: reguła w `RentalCategoryResource` (też bez rozróżniania wielkości liter), auto-slug z nazwy „Produkt” daje `produkt-kategoria`.
+Model: `creating` (slug wygenerowany z nazwy) i `saving` (każda zmiana sluga, także przy edycji istniejącej kategorii) dopisują
+`-kategoria` także dla jawnie podanego `produkt` / `Produkt` (seedery, tinker). Import katalogu
 (`ImportCatalog::resolveCategory/countPlan`) szuka i tworzy po slugu **zapisanym**, a pamięta po slugu **z paczki** — kolejny
 import tej samej kategorii znajduje ją zamiast tworzyć duplikat. `Page::RESERVED_SLUGS` + `wypozyczalnia` (strona o tym
 slugu i tak była przysłonięta trasą; teraz panel jej nie przyjmie — **istniejąca** strona-zaślepka o tym slugu przestanie
 przechodzić walidację przy następnej edycji).
 
+**Istniejące wiersze nie są migrowane.** Kategoria, która już ma slug `produkt` (zapisana przed wprowadzeniem reguły), zachowuje go,
+dopóki ktoś nie zmieni sluga — nic nie przepisuje zapisanego adresu za plecami operatora (`saving` rusza tylko zmieniony slug).
+Do tego czasu trasa produktu bez kategorii ma pierwszeństwo, więc strony produktów z tej kategorii odpowiadają 404, a panel nie
+zapisze tej kategorii, dopóki slug nie zostanie zmieniony. Krok dla operatora: otworzyć taką kategorię i podać inny slug.
+Sprawdzenie (2026-12-22, kopia bazy podglądu, tylko odczyt): 0 z 9 kategorii ma slug `produkt`; 0 produktów wskazuje kategorię
+obcej organizacji.
+
 ### Terminologia (3.1-3.3)
 `App\Support\Terminology` (`app/Support/Terminology.php`): `forOrganization()` / `forBookingType()` / `forCurrentTenant()`;
 warianty `product` (`item_rental`) / `service` (`time_slot`, brak tenanta, nieznany typ) / `offer` (`both`). API: `panelSingular()`,
 `panelPlural()`, `cmsPlural()`, `orderItem()`, `browseLabel()`, `cartEmptyText()`, `catalogueRoute()`/`catalogueUrl()`,
-`navigationGroup()`/`navigationSort()`. Teksty: `lang/{pl,en}/terminology.php` (klucze `panel.singular|plural.*`,
-`cms.plural.*`, `order_item.*`, `browse.*`, `cart_empty.*`, każdy z `product|service|offer`); `match` w klasie wypisuje
+`navigationGroup()`/`navigationSort()` oraz (runda poprawek) etykiety formularza i tabeli: `nameLabel()`, `typeLabel()`, `typeLockedHint()`,
+`iconLabel()`, `iconHint()`, `featuresBlockLabel()`, `featuresBlockInfo()`, `featuresHeading()`. Teksty: `lang/{pl,en}/terminology.php` (klucze `panel.singular|plural.*`,
+`cms.plural.*`, `order_item.*`, `browse.*`, `cart_empty.*`, `form.*`, każdy z `product|service|offer`); `match` w klasie wypisuje
 każdy klucz dosłownie — test pokrycia kluczy nie zweryfikuje klucza składanego ze zmiennej.
 Podłączone: `ServiceResource` (etykiety, grupa, sort; firma mieszana: „Oferta”/„Pozycja oferty”, grupa `content`, sort 1),
 `ContentGridResolver::availableContentTypes` („Produkty i usługi” dla `both`), `OrderItemsRelationManager`. Usunięte:
@@ -171,3 +186,32 @@ Nowe: `Feature/Rental/RentalProductUrlTest` (trasy, 404-ki, okruszki HTML i JSON
 `ContentGridResolverTest`) i wszystkie testy z adresem produktu wypożyczalni. Każdy nowy test falsyfikowany mutacją kodu
 (trasa bez powiązania zawężonego, brak `abort_if`, brak `with('category')` w 5 miejscach, obserwator bez `rental_category_id`,
 matcher bez 3 segmentów, brak sufiksu sluga, importer bez sufiksu, okruszek z linkiem do nieaktywnej kategorii).
+
+### Runda poprawek po przeglądzie kodu i bezpieczeństwa (2026-12-22)
+
+Decyzje z tabeli bez zmian; poprawiono wykonanie.
+
+| Co | Zmiana | Dlaczego |
+|---|---|---|
+| Kategoria obcego tenanta | `Service`: strażnik `rental_category_id` także przy `creating` (`assertCategoryBelongsToOrganization`, porównanie jako `int`); `ServiceResource`: reguła `Rule::exists('rental_categories','id')->where('organization_id', tenant ?? -1)` na polu kategorii; `LinkResolver::loadProducts`: kategoria dociągana z jawnym `where rental_categories.organization_id` (jak `SitemapBuilder`) | slug obcej kategorii wchodził do adresu publicznego; opcje selecta były zawężone, ale zgłoszone `id` nie było sprawdzane |
+| Jeden adres i jedna trasa | `Service::publicCategory()` = kategoria, która należy do adresu (rental + `rental_category_id` + ta sama organizacja), inaczej `null`; używają jej `publicUrl()`, `ServiceBreadcrumbs` i `showUncategorisedRentalProduct` | wiersz sprzed strażnika z obcą kategorią: `publicUrl()` dawał `/wypozyczalnia/produkt/x`, a trasa odrzucała go (`rental_category_id !== null`) — strona linkowała pod adres, który odpowiadał 404 |
+| Slug `produkt` | patrz „Slug `produkt`” wyżej: `saving`, porównanie bez wielkości liter, wiersze istniejące nie są migrowane | `update` omijał strażnika, `Produkt` go przechodził |
+| Etykiety | `Terminology::form.*` (`nameLabel()`… `featuresHeading()`), podłączone w `ServiceResource` (kolumna i pole nazwy, typ + podpowiedź, ikona + podpowiedź, blok „cechy” w kreatorze treści z domyślnym nagłówkiem); zostają „usługa” teksty tylko dla usług z terminem (cena, czas trwania, „Co zawiera usługa” w zakładce Treść) i „Opis produktu” (ogólna etykieta sekcji, przypięta testami układu) | czysta wypożyczalnia widziała „Nazwa usługi” w kolumnie i polu |
+| Mapa strony | `SitemapCacheObserver` dopięty do `Service` i `RentalCategory`; `saved` czyści cache tylko po zmianie `slug`/`is_active`/`published_at`/`rental_category_id`/`service_type` (produkt) albo `slug`/`is_active` (kategoria), `created`/`deleted` zawsze | adres produktu zależy od sluga kategorii, a mapa żyje w cache godzinę |
+| Drobiazgi | `publicUrl()` bez sluga (kolumna nullable) wraca do `id` jak dawna karta (adres 404, ale lista się renderuje); usunięty przestarzały akapit „Known narrow gap” i martwe statyczne `$navigationGroup`/`$navigationSort` w `ServiceResource` (Filament czyta je tylko przez `getNavigationGroup()`/`getNavigationSort()`, nadpisane); JSON-LD dostaje gotowe okruszki (`listItems($trail)`) zamiast liczyć je drugi raz | |
+
+Testy dodane w tej rundzie: `Rental/RentalCategoryTenantGuardTest` (zapis create/update, wiersz sprzed strażnika: `publicUrl()`,
+trasa, okruszki, lista, `LinkResolver`, matcher, mapa strony, JSON-LD, brak sluga), `Filament/ServiceFormForeignCategoryTest`
+(panel: obca i nieistniejąca kategoria odrzucone, własna i brak przechodzą), `Seo/SitemapCacheInvalidationTest`,
+`Filament/ServiceResourceTenantWordingTest` (kolumna i pola dla trzech `booking_type`, pl i en), `Filament/ServiceResourceListQueryCountTest`;
+rozszerzone: `RentalCategoryReservedSlugTest` (update, wielkość liter, wiersz istniejący), `RentalProductLinksQueryCountTest`
+(krok wyboru usługi w kreatorze rezerwacji, menu z wieloma linkami do produktów). Test „3 segmenty, produkt dobry, kategoria zła →
+`null`” już istniał (`RentalProductLinkTargetsTest::test_the_matcher_refuses_a_path_that_would_not_resolve_back_to_itself`).
+Mutacje nowych strażników (harness `p3fix-mut.py`): strażnik bez `creating`, `publicCategory()` bez sprawdzenia
+organizacji, trasa „bez kategorii” ze starą regułą, porównanie sluga z uwzględnieniem wielkości liter, `saving` usunięty, obserwator
+niepodpięty do `Service`/`RentalCategory`, `rental_category_id` poza obserwowanymi, brak `created`, kolumna z powrotem na sztywno,
+brak `with('category')` w tabeli / kreatorze / `LinkResolver`, `publicUrl()` bez zapasowego `id` — każda czerwona (usunięcie samego
+`where` z `LinkResolver` zostaje zielone z założenia: `publicCategory()` jest drugą warstwą tego samego zabezpieczenia; to samo dotyczy
+reguły `Rule::exists` na polu kategorii — Select z relacją i `preload()` już sam odrzuca identyfikator spoza swoich, zawężonych do
+tenanta opcji, więc test panelu zostaje zielony także bez tej reguły. Reguła przypina sprawdzenie do organizacji jawnie, niezależnie
+od ambientowego scope'u, i jest zamierzoną nadmiarowością).

@@ -117,6 +117,86 @@ final class Terminology
         };
     }
 
+    /** Panel form + table: the item's name field / column ("Nazwa produktu" / "Nazwa usługi" / "Nazwa pozycji"). */
+    public function nameLabel(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.name.product'),
+            self::OFFER => __('terminology.form.name.offer'),
+            default => __('terminology.form.name.service'),
+        };
+    }
+
+    /** Panel form: the type select ("Typ produktu" / "Typ usługi" / "Typ pozycji"). */
+    public function typeLabel(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.type.product'),
+            self::OFFER => __('terminology.form.type.offer'),
+            default => __('terminology.form.type.service'),
+        };
+    }
+
+    /** Panel form: helper under the type select (it cannot be changed after creation). */
+    public function typeLockedHint(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.type_locked.product'),
+            self::OFFER => __('terminology.form.type_locked.offer'),
+            default => __('terminology.form.type_locked.service'),
+        };
+    }
+
+    /** Panel form: the icon select. */
+    public function iconLabel(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.icon.product'),
+            self::OFFER => __('terminology.form.icon.offer'),
+            default => __('terminology.form.icon.service'),
+        };
+    }
+
+    /** Panel form: helper under the icon select. */
+    public function iconHint(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.icon_hint.product'),
+            self::OFFER => __('terminology.form.icon_hint.offer'),
+            default => __('terminology.form.icon_hint.service'),
+        };
+    }
+
+    /** Panel form, content builder: the automatic "what is included" block's picker label. */
+    public function featuresBlockLabel(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.features_block.product'),
+            self::OFFER => __('terminology.form.features_block.offer'),
+            default => __('terminology.form.features_block.service'),
+        };
+    }
+
+    /** Panel form, content builder: the explanation inside that block. */
+    public function featuresBlockInfo(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.features_block_info.product'),
+            self::OFFER => __('terminology.form.features_block_info.offer'),
+            default => __('terminology.form.features_block_info.service'),
+        };
+    }
+
+    /** Default heading of that block on the public page ("Co zawiera produkt" / "usługa" / "pozycja"). */
+    public function featuresHeading(): string
+    {
+        return match ($this->variant) {
+            self::PRODUCT => __('terminology.form.features_heading.product'),
+            self::OFFER => __('terminology.form.features_heading.offer'),
+            default => __('terminology.form.features_heading.service'),
+        };
+    }
+
     /**
      * Where "browse the offer" leads (D10): a rental business has its own catalogue; for services and
      * for a mixed business `/uslugi` is the listing that shows everything it sells.

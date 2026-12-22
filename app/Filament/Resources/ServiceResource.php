@@ -31,6 +31,8 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use UnitEnum;
 
 class ServiceResource extends BaseResource
@@ -40,10 +42,6 @@ class ServiceResource extends BaseResource
     protected static ?string $module = 'services';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWrenchScrewdriver;
-
-    protected static string|UnitEnum|null $navigationGroup = 'content';
-
-    protected static ?int $navigationSort = 1;
 
     /** `excerpt` limit: the field's maxLength and the "N / 500" counter below it read the same number. */
     private const EXCERPT_MAX_LENGTH = 500;
@@ -59,14 +57,9 @@ class ServiceResource extends BaseResource
      *  - both        -> "Oferta" / "Pozycja oferty", under "Treść": one word that is true for a
      *                   rental item and a time-slot service sitting in the same list.
      *
-     * Known narrow gap: a tenant with booking_type = 'item_rental' but
-     * industry left null (reachable only via a manual super-admin edit in
-     * /platform, never through normal onboarding — Industry::EquipmentRental's
-     * defaultModules() always includes 'services') has the 'services' module
-     * disabled by Organization::MODULE_DEFAULTS['item_rental'], so this
-     * resource — while correctly labeled "Produkt" if visited directly —
-     * never registers in the sidebar for that tenant shape. Not fixed here;
-     * out of scope for this label/grouping change.
+     * The same word is used for every label that names the item (form fields, the table's name column,
+     * the "what is included" block) - see the `form.*` keys of `lang/{pl,en}/terminology.php`. A label
+     * that is only shown for ONE type (time-slot price / duration, rental units) names that type.
      */
     public static function getModelLabel(): string
     {
@@ -103,18 +96,18 @@ class ServiceResource extends BaseResource
                                 Section::make('Podstawowe informacje')
                                     ->schema([
                                         Forms\Components\Select::make('service_type')
-                                            ->label('Typ usługi')
+                                            ->label(Terminology::forCurrentTenant()->typeLabel())
                                             ->options(ServiceType::class)
                                             ->required()
                                             ->default(ServiceType::TimeSlot)
                                             ->live()
                                             ->disabled(fn (?Model $record): bool => $record !== null)
                                             ->dehydrated()
-                                            ->helperText('Typ usługi nie może być zmieniony po utworzeniu')
+                                            ->helperText(Terminology::forCurrentTenant()->typeLockedHint())
                                             ->columnSpanFull(),
 
                                         Forms\Components\TextInput::make('name')
-                                            ->label('Nazwa usługi')
+                                            ->label(Terminology::forCurrentTenant()->nameLabel())
                                             ->required()
                                             ->maxLength(255)
                                             ->live(onBlur: true)
@@ -140,11 +133,11 @@ class ServiceResource extends BaseResource
                                                 : 'Adres strony. Zmiana nazwy nie zmienia adresu — zmień go tutaj ręcznie, jeśli chcesz.'),
 
                                         Forms\Components\Select::make('icon')
-                                            ->label('Ikona usługi')
+                                            ->label(Terminology::forCurrentTenant()->iconLabel())
                                             ->options(fn () => self::getHeroiconOptions())
                                             ->searchable()
                                             ->default('sparkles')
-                                            ->helperText('Ikona wyświetlana na karcie usługi'),
+                                            ->helperText(Terminology::forCurrentTenant()->iconHint()),
 
                                         // MUST stay here (always visible): it dehydrates for EVERY type (a rental create writes the
                                         // default 60 - pinned by test_c3_known_gap_a_rental_create_writes_duration_minutes_60) and Filament
@@ -389,7 +382,15 @@ class ServiceResource extends BaseResource
                                             ->label('Kategoria')
                                             ->relationship('category', 'name')
                                             ->searchable()
-                                            ->preload(),
+                                            ->preload()
+                                            // Another organization's category would put ITS slug into this tenant's public address,
+                                            // and Livewire state can be tampered with. Filament's own `in` check against the
+                                            // (tenant-scoped) options already rejects such an id today; this rule pins the check to the
+                                            // organization explicitly, independent of the ambient scope. No tenant -> -1 -> nothing is valid.
+                                            ->rules([
+                                                fn (): Exists => Rule::exists('rental_categories', 'id')
+                                                    ->where('organization_id', TenantFeature::currentTenant()?->id ?? -1),
+                                            ]),
 
                                         Forms\Components\TextInput::make('brand')
                                             ->label('Marka / producent')
@@ -561,15 +562,15 @@ class ServiceResource extends BaseResource
                                             ->blocks(BuilderBlockSummary::apply([
                                                 ...BuilderBlocks::allBlocks('services'),
                                                 Forms\Components\Builder\Block::make('service_features')
-                                                    ->label('Cechy usługi (automatyczne)')
+                                                    ->label(Terminology::forCurrentTenant()->featuresBlockLabel())
                                                     ->icon('heroicon-o-check-badge')
                                                     ->schema([
                                                         Forms\Components\Placeholder::make('info')
-                                                            ->content('Automatycznie wyświetla listę "Co zawiera usługa" z danych tej usługi.'),
+                                                            ->content(Terminology::forCurrentTenant()->featuresBlockInfo()),
 
                                                         Forms\Components\TextInput::make('heading')
                                                             ->label('Nagłówek')
-                                                            ->default('Co zawiera usługa'),
+                                                            ->default(Terminology::forCurrentTenant()->featuresHeading()),
 
                                                         Forms\Components\Select::make('layout')
                                                             ->label('Układ')
@@ -654,7 +655,7 @@ class ServiceResource extends BaseResource
             ->modifyQueryUsing(fn ($query) => $query->with('category'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Nazwa usługi')
+                    ->label(Terminology::forCurrentTenant()->nameLabel())
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),

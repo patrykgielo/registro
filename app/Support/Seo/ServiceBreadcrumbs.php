@@ -29,7 +29,7 @@ final class ServiceBreadcrumbs
         if ($service->service_type?->isRental()) {
             $trail[] = ['name' => __('rentals.title'), 'url' => route('rental.index')];
 
-            $category = $service->rental_category_id !== null ? $service->category : null;
+            $category = $service->publicCategory();
 
             if ($category !== null) {
                 $trail[] = [
@@ -48,14 +48,16 @@ final class ServiceBreadcrumbs
 
     /**
      * The JSON-LD BreadcrumbList node list: positions are consecutive, unreachable entries skipped.
+     * Takes the trail {@see self::for()} already built, so the page computes it once.
      *
+     * @param  array<int, array{name: string, url: ?string}>  $trail
      * @return array<int, array{'@type': string, position: int, name: string, item: string}>
      */
-    public static function listItems(Service $service): array
+    public static function listItems(array $trail): array
     {
         $items = [];
 
-        foreach (self::for($service) as $crumb) {
+        foreach ($trail as $crumb) {
             if ($crumb['url'] === null) {
                 continue;
             }

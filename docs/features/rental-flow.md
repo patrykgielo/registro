@@ -22,7 +22,11 @@ Routes are protected by `ResolveTenant` + `throttle:60,1`. Cart actions addition
 |-----|-------------------|---------|
 | `/wypozyczalnia` | `RentalController::index()` | Category grid + up to 6 featured items |
 | `/wypozyczalnia/{category:slug}` | `RentalController::showCategory()` | Category page with item grid |
-| `/uslugi/{service:slug}` | `ServiceController::show()` | Individual product page |
+| `/wypozyczalnia/{category:slug}/{service:slug}` | `ServiceController::showRentalProduct()` | Individual product page (item with a category) |
+| `/wypozyczalnia/produkt/{service:slug}` | `ServiceController::showUncategorisedRentalProduct()` | Individual product page (item without a category) |
+
+A rental item has no page under `/uslugi/{slug}` (it answers 404; no redirect). Build the address with
+`Service::publicUrl()`, never by hand. Details: `app/docs/features/oferta-na-stronie/faza-3-terminologia.md`.
 
 **Catalogue page (`/wypozyczalnia`):**
 - Shows category grid
@@ -33,7 +37,7 @@ Routes are protected by `ResolveTenant` + `throttle:60,1`. Cart actions addition
 - Item grid via `<x-ios.service-card>` component
 - When `price_on_request = true`: card shows "Zapytaj o cenę" badge instead of price
 
-**Product page (`/uslugi/{service:slug}`):**
+**Product page (`/wypozyczalnia/{category:slug}/{service:slug}`, or `/wypozyczalnia/produkt/{service:slug}` without a category):**
 - 3-column layout for `ItemRental` services:
   - Left: product image, description, specifications
   - Right: sticky sidebar with pricing + Alpine.js availability calendar
@@ -50,7 +54,7 @@ flowchart TD
     START(["Klient wchodzi na stronę"])
     START --> CAT["/wypozyczalnia<br/>Katalog wypożyczalni"]
     CAT --> BROWSE["/wypozyczalnia/{category:slug}<br/>Przeglądanie kategorii"]
-    BROWSE --> PRODUCT["/uslugi/{service:slug}<br/>Strona produktu"]
+    BROWSE --> PRODUCT["/wypozyczalnia/{category:slug}/{service:slug}<br/>Strona produktu"]
 
     PRODUCT --> PIR{price_on_request?}
 

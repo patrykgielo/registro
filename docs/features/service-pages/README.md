@@ -201,7 +201,7 @@ private function buildServiceSchema(Service $service): string
             ],
         ],
         'serviceType' => 'Car Detailing',
-        'url' => route('service.show', $service),
+        'url' => $service->publicUrl(),
     ];
 
     // Add offers only for a positive price (0 = "no price", not "free"), never for price_on_request - see the Filament section
@@ -248,6 +248,11 @@ Route::get('/uslugi', [ServiceController::class, 'index'])->name('services.index
 Route::get('/uslugi/{service:slug}', [ServiceController::class, 'show'])->name('service.show');
 ```
 
+> Since offer phase 3 this route serves **time-slot services only**: a rental item lives at
+> `/wypozyczalnia/{category}/{product}` (`rental.product`) or `/wypozyczalnia/produkt/{product}`
+> (`rental.product.uncategorised`). Never build either address with `route(...)`: call
+> `$service->publicUrl()` (it picks the right one per item). See `app/docs/features/oferta-na-stronie/faza-3-terminologia.md`.
+
 **URL Examples**:
 - `/uslugi` - List all published services
 - `/uslugi/mycie-podstawowe` - Single service page
@@ -290,7 +295,7 @@ the product type is hidden, and Filament neither validates nor saves the fields 
 Tables\Actions\Action::make('preview')
     ->label('Podgląd')
     ->icon('heroicon-o-eye')
-    ->url(fn ($record) => route('service.show', $record->slug))
+    ->url(fn ($record) => $record->publicUrl())
     ->openUrlInNewTab()
     ->visible(fn ($record) => $record->published_at?->isPast()),
 ```
@@ -400,7 +405,7 @@ Service cards are rendered via `components/content-blocks/content-grid.blade.php
 @endelse
 
 <!-- AFTER (v0.3.0+) -->
-<a href="{{ route('service.show', $service) }}" class="btn btn-secondary">
+<a href="{{ $service->publicUrl() }}" class="btn btn-secondary">
     <svg><!-- eye icon --></svg>
     Zobacz Szczegóły
 </a>
@@ -477,7 +482,7 @@ Service cards are rendered via `components/content-blocks/content-grid.blade.php
 <meta property="og:title" content="{{ $service->meta_title ?? $service->name }}">
 <meta property="og:description" content="{{ $service->meta_description ?? $service->excerpt }}">
 <meta property="og:type" content="website">
-<meta property="og:url" content="{{ route('service.show', $service) }}">
+<meta property="og:url" content="{{ $service->publicUrl() }}">
 <meta property="og:image" content="{{ Storage::url($service->featured_image) }}">
 ```
 

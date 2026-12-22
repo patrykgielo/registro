@@ -18,8 +18,8 @@ The entire purchase path sits behind authentication — see
 
 | # | Route | Guard | Description |
 |---|-------|-------|-------------|
-| 1 | `GET /wypozyczalnia` or `GET /uslugi` | none | Catalogue (`RentalController`/`ServiceController`) |
-| 2 | `GET /wypozyczalnia/{category}/{product}` | none | Product page — availability calendar, "Add to cart" |
+| 1 | `GET /wypozyczalnia` (on a mixed business also `GET /uslugi`, which lists both kinds of item) | none | Catalogue (`RentalController`/`ServiceController`) |
+| 2 | `GET /wypozyczalnia/{category}/{product}` (a product without a category: `GET /wypozyczalnia/produkt/{product}`) | none | Product page — availability calendar, "Add to cart" |
 | 3 | `POST /koszyk/dodaj` (`cart.add`) | auth + tenant | Adds item + date range to cart |
 | 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Cart review; availability re-checked on every update |
 | 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Single-page checkout form. First load stamps `checkout_started_at`, fires `checkout.started` analytics event, pre-fills from user profile |

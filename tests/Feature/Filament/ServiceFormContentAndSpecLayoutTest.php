@@ -300,7 +300,7 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $this->assertSame('Blok tekstowy — Tekst', $builder->getBlock('text_block')->getLabel(['content' => '<p>Tekst</p>']));
         $this->assertSame('Call to Action — Zadzwoń do nas', $builder->getBlock('cta')->getLabel(['heading' => 'Zadzwoń do nas', 'button_text' => 'x']));
         $this->assertSame('Galeria — 2 zdjęcia', $builder->getBlock('gallery')->getLabel(['images' => ['a.jpg', 'b.jpg']]));
-        $this->assertSame('Cechy usługi (automatyczne) — Co zawiera usługa', $builder->getBlock('service_features')->getLabel(['heading' => 'Co zawiera usługa', 'layout' => 'grid']));
+        $this->assertSame('Cechy produktu (automatyczne) — Co zawiera usługa', $builder->getBlock('service_features')->getLabel(['heading' => 'Co zawiera usługa', 'layout' => 'grid']));
 
         // Empty data: the type alone, no dangling separator.
         $this->assertSame('Zdjęcie', $builder->getBlock('image')->getLabel([]));

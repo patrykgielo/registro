@@ -109,7 +109,9 @@ class ServiceController extends Controller
     /** `/wypozyczalnia/produkt/{produkt}`: a rental item that has no category. */
     public function showUncategorisedRentalProduct(Service $service)
     {
-        abort_unless($service->service_type === ServiceType::ItemRental && $service->rental_category_id === null, 404);
+        // "No category" means: none, or one that does not resolve for this tenant - the same rule
+        // Service::publicUrl() uses to choose this address (publicCategory()).
+        abort_unless($service->service_type === ServiceType::ItemRental && $service->publicCategory() === null, 404);
 
         return $this->render($service);
     }
@@ -142,14 +144,15 @@ class ServiceController extends Controller
 
         // Prepare Schema.org structured data
         $schemaService = $this->buildServiceSchema($service);
-        $schemaBreadcrumbs = $this->buildBreadcrumbSchema($service);
+        $breadcrumbs = ServiceBreadcrumbs::for($service);
+        $schemaBreadcrumbs = $this->buildBreadcrumbSchema($breadcrumbs);
 
         return view('services.show', [
             'service' => $service,
             'relatedServices' => $relatedServices,
             'schemaService' => $schemaService,
             'schemaBreadcrumbs' => $schemaBreadcrumbs,
-            'breadcrumbs' => ServiceBreadcrumbs::for($service),
+            'breadcrumbs' => $breadcrumbs,
             'pageType' => 'service',
             ...$this->rentalAvailabilityFor($service),
             ...MetaTagBuilder::forModel($service),
@@ -326,14 +329,16 @@ class ServiceController extends Controller
     }
 
     /**
-     * Build Schema.org BreadcrumbList structured data.
+     * Build Schema.org BreadcrumbList structured data from the trail the page already renders.
+     *
+     * @param  array<int, array{name: string, url: ?string}>  $breadcrumbs
      */
-    private function buildBreadcrumbSchema(Service $service): string
+    private function buildBreadcrumbSchema(array $breadcrumbs): string
     {
         $schema = [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
-            'itemListElement' => ServiceBreadcrumbs::listItems($service),
+            'itemListElement' => ServiceBreadcrumbs::listItems($breadcrumbs),
         ];
 
         return json_encode($schema, JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);

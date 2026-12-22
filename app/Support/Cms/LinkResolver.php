@@ -321,10 +321,13 @@ final class LinkResolver
 
         // `rental_category_id` + the category: a rental item's address contains the category slug
         // (Service::publicUrl()). Loaded in one extra query for all products, with the tenant guard
-        // off because the resolver runs outside a request (the organization is explicit above).
+        // off because the resolver runs outside a request - so the organization is spelled out here,
+        // exactly as SitemapBuilder does: another tenant's category must never reach an address.
         $products = $base()
-            ->with(['category' => fn ($category) => $category->withoutGlobalScope('organization')])
-            ->get(['id', 'name', 'slug', 'is_active', 'published_at', 'service_type', 'rental_category_id'])
+            ->with(['category' => fn ($category) => $category
+                ->withoutGlobalScope('organization')
+                ->where('rental_categories.organization_id', $organization->id)])
+            ->get(['id', 'organization_id', 'name', 'slug', 'is_active', 'published_at', 'service_type', 'rental_category_id'])
             ->keyBy('id');
         // The same gate as the product page and the sitemap, not a re-implementation of it.
         $visible = $base()->visibleOnSite()->pluck('services.id')->flip();

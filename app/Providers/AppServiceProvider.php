@@ -147,6 +147,9 @@ class AppServiceProvider extends ServiceProvider
         PageModel::observe(SitemapCacheObserver::class);
         Post::observe(SitemapCacheObserver::class);
         PortfolioItem::observe(SitemapCacheObserver::class);
+        // A rental product's sitemap URL contains its category's slug (offer phase 3).
+        \App\Models\Service::observe(SitemapCacheObserver::class);
+        \App\Models\RentalCategory::observe(SitemapCacheObserver::class);
         User::observe(UserObserver::class);
         // A menu entry can point at these: their address / visibility changes clear the cached menu.
         \App\Models\RentalCategory::observe(\App\Observers\LinkTargetObserver::class);

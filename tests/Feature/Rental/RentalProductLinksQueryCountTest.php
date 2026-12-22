@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Rental;
 
+use App\Models\MenuItem;
 use App\Models\Organization;
 use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
+use App\Support\Cms\LinkRef;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGrid\ServiceGridQuery;
 use App\Support\ContentGridResolver;
@@ -42,17 +44,21 @@ class RentalProductLinksQueryCountTest extends TestCase
         $this->org = Organization::factory()->equipmentRental()->create(['slug' => 'wyp', 'owner_id' => User::factory()]);
     }
 
-    /** Adds $count rental products, each in a category of its own. */
-    private function addProducts(int $count): void
+    /** Adds $count rental products, each in a category of its own. @return array<int, Service> */
+    private function addProducts(int $count, ?Organization $org = null): array
     {
+        $created = [];
+
         for ($i = 0; $i < $count; $i++) {
             $this->n++;
-            $category = RentalCategory::create(['organization_id' => $this->org->id, 'name' => "K{$this->n}", 'slug' => "k{$this->n}", 'is_active' => true]);
-            Service::factory()->itemRental()->create([
-                'organization_id' => $this->org->id, 'rental_category_id' => $category->id,
+            $category = RentalCategory::create(['organization_id' => ($org ?? $this->org)->id, 'name' => "K{$this->n}", 'slug' => "k{$this->n}", 'is_active' => true]);
+            $created[] = Service::factory()->itemRental()->create([
+                'organization_id' => ($org ?? $this->org)->id, 'rental_category_id' => $category->id,
                 'slug' => "p{$this->n}", 'name' => "P{$this->n}", 'is_active' => true, 'sort_order' => $this->n,
             ]);
         }
+
+        return $created;
     }
 
     private function queriesFor(callable $work): int
@@ -67,11 +73,11 @@ class RentalProductLinksQueryCountTest extends TestCase
         return $count;
     }
 
-    private function visit(string $path): int
+    private function visit(string $path, string $host = 'wyp'): int
     {
-        $this->get("http://wyp.registro.local{$path}")->assertOk(); // warm-up: tenant lookup, settings
+        $this->get("http://{$host}.registro.local{$path}")->assertOk(); // warm-up: tenant lookup, settings
 
-        return $this->queriesFor(fn () => $this->get("http://wyp.registro.local{$path}")->assertOk());
+        return $this->queriesFor(fn () => $this->get("http://{$host}.registro.local{$path}")->assertOk());
     }
 
     public function test_the_rental_index_does_not_query_a_category_per_tile(): void
@@ -136,6 +142,46 @@ class RentalProductLinksQueryCountTest extends TestCase
         $auto = fn () => ServiceGridQuery::resolve($criteria, $this->org)->each->publicUrl();
         $fewAuto = $this->queriesFor(fn () => ServiceGridQuery::resolve($criteria, $this->org)->take(2)->each->publicUrl());
         $this->assertSame($fewAuto, $this->queriesFor($auto), 'automatic mode');
+    }
+
+    public function test_the_booking_wizard_service_step_does_not_query_a_category_per_card(): void
+    {
+        // Step 1 lists every active item with the ios service card, which links through publicUrl().
+        $mix = Organization::factory()->create(['slug' => 'mix', 'booking_type' => 'both', 'owner_id' => User::factory()]);
+        $this->actingAs(User::factory()->create());
+
+        $this->addProducts(2, $mix);
+        $few = $this->visit('/booking/step/1', 'mix');
+        $this->addProducts(6, $mix);
+
+        $this->assertSame($few, $this->visit('/booking/step/1', 'mix'));
+    }
+
+    public function test_a_menu_with_many_rental_product_links_resolves_them_in_one_batch(): void
+    {
+        // The menu is cached per tenant: flush before EACH measured request or the second one is a cache hit.
+        $link = function (Service $product, int $position): void {
+            MenuItem::factory()->create([
+                'organization_id' => $this->org->id, 'label' => "Menu {$product->slug}", 'position' => $position,
+                'url' => $product->publicUrl(false), 'url_ref' => (new LinkRef('product', $product->id))->toArray(),
+            ]);
+        };
+        $measure = function (): int {
+            Cache::flush();
+
+            return $this->queriesFor(fn () => $this->get('http://wyp.registro.local/')->assertOk());
+        };
+
+        foreach ($this->addProducts(2) as $i => $product) {
+            $link($product, $i + 1);
+        }
+        $measure(); // warm-up: tenant lookup, settings
+        $few = $measure();
+
+        foreach ($this->addProducts(6) as $i => $product) {
+            $link($product, $i + 10);
+        }
+        $this->assertSame($few, $measure(), 'one batch for all product links - a category lookup per link would grow with the menu');
     }
 
     public function test_the_sitemap_loads_categories_in_one_query(): void
