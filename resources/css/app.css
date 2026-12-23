@@ -9,6 +9,9 @@
 /* CMS Typography (prose) */
 @import './prose-typography.css';
 
+/* Storefront product tiles (x-product-grid, x-product-card) */
+@import './product-card.css';
+
 /* Source scanning for Tailwind class detection */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.php';
 @source '../**/*.blade.php';
@@ -150,8 +153,7 @@ input, select, textarea {
 }
 
 /* ============================================================================
-   Legacy: service-card-dark (kept for backward compat during migration)
-   TODO: Remove after Faza 3 component rewrite
+   Legacy dark card surface (x-cms.card, x-ios.location-card)
    ============================================================================ */
 
 .service-card-dark {
@@ -169,45 +171,6 @@ input, select, textarea {
     box-shadow:
         0 0 35px oklch(65% 0.2 250 / 25%),
         0 8px 30px oklch(0% 0 0 / 50%);
-}
-
-.btn-cta-dark {
-    background-color: var(--color-dark-accent);
-    color: white;
-    transition: filter var(--duration-base) var(--ease-out);
-}
-
-.btn-cta-dark:hover {
-    filter: brightness(1.15);
-}
-
-.badge-duration-dark {
-    background-color: oklch(100% 0 0 / 10%);
-    color: oklch(100% 0 0 / 80%);
-}
-
-.features-list-dark {
-    background-color: oklch(100% 0 0 / 5%);
-}
-
-.urgency-footer-dark {
-    background-color: oklch(100% 0 0 / 10%);
-}
-
-/* Service card with background image (legacy) */
-.service-card-bg-image {
-    position: relative;
-    background-size: cover;
-    background-position: center;
-}
-
-.service-card-bg-overlay {
-    position: absolute;
-    inset: 0;
-    background-color: var(--color-dark-bg-raised);
-    opacity: 0.9;
-    border-radius: inherit;
-    pointer-events: none;
 }
 
 /* ============================================================================
@@ -234,15 +197,4 @@ input, select, textarea {
         opacity: 1 !important;
         transform: none !important;
     }
-}
-
-/* ============================================================================
-   Utility: line-clamp (Tailwind v4 has this natively, kept for compat)
-   ============================================================================ */
-
-.line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
 }

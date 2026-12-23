@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 WDROŻONE w kodzie (z tym samym wydaniem), fazy 4–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), fazy 4 i 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -15,8 +15,7 @@ produkty, kończysz promocję albo klienci zaczynają coś częściej wynajmowa�
 Stronę główną składasz w panelu: **Strony → strona główna → bloki**. Do dyspozycji są m.in.
 Hero, Lista funkcji (przewagi, „Jak to działa"), Siatka treści (produkty, oddziały, wpisy,
 promocje), CTA Banner. W siatce produktów wskazujesz konkretne produkty z listy.
-W polu **„Styl kart”** wybór „Jasny” daje produktowi ze zdjęciem białą kartę ze zdjęciem u góry,
-a „Automatyczny” — ciemną kartę.
+Wygląd kafelków wybierasz w polach **„Styl kafelków”** i **„Kolorystyka kafelków”** (niżej, punkt 5).
 
 W trybie „Ręcznie" po dodaniu nowego produktu dopisz go do siatki, jeśli ma się pojawić na stronie
 głównej. Tryb „Automatycznie" (niżej) zdejmuje z Ciebie ten krok.
@@ -116,19 +115,42 @@ nazwą i ceną „od X zł / dobę" liczoną z najtańszego produktu. Blok **„
 kilka kategorii jedna pod drugą, każdą z rzędem produktów. Strona kategorii dostaje wyszukiwarkę,
 filtr dostępności i sortowanie po cenie.
 
-## 5. Nowa karta produktu w sekcjach
+## 5. Kafelki produktów w czterech stylach
 
-> **Status: PLANOWANE (Faza 5).**
+> **Status: WDROŻONE (Faza 5)** — dostępne z najbliższym wydaniem.
 
-Karta produktu w siatkach zostanie zaprojektowana od nowa: zdjęcie produktu na pierwszym planie,
-nazwa, cena i najwyżej kilka kluczowych parametrów, odznaki „Nowość" i „Promocja". Mniej danych,
-więcej czytelności — kartę ma się dać ocenić w sekundę.
+Kafelek pokazuje to, co pozwala ocenić produkt w sekundę: zdjęcie, rodzaj sprzętu i model, dwa lub
+trzy parametry oraz cenę brutto za dobę, a pod nią stawkę przy dłuższym wynajmie. Długie nazwy nie są
+ucinane. Cały kafelek prowadzi do strony produktu.
 
-Projekt bazuje na karcie przygotowanej w październiku na podstawie przeglądu 207 stron
-wypożyczalni. Cała karta prowadzi do strony produktu, pokazuje cenę brutto za dobę i nie ma na
-niej koszyka ani telefonu — te są na stronie produktu. Karta ma wersję do siatki, do rzędu
-i kompaktową, w jasnym i ciemnym wyglądzie do wyboru w bloku. Przed wdrożeniem właściciel
-akceptuje makietę na swoich produktach.
+| Styl | Wygląd | Po najechaniu | Dobry, gdy |
+|---|---|---|---|
+| **Miękki** (domyślny) | mocno zaokrąglony, parametry na jasnym panelu, przycisk na całą szerokość | unosi się, przycisk wypełnia się kolorem marki | chcesz przyjaznego, uniwersalnego wyglądu |
+| **Techniczny** | proste rogi, wspólne linie, trzy parametry i kaucja, strzałka | ramka w kolorze marki | klienci porównują parametry |
+| **Katalogowy** | bez ramki, duże kwadratowe zdjęcie, dwa kafelki obok siebie na telefonie | podkreśla się model | masz dobre, spójne zdjęcia |
+| **Budowlany** | ciemny panel, największa cena, pas z przyciskiem | pas wypełnia się kolorem marki | chcesz mocnego charakteru |
+
+**Gdzie to ustawić**
+
+1. **Ustawienia systemowe → Wygląd → „Styl kafelków produktów”**: jeden styl dla całej strony, czyli sekcji
+   produktów, katalogu, kategorii i listy usług.
+2. **Siatka treści → „Styl kafelków”**: zostaw „Jak na całej stronie” albo wybierz inny styl dla tej
+   jednej sekcji.
+3. **Siatka treści → „Kolorystyka kafelków”**: jasna, ciemna albo dobrana do tła sekcji.
+
+Kolor przycisków pochodzi z koloru Twojej marki. System sam dobiera odcień, na którym napis jest czytelny.
+
+**Żeby kafelki wyglądały najlepiej**
+
+- W produkcie oznacz gwiazdką parametry, o które klienci pytają najczęściej. Gdy nie oznaczysz
+  żadnego i nie wpiszesz dodatkowych punktów, kafelek bierze pierwsze z listy.
+- Wpisz markę: dzięki niej nazwa dzieli się na rodzaj („Agregat prądotwórczy”) i model („Honda EU 22i”).
+- Dodaj zdjęcie tego samego modelu, który jest w nazwie. Zdjęcie na białym tle zapisz jako JPG lub PNG
+  (do 12 megapikseli i 6 MB): system je rozpozna i pokaże w całości. Inne zdjęcia wypełniają kadr.
+- Włącz „Polecane” przy kilku produktach, które chcesz wyróżnić.
+
+Gdy firma ma kilka oddziałów i klient wybierze jeden z nich, kafelek pokazuje liczbę sztuk dostępnych w nim dziś. Produkt, którego dziś
+nie ma, dostaje oznaczenie „Obecnie niedostępne”.
 
 ## 6. Zaufanie i zapytania
 
@@ -177,7 +199,7 @@ aktualności oraz newsletter.
 | 2 | Linki z autosugestią, menu jako drzewo z podmenu i nagłówkami |
 | 3 | Nazewnictwo per branża |
 | 4 | Kategorie ze zdjęciem i SEO, kafle i rzędy kategorii |
-| 5 | Nowa karta produktu |
+| 5 | Kafelki produktów w czterech stylach |
 | 6 | FAQ, pasek kontaktu, zapytania w panelu, oddziały, opinie |
 | 7 | Rekomendacje: ręczne powiązania i historia klienta |
 | 8 | Promocje z ceną, kody rabatowe, przykładowy koszt |

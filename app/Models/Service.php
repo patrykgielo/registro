@@ -7,6 +7,7 @@ use App\Models\Concerns\HasRentalBehavior;
 use App\Models\Concerns\HasTimeSlotBehavior;
 use App\Models\Concerns\NormalizesSpecsShape;
 use App\Models\Concerns\SyncsRentalPriceWithDailyRate;
+use App\Support\Media\CutoutDetector;
 use App\Support\Services\ServiceQueryParams;
 use App\Traits\BelongsToOrganization;
 use App\Traits\NormalizesEmptyJsonToNull;
@@ -93,6 +94,7 @@ class Service extends Model
         'price_threshold_days' => 'integer',
         'deposit_amount' => 'decimal:2',
         'price_on_request' => 'boolean',
+        'featured_image_is_cutout' => 'boolean',
     ];
 
     /**
@@ -382,6 +384,13 @@ class Service extends Model
         // BelongsToOrganization trait's own `creating` hook, so `organization_id` is already assigned.
         static::creating(fn (Service $service) => self::assertCategoryBelongsToOrganization($service));
 
+        // The tile never reads the file: judge the photo once, when it changes (null when removed).
+        static::saving(function (Service $service) {
+            if ($service->isDirty('featured_image') && ! $service->isDirty('featured_image_is_cutout')) {
+                $service->featured_image_is_cutout = app(CutoutDetector::class)->detect($service->featured_image);
+            }
+        });
+
         static::updating(function (Service $service) {
             // service_type is immutable after creation
             if ($service->isDirty('service_type')) {
@@ -419,50 +428,10 @@ class Service extends Model
     // Methods
 
     /**
-     * Product tile: the most "✓" points it shows. One number for the tile, the admin form's
+     * Product tile: the most rows it shows (deposit aside). One number for the tile, the admin form's
      * `features` limit, the importer, and the cap on starred spec rows (`metadata.specs[].highlight`).
      */
     public const TILE_POINTS_LIMIT = 4;
-
-    /**
-     * The "✓" points on the product tile, at most TILE_POINTS_LIMIT: first the spec rows the owner
-     * starred (`metadata.specs[].highlight === true`, rental only), formatted "Label: value unit",
-     * then the `features` strings. With nothing starred (and for every time_slot) this is just
-     * `features`, as the tile always showed. A starred row without a label or a value has nothing
-     * to show and is skipped, like a blank feature.
-     *
-     * @return array<int, string>
-     */
-    public function tilePoints(): array
-    {
-        $points = [];
-
-        if ($this->service_type === ServiceType::ItemRental && is_array($this->metadata['specs'] ?? null)) {
-            foreach ($this->metadata['specs'] as $spec) {
-                if (! is_array($spec) || ($spec['highlight'] ?? false) !== true) {
-                    continue;
-                }
-
-                $label = is_scalar($spec['label'] ?? null) ? trim((string) $spec['label']) : '';
-                $value = is_scalar($spec['value'] ?? null) ? trim((string) $spec['value']) : '';
-                $unit = is_scalar($spec['unit'] ?? null) ? trim((string) $spec['unit']) : '';
-
-                if ($label === '' || $value === '') {
-                    continue;
-                }
-
-                $points[] = "{$label}: {$value}".($unit !== '' ? " {$unit}" : '');
-            }
-        }
-
-        foreach (is_array($this->features) ? $this->features : [] as $feature) {
-            if (is_scalar($feature) && trim((string) $feature) !== '') {
-                $points[] = (string) $feature;
-            }
-        }
-
-        return array_slice($points, 0, self::TILE_POINTS_LIMIT);
-    }
 
     /**
      * Check if the service is published (published_at in the past)

@@ -16,7 +16,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 class ServiceFormPerTabSaveOwnershipTest extends ServiceFormPerTabSaveTestCase
 {
-    private const PODSTAWOWE_COLUMNS = ['name', 'slug', 'icon', 'is_active', 'sort_order', 'featured_image', 'hero_overlay_color', 'hero_overlay_opacity'];
+    /** `featured_image_is_cutout` is derived from `featured_image` by the model. */
+    private const PODSTAWOWE_COLUMNS = ['name', 'slug', 'icon', 'is_active', 'sort_order', 'featured_image', 'featured_image_is_cutout', 'hero_overlay_color', 'hero_overlay_opacity'];
 
     private const SEO_COLUMNS = ['meta_title', 'meta_description', 'area_served', 'published_at', 'is_popular'];
 

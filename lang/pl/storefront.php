@@ -69,7 +69,14 @@ return [
     ],
     'card' => [
         'featured' => 'Polecane',
-        'details' => 'Zobacz Szczegóły',
+        'details' => 'Zobacz szczegóły',
+        'on_request' => 'Cena na zapytanie',
+        'gross_per_day' => 'brutto / doba',
+        'from_days' => 'od :days dnia:|od :days dni:|od :days dni:',
+        'per_day' => '/ doba',
+        'from' => 'od',
+        'deposit' => 'Kaucja',
+        'duration' => 'Czas trwania',
     ],
     'cms' => [
         'view_details' => 'Zobacz szczegóły',

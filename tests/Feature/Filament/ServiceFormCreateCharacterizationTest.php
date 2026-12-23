@@ -45,6 +45,7 @@ class ServiceFormCreateCharacterizationTest extends TestCase
         'view_count_week' => 0,
         'stats_reset_daily' => null,
         'stats_reset_weekly' => null,
+        'featured_image_is_cutout' => null, // derived from the photo on save; these fixtures have no readable file
     ];
 
     protected function setUp(): void

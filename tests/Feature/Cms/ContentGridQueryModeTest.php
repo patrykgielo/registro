@@ -14,6 +14,7 @@ use App\Models\Service;
 use App\Models\ServiceLocationStock;
 use App\Models\User;
 use App\Support\ContentGridResolver;
+use App\Support\Rental\TileAvailability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -304,9 +305,58 @@ class ContentGridQueryModeTest extends TestCase
             ->assertOk()->assertSee('Dostępne: 7 szt.');
     }
 
-    public function test_a_manual_block_also_shows_the_stock_badge(): void
+    public function test_without_a_selected_branch_a_tile_prints_no_count(): void
+    {
+        $branches = Location::factory()->for($this->org, 'organization')->count(2)->create(['is_active' => true]);
+        $product = $this->rental('Kafelek Bez Oddzialu', ['quantity_total' => 9]);
+        $this->page(['content_items' => [$product->id]]);
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('Kafelek Bez Oddzialu', $html);
+        $this->assertStringNotContainsString('Dostępne:', $html);
+        $this->assertStringNotContainsString('Obecnie niedostępne', $html);
+        $this->assertCount(2, $branches);
+        // The number handed to the grid is still the combined total.
+        $this->assertSame([$product->id => 9], app(TileAvailability::class)->for(collect([$product])));
+    }
+
+    public function test_a_single_branch_tenant_gets_the_number_but_no_count_on_the_tile(): void
     {
         $location = Location::factory()->for($this->org, 'organization')->create(['is_active' => true]);
+        $product = $this->rental('Jeden Oddzial', ['quantity_total' => 99]);
+        ServiceLocationStock::create([
+            'organization_id' => $this->org->id,
+            'service_id' => $product->id,
+            'location_id' => $location->id,
+            'quantity' => 4,
+            'is_active' => true,
+        ]);
+        $this->page(['content_items' => [$product->id]]);
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('Jeden Oddzial', $html);
+        $this->assertStringNotContainsString('Dostępne:', $html);
+        $this->assertStringNotContainsString('Obecnie niedostępne', $html);
+        $this->assertSame([$product->id => 4], app(TileAvailability::class)->for(collect([$product])));
+    }
+
+    public function test_a_tenant_without_branches_gets_no_count_on_the_tile(): void
+    {
+        $product = $this->rental('Bez Oddzialow', ['quantity_total' => 9]);
+        $this->page(['content_items' => [$product->id]]);
+
+        $html = $this->render();
+
+        $this->assertStringContainsString('Bez Oddzialow', $html);
+        $this->assertStringNotContainsString('Dostępne:', $html);
+        $this->assertSame([$product->id => 9], app(TileAvailability::class)->for(collect([$product])));
+    }
+
+    public function test_a_manual_block_also_shows_the_stock_badge(): void
+    {
+        [$location] = Location::factory()->for($this->org, 'organization')->count(2)->create(['is_active' => true]);
         $product = $this->rental('Reczny Ze Stanem', ['quantity_total' => 99]);
         ServiceLocationStock::create([
             'organization_id' => $this->org->id,
@@ -316,6 +366,7 @@ class ContentGridQueryModeTest extends TestCase
             'is_active' => true,
         ]);
         $this->page(['content_items' => [$product->id]]);
+        $this->withSession(['selected_location_id' => $location->id]);
 
         $this->assertStringContainsString('Dostępne: 4 szt.', $this->render());
     }

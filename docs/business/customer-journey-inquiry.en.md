@@ -31,7 +31,7 @@ Route name: `service.inquiry`. Controller: `ServiceInquiryController::store`.
 notifiable), queue `emails`, standard `mail` channel (not the tenant's
 `EmailService` channel used elsewhere).
 
-In the catalogue, `<x-ios.service-card>` shows a "Zapytaj o cenę" badge
+In the catalogue, the product tile shows "Price on request" ("Cena na zapytanie")
 instead of a price for any inquiry-only item.
 
 **No follow-up automation exists.** There is no confirmation email to the

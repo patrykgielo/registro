@@ -234,7 +234,7 @@ bez przewijania i bez szukania, której wskazówki dotyczy który przełącznik.
    | 9. „Tylko na stanie” | `only_in_stock` |
    | 10. więcej pasuje niż limit, brak linku „Zobacz wszystkie” | `see_all_url` |
 
-4. „Styl kart”, „Kolumny” i reszta — bez zmian.
+4. „Styl kart” (od fazy 5: „Kolorystyka kafelków”), „Kolumny” i reszta — bez zmian.
 
 **Bez zmian:** treść zdań, progi i liczenie (`ContentGridDiagnostics`), poziomy (informacja / uwaga /
 problem) z ikoną i prefiksem dla czytnika ekranu, zasada „wskazówki nigdy nie blokują zapisu”,

@@ -34,8 +34,8 @@ A rental item has no page under `/uslugi/{slug}` (it answers 404; no redirect). 
 
 **Category page (`/wypozyczalnia/{category:slug}`):**
 - Sidebar nav: sticky on desktop, horizontal pills on mobile
-- Item grid via `<x-ios.service-card>` component
-- When `price_on_request = true`: card shows "Zapytaj o cenę" badge instead of price
+- Item grid via `<x-product-grid>` (tile style from Settings → Appearance)
+- When `price_on_request = true`: the tile shows "Cena na zapytanie" instead of the price
 
 **Product page (`/wypozyczalnia/{category:slug}/{service:slug}`, or `/wypozyczalnia/produkt/{service:slug}` without a category):**
 - 3-column layout for `ItemRental` services:
@@ -127,7 +127,7 @@ When `Service.price_on_request = true`:
 5. Fires `InquiryNotification` (ShouldQueue + ShouldBeUnique) via `Notification::route('mail', $recipient)`
 6. On success: modal shows "Dziękujemy! Skontaktujemy się z Tobą wkrótce."
 
-**In service cards** (`<x-ios.service-card>`): when `price_on_request`, shows "Zapytaj o cenę" badge instead of price.
+**In product tiles** (`<x-product-card>`): when `price_on_request`, shows "Cena na zapytanie" and no amounts.
 
 ---
 

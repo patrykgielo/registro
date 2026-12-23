@@ -160,7 +160,7 @@ class ColumnsGridRenderTest extends TestCase
     }
 
     // ---------------------------------------------------------------------------------------------
-    // content_grid — already cast before; now through the same component
+    // content_grid — products through x-product-grid, the other types through x-cms.columns-grid
     // ---------------------------------------------------------------------------------------------
 
     #[DataProvider('fourColumns')]
@@ -195,7 +195,28 @@ class ColumnsGridRenderTest extends TestCase
         $this->app->forgetScopedInstances();
         $html = $this->get(self::HOST.'/strona-testowa')->assertOk()->getContent();
 
+        // Four is the maximum; the count itself follows the grid's width (resources/css/product-card.css).
+        $this->assertStringContainsString('product-grid--cols-4', $html);
+        $this->assertStringNotContainsString('product-grid--cols-3', $html);
+        $this->assertNoBareGridCols($html);
+    }
+
+    #[DataProvider('fourColumns')]
+    public function test_content_grid_of_other_content_renders_four_columns_for_int_and_string(mixed $stored): void
+    {
+        $item = PortfolioItem::create([
+            'title' => 'Realizacja',
+            'slug' => 'realizacja',
+            'body' => '<p>Opis</p>',
+            'published_at' => now()->subDay(),
+        ]);
+
+        $html = (string) $this->blade('<x-content-blocks.content-grid :data="$data" />', [
+            'data' => ['content_type' => 'portfolio', 'content_items' => [$item->id], 'columns' => $stored],
+        ]);
+
         $this->assertStringContainsString(self::FOUR.' gap-8', $html);
+        $this->assertNoBareGridCols($html);
     }
 
     // ---------------------------------------------------------------------------------------------

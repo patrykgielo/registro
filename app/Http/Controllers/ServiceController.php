@@ -51,8 +51,8 @@ class ServiceController extends Controller
      * dimension at all, so only those go into the bulk call — passing
      * time_slot rows through would waste query time counting reservations
      * against `quantity_total = null` for services the tile never renders a
-     * quantity badge for anyway (`$isRental` gates that in
-     * service-card.blade.php AND in this view's own inline markup). Still
+     * quantity badge for anyway (x-product-card gates that on the rental
+     * type). Still
      * exactly ONE `availabilityForServices()` call regardless of how many
      * rentable services are on the paginated page.
      *

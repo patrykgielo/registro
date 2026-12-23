@@ -70,6 +70,13 @@ return [
     'card' => [
         'featured' => 'Featured',
         'details' => 'View details',
+        'on_request' => 'Price on request',
+        'gross_per_day' => 'gross / day',
+        'from_days' => 'from :days day:|from :days days:',
+        'per_day' => '/ day',
+        'from' => 'from',
+        'deposit' => 'Deposit',
+        'duration' => 'Duration',
     ],
     'cms' => [
         'view_details' => 'View details',

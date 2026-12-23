@@ -80,7 +80,7 @@ trait NormalizesSpecsShape
      * submits `false` for every un-starred row, so without this an untouched product would gain a
      * `highlight: false` key on its first save and no save would be a no-op any more. Hanging it on
      * `saving` (not on the form) also covers the importer, seeders and the console, so
-     * `Service::tilePoints()` may trust "key present = starred".
+     * `ProductCardData` may trust "key present = starred".
      *
      * Anything that reads as true (`true`, `1`, `"1"`, `"true"`) becomes the real `true`; everything
      * else loses the key. Row order and every other key are left exactly as they were.

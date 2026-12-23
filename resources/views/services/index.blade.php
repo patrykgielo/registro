@@ -32,61 +32,7 @@
 {{-- Services Grid --}}
 <x-layout.section>
     @if($services->count() > 0)
-        <x-layout.grid cols="3" gap="8">
-            @foreach($services as $service)
-                <x-ui.card hover href="{{ $service->publicUrl() }}" class="group" data-animate data-animate-delay="{{ $loop->index * 80 }}">
-                    @if($service->featured_image)
-                        <div class="-mx-6 -mt-6 mb-6 overflow-hidden rounded-t-xl">
-                            <x-media.image :src="$service->featured_image" :alt="$service->name" aspect="16/9" rounded="none" class="group-hover:scale-[1.03] transition-transform duration-300" />
-                        </div>
-                    @endif
-
-                    @if($service->icon)
-                        <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-brand-subtle text-brand mb-4">
-                            <x-dynamic-component :component="'heroicon-m-' . $service->icon" class="h-5 w-5" />
-                        </div>
-                    @endif
-
-                    <h3 class="text-lg font-semibold text-text-primary mb-2 group-hover:text-brand transition-colors">
-                        {{ $service->name }}
-                    </h3>
-
-                    <p class="text-sm text-text-secondary mb-4 line-clamp-2">
-                        {{ $service->excerpt ?? Str::limit($service->description, 120) }}
-                    </p>
-
-                    <div class="flex items-center justify-between mt-auto pt-4 border-t border-border">
-                        @if($service->service_type === \App\Enums\ServiceType::ItemRental && $service->price_on_request)
-                            <span class="text-sm font-medium text-text-muted italic">{{ __('services.price_on_request') }}</span>
-                        @elseif($service->service_type === \App\Enums\ServiceType::ItemRental && $service->price_per_day)
-                            <span class="text-lg font-bold text-text-primary">{{ number_format($service->price_per_day, 0, ',', ' ') }} {{ __('common.currency') }}<span class="text-sm font-normal text-text-muted">{{ __('common.per_day') }}</span></span>
-                        @elseif($service->price)
-                            <span class="text-lg font-bold text-text-primary">{{ $service->price_from ? __('common.from').' ' : '' }}{{ number_format($service->price_from ?? $service->price, 0, ',', ' ') }} {{ __('common.currency') }}</span>
-                        @endif
-
-                        @if($service->duration_minutes && $service->service_type !== \App\Enums\ServiceType::ItemRental)
-                            <x-ui.badge variant="default" icon="clock">{{ $service->formatted_duration }}</x-ui.badge>
-                        @endif
-
-                        {{-- Faza 5.3 (86cbahqgb) — mirrors x-ios.service-card's own
-                             availability badge (rentals/*.blade.php) so the SAME
-                             product shows the SAME number regardless of which
-                             listing it was found on. $locationAvailability is only
-                             populated for item_rental services (ServiceController::
-                             locationAvailabilityFor()) — absent here means "not a
-                             rental item", not "zero stock". --}}
-                        @if($service->service_type === \App\Enums\ServiceType::ItemRental && isset($locationAvailability[$service->id]))
-                            @php($availableQty = $locationAvailability[$service->id])
-                            @if($availableQty > 0)
-                                <x-ui.badge variant="success" dot>{{ __('services.index.available_qty', ['count' => $availableQty]) }}</x-ui.badge>
-                            @else
-                                <x-ui.badge variant="error" dot>{{ __('services.index.unavailable') }}</x-ui.badge>
-                            @endif
-                        @endif
-                    </div>
-                </x-ui.card>
-            @endforeach
-        </x-layout.grid>
+        <x-product-grid :services="$services" :availability="$locationAvailability" heading-level="h2" :animate="80" />
     @else
         <div class="max-w-md mx-auto text-center py-16">
             <x-heroicon-o-cube class="h-16 w-16 text-text-muted mx-auto mb-4" />

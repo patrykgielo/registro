@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 BUILT (same release), phases 4–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phases 4 and 6–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -15,8 +15,8 @@ end a promotion or customers start renting something more often.
 You assemble the homepage in the admin panel: **Pages → homepage → blocks**. Available blocks
 include Hero, Feature list (advantages, "How it works"), Content grid (products, branches, posts,
 promotions) and CTA Banner. In the product grid you pick specific products from a list.
-In the **"Card style"** ("Styl kart") field, "Light" ("Jasny") gives a product with a photo a white
-card with the photo on top, while "Automatic" ("Automatyczny") gives it a dark card.
+You choose how tiles look in the **"Styl kafelków"** (tile style) and **"Kolorystyka kafelków"** (tile
+colours) fields — see section 5.
 
 In "Manual" mode, after adding a new product add it to the grid if it should appear on the
 homepage. "Automatic" mode (below) takes that step off your hands.
@@ -119,19 +119,42 @@ with image, name and a "from PLN X / day" price taken from the cheapest product.
 rows"** block stacks several categories, each with a row of products. The category page gets
 search, an availability filter and sorting by price.
 
-## 5. A new product card in sections
+## 5. Product tiles in four styles
 
-> **Status: PLANNED (Phase 5).**
+> **Status: BUILT (Phase 5)** — available with the next release.
 
-The product card in grids will be redesigned: the product photo up front, name, price and at most
-a few key specifications, "New" and "Promotion" badges. Less data, more clarity — a card should be
-judged in a second.
+A tile shows what lets a customer judge a product in a second: the photo, the kind of equipment and
+the model, two or three parameters, and the gross price per day with the longer-rental rate below it.
+Long names are never cut off. The whole tile leads to the product page.
 
-The design builds on the card prepared in October from a review of 207 rental websites. The
-whole card leads to the product page, shows the gross price per day and carries no cart or phone
-button — those live on the product page. The card comes in grid, row and compact versions, in a
-light or dark look chosen in the block. Before it ships, the owner approves a mock-up built on
-their own products.
+| Style | Look | On hover | Good when |
+|---|---|---|---|
+| **Soft** ("Miękki", default) | strongly rounded, parameters on a light panel, full-width button | lifts, the button fills with the brand colour | you want a friendly, universal look |
+| **Technical** ("Techniczny") | square corners, shared lines, three parameters and the deposit, an arrow | a frame in the brand colour | customers compare parameters |
+| **Catalogue** ("Katalogowy") | no frame, a large square photo, two tiles side by side on a phone | the model gets underlined | your photos are good and consistent |
+| **Industrial** ("Budowlany") | dark panel, the largest price, a strip button | the strip fills with the brand colour | you want a strong character |
+
+**Where to set it**
+
+1. **System settings ("Ustawienia systemowe") → Appearance ("Wygląd") → "Styl kafelków produktów"**: one style for the whole site, that is
+   product sections, the catalogue, categories and the services list.
+2. **Content grid → "Styl kafelków"**: leave "Same as the whole site" ("Jak na całej stronie") or pick
+   another style for this one section.
+3. **Content grid → "Kolorystyka kafelków"** (tile colours): light, dark or matched to the section background.
+
+Button colours come from your brand colour. The system picks a shade on which the label stays readable.
+
+**To make tiles look their best**
+
+- On the product, star the parameters customers ask about most. With no star and no additional
+  points, the tile takes the first ones on the list.
+- Fill in the brand: it splits the name into the kind ("Power generator") and the model ("Honda EU 22i").
+- Add a photo of the same model as in the name. Save a photo on a white background as JPG or PNG
+  (up to 12 megapixels and 6 MB): it is recognised and shown whole. Other photos fill the frame.
+- Turn on "Featured" ("Polecane") for the few products you want to highlight.
+
+When the company has several branches and the customer picks one, the tile shows how many units are available there today. A product with
+none today is marked "Currently unavailable".
 
 ## 6. Trust and enquiries
 
@@ -180,7 +203,7 @@ PLN Y"), promotion and news listing pages, and a newsletter.
 | 2 | Links with autosuggest, the menu as a tree with submenus and headings |
 | 3 | Wording per business type |
 | 4 | Categories with image and SEO, category tiles and rows |
-| 5 | New product card |
+| 5 | Product tiles in four styles |
 | 6 | FAQ, contact bar, enquiries in the panel, branches, reviews |
 | 7 | Recommendations: manual links and customer history |
 | 8 | Priced promotions, discount codes, sample cost |

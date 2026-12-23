@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Enums\ProductCardStyle;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Rules\SafeLinkTarget;
 use App\Support\ContentGrid\ContentGridDiagnostics;
@@ -603,16 +604,24 @@ class BuilderBlocks
                                         ->columnSpanFull()
                                         ->visible(fn ($get) => self::gridIsAutomatic($get)),
 
+                                    Forms\Components\Select::make('product_card_style')
+                                        ->label('Styl kafelków')
+                                        ->options(['inherit' => 'Jak na całej stronie'] + ProductCardStyle::options())
+                                        ->default('inherit')
+                                        ->selectablePlaceholder(false)
+                                        ->helperText('Styl dla całej strony ustawisz w Ustawieniach systemu, w zakładce „Wygląd”.')
+                                        ->visible(fn ($get) => $get('content_type') === 'services'),
+
                                     Forms\Components\Select::make('service_card_variant')
-                                        ->label('Styl kart')
+                                        ->label('Kolorystyka kafelków')
                                         ->options([
-                                            'auto' => 'Automatyczny (z tła)',
-                                            'default' => 'Jasny',
-                                            'dark' => 'Ciemny',
+                                            'auto' => 'Automatyczna (z tła sekcji)',
+                                            'default' => 'Jasna',
+                                            'dark' => 'Ciemna',
                                         ])
                                         ->default('auto')
                                         ->selectablePlaceholder(false)
-                                        ->helperText('Automatyczny dobiera wygląd kart do tła sekcji, ale produkty ze zdjęciem dostają wtedy ciemną kartę.')
+                                        ->helperText('Automatyczna dobiera jasne albo ciemne kafelki do tła sekcji. W stylu Budowlanym panel kafelka jest zawsze ciemny.')
                                         ->visible(fn ($get) => $get('content_type') === 'services'),
 
                                     Forms\Components\Select::make('columns')
@@ -623,7 +632,7 @@ class BuilderBlocks
                                             '4' => '4',
                                         ])
                                         ->default('3')
-                                        ->helperText('Na telefonie zawsze 1 kolumna, na tablecie 2.')
+                                        ->helperText('Na węższych ekranach kolumn jest mniej. Na telefonie 1, a kafelki produktów w stylu Katalogowym 2.')
                                         ->required(),
 
                                     Forms\Components\TextInput::make('heading')
