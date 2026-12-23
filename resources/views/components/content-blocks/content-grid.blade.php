@@ -62,10 +62,11 @@
         && isset($data['background_color'])
         && $isColorDark($data['background_color']);
 
-    // Service card variant: user choice or auto-detect from background
+    // Service card variant: user choice or auto-detect from background. A stored 'default' is the
+    // owner's explicit "light" and must not look like "nobody chose", which a photo turns dark.
     $serviceCardVariant = match($data['service_card_variant'] ?? 'auto') {
         'dark' => 'dark',
-        'default' => 'default',
+        'default' => 'light',
         default => $isDark ? 'dark' : 'default',
     };
 

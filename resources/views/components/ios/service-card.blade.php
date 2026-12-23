@@ -7,7 +7,9 @@
     'duration' => null,
     'url' => '#',
     'showCta' => true,
-    'variant' => 'default', // 'default' | 'dark'
+    // 'default' (nobody chose: a card with a photo is dark) | 'light' (explicitly light,
+    // wins over the photo) | 'dark'
+    'variant' => 'default',
     // Faza 5.3 (86cbahqgb) — precomputed by the caller via
     // RentalAvailabilityService::availabilityForServices() + availableQuantityFor()
     // (bulk, N+1-safe — see kontrakt-dostepnosci.md). null means the caller
@@ -61,8 +63,11 @@
         $quantityAvailable = null;
     }
 
-    // Dark variant detection - force dark when featured image is present
-    $isDark = $variant === 'dark' || $featuredImage;
+    // A featured image forces the dark look, unless light was chosen explicitly. The dark card
+    // uses the photo as its background; the light one shows it as an image above the content.
+    $isDark = $variant === 'dark' || ($featuredImage && $variant !== 'light');
+    $hasPhotoBackground = $featuredImage && $isDark;
+    $hasPhotoImage = $featuredImage && ! $isDark;
 
     // Variant-based classes
     $cardClasses = $isDark
@@ -92,12 +97,12 @@
         'service-card',
         'service-card--popular' => $isPopular,
         'group relative rounded-lg p-6',
-        'service-card-bg-image' => $featuredImage,
+        'service-card-bg-image' => $hasPhotoBackground,
         $cardClasses,
         'hover:-translate-y-2 transition-all duration-300',
         'ios-spring cursor-pointer overflow-hidden',
     ])
-    @if($featuredImage)
+    @if($hasPhotoBackground)
         style="background-image: url('{{ $featuredImage }}')"
     @endif
     x-data="{ hover: false }"
@@ -106,13 +111,15 @@
     @click="window.location.href = '{{ $url }}'"
 >
     {{-- Overlay for background image --}}
-    @if($featuredImage)
+    @if($hasPhotoBackground)
         <div class="service-card-bg-overlay"></div>
     @endif
 
     {{-- Seller's pick badge --}}
     @if($isPopular)
-    <div class="service-card__badge absolute top-4 right-4 z-10 bg-warning text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1">
+    {{-- With a photo image the badge sits inside the photo (card padding p-6 + 8px) and needs z-20:
+         the content block below is z-10 and comes later in the DOM. --}}
+    <div class="service-card__badge absolute {{ $hasPhotoImage ? 'top-8 right-8 z-20' : 'top-4 right-4 z-10' }} bg-warning text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1">
         <x-heroicon-s-star class="service-card__badge-icon w-3 h-3" />
         <span class="service-card__badge-text">{{ __('storefront.card.featured') }}</span>
     </div>
@@ -120,10 +127,17 @@
 
     {{-- Card Content (z-10 to appear above overlay) --}}
     <div class="relative z-10">
+        @if($hasPhotoImage)
+        {{-- Fixed ratio reserves the space before the lazy image loads (no layout shift). --}}
+        <div class="service-card__media aspect-[4/3] w-full overflow-hidden rounded-lg bg-gray-50 mb-4">
+            <img src="{{ $featuredImage }}" alt="{{ $title }}" loading="lazy" class="service-card__image h-full w-full object-cover">
+        </div>
+        @else
         {{-- Icon Container (iOS App Icon Style) --}}
         <div class="service-card__icon flex items-center justify-center w-16 h-16 rounded-lg {{ $iconBgColor }} mb-4 transition-transform duration-300 ios-spring group-hover:scale-110 group-hover:rotate-3 shadow-lg">
             <x-dynamic-component :component="'heroicon-s-' . ($icon ?? 'sparkles')" class="service-card__icon-svg w-8 h-8 text-white" />
         </div>
+        @endif
 
         {{-- Service Title --}}
         <h3 class="service-card__title text-xl font-bold {{ $titleClasses }} mb-2 transition-colors duration-200">
