@@ -235,7 +235,8 @@ class ServiceFormEditCharacterizationTest extends TestCase
     public function test_the_unbound_columns_are_the_ones_no_form_field_writes(): void
     {
         $this->assertEqualsCanonicalizing(
-            ['description', 'booking_count_month', 'booking_count_total', 'view_count_today', 'view_count_week', 'stats_reset_daily', 'stats_reset_weekly', 'average_rating', 'total_reviews', 'booking_count_week'], // the last three left the form in phase 0.5
+            ['description', 'booking_count_month', 'booking_count_total', 'view_count_today', 'view_count_week', 'stats_reset_daily', 'stats_reset_weekly', 'average_rating', 'total_reviews', 'booking_count_week', // these three left the form in phase 0.5
+                'featured_image_is_cutout'], // derived from the photo by the model
             $this->unboundColumns(),
             'the services table gained or lost a column the form does not bind: the no-op-save tests fill and compare it automatically, review that it should survive a save',
         );

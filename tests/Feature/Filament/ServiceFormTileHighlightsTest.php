@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\ProductCardStyle;
 use App\Enums\ServiceType;
 use App\Filament\Resources\ServiceResource\Pages\CreateService;
 use App\Models\Service;
+use App\Support\Storefront\ProductCardData;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Toggle;
@@ -14,7 +16,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Blade;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Group;
@@ -80,14 +81,14 @@ class ServiceFormTileHighlightsTest extends TestCase
         return $this->reload($service)->getRawOriginal('metadata');
     }
 
-    /** @return array<int, string> */
+    /** @return array<int, string> the tile rows as "label: value" (a plain point is just its text) */
     private function tileTexts(Service $service): array
     {
-        $html = Blade::render('<x-ios.service-card :service="$service" />', ['service' => $this->reload($service)]);
-
-        preg_match_all('#<span class="service-card__feature-text[^"]*">(.*?)</span>#su', $html, $matches);
-
-        return array_map(fn (string $text): string => html_entity_decode(trim($text)), $matches[1]);
+        return array_map(
+            // The non-breaking space before a unit is pinned in ProductCardDataTest.
+            fn (array $row): string => str_replace("\u{00A0}", ' ', $row['label'] === null ? $row['value'] : "{$row['label']}: {$row['value']}"),
+            ProductCardData::fromService($this->reload($service), ProductCardStyle::Soft)->rows,
+        );
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -305,7 +306,7 @@ class ServiceFormTileHighlightsTest extends TestCase
         $page->assertFormFieldExists('metadata.specs', function (Repeater $specs): bool {
             $this->assertSame(Heroicon::InformationCircle, $specs->getHintIcon());
             $this->assertSame(
-                'Zaznaczone parametry (maks. 4) pokazują się z ✓ na kafelku produktu: na liście wypożyczalni, w kategoriach i w blokach „Siatka treści”. Tabela na stronie produktu pokazuje zawsze wszystkie parametry.',
+                'Zaznaczone parametry (maks. 4) pokazują się na kafelku produktu: na liście wypożyczalni, w kategoriach i w blokach „Siatka treści”. Gdy nic nie zaznaczysz i nie dodasz punktów, kafelek pokaże pierwsze parametry z tabeli. Tabela na stronie produktu pokazuje zawsze wszystkie parametry.',
                 $specs->getHintIconTooltip(),
             );
 
@@ -357,7 +358,7 @@ class ServiceFormTileHighlightsTest extends TestCase
 
         $section = collect($this->sectionsOf($page, 'Specyfikacja'))->first(fn (Section $s): bool => (string) $s->getHeading() === 'Dodatkowe punkty na kafelku');
         $this->assertSame(
-            'Dla cech, które nie są parametrem, np. „Cicha praca”. Kafelek dobiera je po wyróżnionych parametrach, razem maks. 4.',
+            'Dla cech, które nie są parametrem, np. „Cicha praca”. Kafelek dobiera je po wyróżnionych parametrach, razem maks. 4. Punkt, który powtarza parametr z tabeli („Nazwa: wartość” o tej samej nazwie), nie pokaże się — zamiast tego oznacz ten parametr gwiazdką.',
             (string) $section->getDescription(),
         );
 
@@ -377,7 +378,7 @@ class ServiceFormTileHighlightsTest extends TestCase
         $this->assertStringNotContainsString('Dodatkowe punkty na kafelku', $page->html());
 
         $section = collect($this->sectionsOf($page, 'Treść'))->first(fn (Section $s): bool => (string) $s->getHeading() === 'Co zawiera usługa');
-        $this->assertSame('Do 4 punktów z ✓ na kafelku produktu na liście.', (string) $section->getDescription());
+        $this->assertSame('Na kafelku produktu pokazują się po czasie trwania, razem z nim maks. 4 wiersze.', (string) $section->getDescription());
     }
 
     public function test_features_round_trip_unchanged_for_both_types(): void
@@ -445,24 +446,13 @@ class ServiceFormTileHighlightsTest extends TestCase
         );
     }
 
-    public function test_a_rental_with_nothing_starred_and_a_time_slot_render_only_their_features(): void
+    public function test_a_rental_with_nothing_starred_shows_its_features_and_a_time_slot_its_duration_and_features(): void
     {
         $rental = $this->rentalService(['metadata' => ['specs' => $this->sixSpecs()], 'features' => ['Walizka', 'Ładowarka']]);
         $slot = $this->timeSlotService(['features' => ['Mycie', 'Woskowanie']]);
 
         $this->assertSame(['Walizka', 'Ładowarka'], $this->tileTexts($rental));
-        $this->assertSame(['Mycie', 'Woskowanie'], $this->tileTexts($slot));
-    }
-
-    public function test_the_tile_keeps_its_markup_and_hides_the_list_when_there_is_nothing_to_show(): void
-    {
-        $withPoints = $this->rentalService(['features' => ['Walizka']]);
-        $html = Blade::render('<x-ios.service-card :service="$service" />', ['service' => $this->reload($withPoints)]);
-        $this->assertStringContainsString('<li class="service-card__feature flex items-start gap-2 text-xs md:text-sm', $html);
-        $this->assertStringContainsString('service-card__feature-icon', $html);
-
-        $empty = $this->rentalService(['slug' => 'pusty', 'name' => 'Pusty', 'features' => null]);
-        $this->assertStringNotContainsString('service-card__features', Blade::render('<x-ios.service-card :service="$service" />', ['service' => $this->reload($empty)]));
+        $this->assertSame(['Czas trwania: 1 godz', 'Mycie', 'Woskowanie'], $this->tileTexts($slot));
     }
 
     public function test_a_time_slot_never_shows_specs_on_its_tile(): void
@@ -472,22 +462,7 @@ class ServiceFormTileHighlightsTest extends TestCase
             'metadata' => ['specs' => [['label' => 'Moc', 'value' => '800', 'unit' => 'W', 'highlight' => true]]],
         ]);
 
-        $this->assertSame(['Mycie'], $this->tileTexts($slot));
-    }
-
-    public function test_a_starred_label_and_value_are_escaped_in_the_tile_html(): void
-    {
-        $rental = $this->rentalService(['metadata' => ['specs' => [
-            ['label' => '<script>alert(1)</script>', 'value' => '<img src=x onerror=alert(2)>', 'unit' => '<b>u</b>', 'highlight' => true],
-        ]]]);
-
-        $html = Blade::render('<x-ios.service-card :service="$service" />', ['service' => $this->reload($rental)]);
-
-        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
-        $this->assertStringContainsString('&lt;img src=x onerror=alert(2)&gt;', $html);
-        $this->assertStringNotContainsString('<script>alert(1)', $html);
-        $this->assertStringNotContainsString('<img src=x', $html);
-        $this->assertStringNotContainsString('<b>u</b>', $html);
+        $this->assertSame(['Czas trwania: 1 godz', 'Mycie'], $this->tileTexts($slot));
     }
 
     // ---------------------------------------------------------------------------------------------

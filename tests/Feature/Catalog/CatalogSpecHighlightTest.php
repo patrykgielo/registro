@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Catalog;
 
+use App\Enums\ProductCardStyle;
 use App\Filament\Resources\ServiceResource\Pages\CreateService;
 use App\Models\Organization;
 use App\Models\Service;
 use App\Models\User;
 use App\Support\Catalog\CatalogProductValidator;
+use App\Support\Storefront\ProductCardData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Livewire\Livewire;
@@ -112,7 +114,8 @@ class CatalogSpecHighlightTest extends TestCase
         }
         $this->assertStringNotContainsString('"highlight":false', (string) $service->getRawOriginal('metadata'));
         $this->assertStringNotContainsString('"highlight":null', (string) $service->getRawOriginal('metadata'));
-        $this->assertSame(['Moc: 800 W'], array_slice($service->tilePoints(), 0, 1), 'and the tile shows it');
+        $rows = ProductCardData::fromService($service, ProductCardStyle::Soft)->rows;
+        $this->assertSame(['label' => 'Moc', 'value' => "800\u{00A0}W"], $rows[0], 'and the tile shows it');
     }
 
     public function test_the_import_refuses_a_file_with_five_starred_rows_and_writes_nothing(): void

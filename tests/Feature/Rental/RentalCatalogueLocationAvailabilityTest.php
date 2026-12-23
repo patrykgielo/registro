@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * Faza 5.3/5.4 (86cbahqgb/86cbahqgh, plan-wdrozenia.md) — the catalog tile
- * (`x-ios.service-card` on `/wypozyczalnia` + `/wypozyczalnia/{category}`,
- * inline markup on `/uslugi`) and the product page
+ * (`x-product-card` on `/wypozyczalnia`, `/wypozyczalnia/{category}` and
+ * `/uslugi`) and the product page
  * (`/uslugi/{service:slug}`) both read
  * `RentalAvailabilityService::availabilityForServices()` +
  * `availableQuantityFor()` through `RentalController`/`ServiceController`'s
@@ -276,7 +276,35 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
             ->get("/wypozyczalnia/{$category->slug}")
             ->assertOk();
 
-        $response->assertSee('Dostępne: 4 szt.');
+        // The tile gets that branch's number, but prints no count: there was nothing to choose.
+        $response->assertViewHas('locationAvailability', fn (array $quantities) => $quantities === [$service->id => 4]);
+        $response->assertDontSee('Dostępne:');
+        $response->assertDontSee('Obecnie niedostępne');
+    }
+
+    public function test_tenant_without_any_branch_prints_no_count_and_still_says_unavailable(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        $category = RentalCategory::factory()->create(['organization_id' => $org->id, 'is_active' => true]);
+        $inStock = Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+            'quantity_total' => 7,
+        ]);
+        $soldOut = Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+            'quantity_total' => 0,
+        ]);
+
+        $response = $this->actingAsTenant($org)
+            ->get("/wypozyczalnia/{$category->slug}")
+            ->assertOk();
+
+        $response->assertViewHas('locationAvailability', fn (array $quantities) => $quantities[$inStock->id] === 7
+            && $quantities[$soldOut->id] === 0);
+        $response->assertDontSee('Dostępne:');
+        $this->assertSame(1, substr_count((string) $response->getContent(), 'Obecnie niedostępne'));
     }
 
     public function test_multi_location_tenant_with_no_selection_falls_back_to_the_combined_total(): void
@@ -297,7 +325,50 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
             ->get("/wypozyczalnia/{$category->slug}")
             ->assertOk();
 
-        $response->assertSee('Dostępne: 7 szt.');
+        // With no branch selected the tile prints no count; the number it was given is still the total.
+        $response->assertViewHas('locationAvailability', fn (array $quantities) => $quantities === [$service->id => 7]);
+        $response->assertDontSee('Dostępne:');
+        $response->assertDontSee('Obecnie niedostępne');
+    }
+
+    public function test_multi_location_tenant_with_no_selection_and_nothing_left_says_unavailable(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        Location::factory()->for($org, 'organization')->count(2)->create(['is_active' => true]);
+        $category = RentalCategory::factory()->create(['organization_id' => $org->id, 'is_active' => true]);
+        $service = Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+            'quantity_total' => 0,
+        ]);
+
+        $response = $this->actingAsTenant($org)
+            ->get("/wypozyczalnia/{$category->slug}")
+            ->assertOk();
+
+        $response->assertViewHas('locationAvailability', fn (array $quantities) => $quantities === [$service->id => 0]);
+        $response->assertSee('Obecnie niedostępne');
+    }
+
+    public function test_the_uslugi_listing_tile_follows_the_selected_location(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        [$locationA, $locationB] = Location::factory()->for($org, 'organization')->count(2)->create(['is_active' => true]);
+        $category = RentalCategory::factory()->create(['organization_id' => $org->id, 'is_active' => true]);
+        $service = Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+        ]);
+        $this->stock($org, $service, $locationA, 5);
+        $this->stock($org, $service, $locationB, 2);
+
+        $response = $this->actingAsTenant($org)
+            ->withSession(['selected_location_id' => $locationB->id])
+            ->get('/uslugi')
+            ->assertOk();
+
+        $response->assertSee('Dostępne: 2 szt.');
+        $response->assertDontSee('Dostępne: 5 szt.');
     }
 
     // -------------------------------------------------------------------------

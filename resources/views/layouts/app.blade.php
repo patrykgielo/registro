@@ -19,6 +19,7 @@
         $__fontFamily = $__sm->fontFamily();
         $__palette = \App\Support\ColorScaleGenerator::generate($__brandColor);
         $__cssVars = \App\Support\ColorScaleGenerator::toCssVariables($__brandColor);
+        $__contrastVars = \App\Support\Storefront\BrandContrast::cssVariables($__brandColor);
         $__fontStack = match ($__fontFamily) {
             'inter'      => "'Inter', sans-serif",
             'roboto'     => "'Roboto', sans-serif",
@@ -36,6 +37,7 @@
     <style>
         :root {
             {!! $__cssVars !!}
+            {!! $__contrastVars !!}
             --color-brand: {{ $__palette['500'] }};
             --color-brand-hover: {{ $__palette['600'] }};
             --color-brand-subtle: {{ $__palette['50'] }};

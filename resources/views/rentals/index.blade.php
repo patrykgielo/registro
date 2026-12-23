@@ -102,11 +102,7 @@
             <p class="text-text-secondary mt-1">{{ __('rentals.index.latest_sub') }}</p>
         </div>
 
-        <x-layout.grid cols="3" gap="8">
-            @foreach($featuredServices as $service)
-                <x-ios.service-card :service="$service" :available-quantity="$locationAvailability[$service->id] ?? null" />
-            @endforeach
-        </x-layout.grid>
+        <x-product-grid :services="$featuredServices" :availability="$locationAvailability" />
     </x-layout.section>
 @endif
 

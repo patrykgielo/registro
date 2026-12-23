@@ -54,7 +54,7 @@ Wiersz NIEwyróżniony **nie ma klucza w ogóle** (nie `false`, nie `null`) — 
 `false` dla każdego niewłączonego wiersza, więc klucz zdejmuje **model**, nie formularz: `NormalizesSpecsShape` (hook `saving`,
 `normalizeSpecHighlights()`) — wszystko, co `filter_var(FILTER_VALIDATE_BOOLEAN)` czyta jako prawdę (`true`/`1`/`"1"`/`"true"`/`"on"`/`"yes"`) → prawdziwe `true`, wszystko inne → klucz znika. Warstwa modelu, bo obejmuje też
 import (`ImportCatalog` i tak pomija klucz), seedery i konsolę; formularz nie ma jak usunąć klucza z jednego pola wiersza. Czytnik
-(`Service::tilePoints()`) może więc ufać „klucz = gwiazdka" (`=== true`). Limit: `Service::TILE_POINTS_LIMIT` (4) — jedna liczba dla
+(`ProductCardData`) może więc ufać „klucz = gwiazdka" (`=== true`). Limit: `Service::TILE_POINTS_LIMIT` (4) — jedna liczba dla
 kafelka, `features`, kapu gwiazdek i walidatora importu; egzekwuje go WYŁĄCZNIE `->rules([fn (): Closure => …])` na repeaterze
 (zdisablowane toggle'e to UI, `live()` + `->disabled()` liczące wiersze z `$get('../')` = stan samego repeatera; `isAbsolute: true` to pełna ścieżka Livewire `data.metadata.specs`, nie `metadata.specs`). Licznik „Na kafelku: N z 4”
 to `Text::make(js)->js()` w `Section::afterHeader()` czytający `$wire.$get('data.metadata.specs')` — zero round-tripów, jak „N / 500”.
@@ -65,8 +65,8 @@ zależnie od typu: rental → „Specyfikacja” / „Dodatkowe punkty na kafelk
 `statePath`:** hydratują się OBA (także ukryty), a hook Repeatera opakowuje każdy zapisany string w wiersz — drugi opakowałby wiersze pierwszego
 (`[['feature' => ['feature' => 'x']]]`) i nietknięty zapis wpisałby do bazy wiersze zamiast stringów. Dlatego `featuresRepeater()` nadpisuje
 `afterStateHydrated`: stan niepusty, którego KAŻDA wartość jest tablicą (wiersze), to stan już zahydratowany, więc pomija `hydrateItems()` (NIE „nie-lista”: zapisany słownik z dziurami `{"0":"a","2":"b"}` też nie jest listą, a jest jeszcze nieopakowany). Test, który tylko ustawia
-`features` przez `fillForm()`, tego NIE wykryje — trzeba zapisu bez zmian i porównania z bazą (`test_features_round_trip_unchanged_for_both_types`). Kafelek (`ios/service-card`) woła
-`$service->tilePoints()`; strona produktu (tabela specyfikacji) ignoruje gwiazdki. Importer tylko tworzy (nigdy nie aktualizuje istniejącego
+`features` przez `fillForm()`, tego NIE wykryje — trzeba zapisu bez zmian i porównania z bazą (`test_features_round_trip_unchanged_for_both_types`). Kafelek (`x-product-card`) bierze
+gwiazdki i punkty z `ProductCardData` (`tests/Unit/Support/Storefront/ProductCardDataTest.php`); strona produktu (tabela specyfikacji) ignoruje gwiazdki. Importer tylko tworzy (nigdy nie aktualizuje istniejącego
 produktu — `catalog-json-importer.md`), więc ponowny import nie zetrze gwiazdek ustawionych w panelu.
 
 **Etap 1 (2026-11-21) naprawił trzy luki** (testy przemianowane z `known_gap`): **e1 — `metadata`**,

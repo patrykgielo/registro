@@ -31,7 +31,7 @@ Nazwa trasy: `service.inquiry`. Kontroler: `ServiceInquiryController::store`.
 adresacie), kolejka `emails`, standardowy kanał `mail` (nie kanał `EmailService`
 danego najemcy, używany w innych miejscach).
 
-W katalogu `<x-ios.service-card>` pokazuje etykietę „Zapytaj o cenę"
+W katalogu kafelek produktu pokazuje „Cena na zapytanie"
 zamiast ceny dla każdego elementu dostępnego wyłącznie na zapytanie.
 
 **Nie istnieje żadna automatyzacja dalszej obsługi.** Nie ma e-maila

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Enums\OrganizationLifecycleState;
+use App\Enums\ProductCardStyle;
 use App\Filament\Traits\HasGroupedSettings;
 use App\Filament\Traits\ValidatesLogoUploads;
 use App\Models\Organization;
@@ -19,6 +20,7 @@ use App\Support\TenantFeature;
 use BackedEnum;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -242,6 +244,7 @@ class SystemSettings extends Page implements HasForms
                     'header_logo' => ['nullable'],
                     'footer_logo' => ['nullable'],
                     'logo_alt' => ['nullable', 'string', 'max:100'],
+                    'product_card_style' => ['nullable', 'string', 'in:'.implode(',', array_keys(ProductCardStyle::options()))],
                 ],
             ],
             'marketing' => [
@@ -730,6 +733,19 @@ class SystemSettings extends Page implements HasForms
                             ->label('Alt text logo')
                             ->maxLength(100)
                             ->helperText('Dla dostępności. Domyślnie: nazwa aplikacji.'),
+                    ]),
+
+                Section::make('Kafelki produktów')
+                    ->description('Wygląd kafelków na listach produktów i w blokach „Siatka treści”. Blok może wybrać własny styl.')
+                    ->schema([
+                        Radio::make('appearance.product_card_style')
+                            ->label('Styl kafelków produktów')
+                            ->options(ProductCardStyle::options())
+                            ->descriptions(ProductCardStyle::descriptions())
+                            // `->default()` is not consulted on this page: show what a missing row means.
+                            ->afterStateHydrated(fn (Radio $component, mixed $state) => $component->state(
+                                ProductCardStyle::resolve(is_string($state) ? $state : null)->value,
+                            )),
                     ]),
 
                 \Filament\Schemas\Components\Actions::make([

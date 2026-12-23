@@ -318,6 +318,7 @@ class SeedTenantWebsite
             'data' => [
                 'content_type' => 'services',
                 'content_items' => $serviceIds,
+                'product_card_style' => 'inherit',
                 'service_card_variant' => 'auto',
                 'columns' => '3',
                 'heading' => 'Nasza oferta',

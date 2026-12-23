@@ -37,7 +37,8 @@
      2-column layout: sidebar + content
      ──────────────────────────────────────────────────────────────────────────── --}}
 <x-layout.section spacing="sm">
-    <div class="flex gap-8 lg:gap-12 items-start">
+    {{-- Stacked below lg: in a row the full-width pills squeeze the product column to nothing --}}
+    <div class="flex flex-col lg:flex-row lg:gap-12 lg:items-start">
 
         {{-- ─────────────────────────────────────────────────────────────────
              Sidebar — category list (sticky on lg+, collapses to horizontal
@@ -125,7 +126,7 @@
         {{-- ─────────────────────────────────────────────────────────────────
              Main content area
              ───────────────────────────────────────────────────────────────── --}}
-        <div class="flex-1 min-w-0">
+        <div class="w-full lg:flex-1 min-w-0">
 
             {{-- Category heading --}}
             <div class="mb-6">
@@ -154,16 +155,7 @@
 
             {{-- Services grid --}}
             @if($services->isNotEmpty())
-                <x-layout.grid cols="3" gap="6">
-                    @foreach($services as $service)
-                        <x-ios.service-card
-                            :service="$service"
-                            :available-quantity="$locationAvailability[$service->id] ?? null"
-                            data-animate
-                            data-animate-delay="{{ $loop->index * 60 }}"
-                        />
-                    @endforeach
-                </x-layout.grid>
+                <x-product-grid :services="$services" :availability="$locationAvailability" heading-level="h2" />
             @else
                 {{-- Empty state --}}
                 <div class="text-center py-16 rounded-xl border border-border bg-surface-raised">

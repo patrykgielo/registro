@@ -171,8 +171,8 @@ class StorefrontLocaleHttpTest extends TestCase
         $html = $this->actingAs($user)->get(route('rental.index'))->assertOk()->getContent();
 
         $this->assertShows($html, $locale, [
-            'pl' => ['Wypożyczalnia', 'Brak dostępnych kategorii', 'Najnowsze w ofercie', '120,00 zł/dzień'],
-            'en' => ['Rental shop', 'No categories available', 'Latest in our offer', '120,00 PLN/day'],
+            'pl' => ['Wypożyczalnia', 'Brak dostępnych kategorii', 'Najnowsze w ofercie', "120\u{00A0}zł", 'brutto / doba'],
+            'en' => ['Rental shop', 'No categories available', 'Latest in our offer', "120\u{00A0}PLN", 'gross / day'],
         ]);
     }
 

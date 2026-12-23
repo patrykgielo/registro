@@ -28,7 +28,7 @@ Kategorie są zarządzane z panelu admina (`/admin` → RentalCategory). Binding
 | `resources/views/rentals/index.blade.php` | Grid kategorii + sekcja "Najnowsze" |
 | `resources/views/rentals/category.blade.php` | 2-kolumnowy: sticky sidebar kategorii + grid usług |
 
-Reużywa: `x-ios.service-card`, `x-ui.card`, `x-layout.section`, `x-layout.grid`.
+Reużywa: `x-product-grid` / `x-product-card` (styl z Ustawienia → Wygląd, `oferta-na-stronie/faza-5-karta-produktu.md`), `x-ui.card`, `x-layout.section`, `x-layout.grid`.
 
 ## Co NIE zostało zmienione
 

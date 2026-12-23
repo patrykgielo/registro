@@ -1,8 +1,8 @@
 # Faza 5 — Karta produktu w siatkach: analiza UI i przeprojektowanie
 
-**Status:** 🟡 w toku od 2026-12-22: 5.0 naprawione, 5.1 — pierwsza makieta
-odrzucona przez właściciela (jakość UX/UI, brak wariantów stylu); po badaniu rynku gotowych jest sześciu
-kandydatów A–F, czekają na wybór (bez niego nie zaczyna się 5.2). Decyzja o fazie: 2026-12-20.
+**Status:** 🟡 w toku od 2026-12-22: 5.0 naprawione, 5.1 zakończone. Właściciel wybrał 2026-12-23
+cztery style: **A Miękki, B Techniczny, C Katalogowy, E Budowlany** (D i F odpadają). 5.2–5.4 w realizacji
+według sekcji „Cztery style: analiza i kontrakt". Decyzja o fazie: 2026-12-20.
 
 ## Cel biznesowy
 
@@ -52,14 +52,12 @@ w październiku 2026 w projekcie `astro-figma-prototype` (Rental Web Kit):
   3. Makieta w wyglądzie Registro (kolory, typografia, tryb ciemny, polskie teksty) — trzy
      układy × dwa motywy, na prawdziwych produktach — **do akceptacji właściciela przed kodem**.
   4. Badanie rynku i kandydaci stylu — sekcja „Badanie i kandydaci (5.1)".
-- **5.2 Komponent** `x-product-card` (nowy) z wariantami z kitu: siatka (Grid), rząd
-  (Horizontal), kompakt (Compact — rzędy kategorii z Fazy 4, koszyk, rekomendacje); motyw
-  jasny / ciemny wybierany w bloku; `<img>` z `alt`, `loading="lazy"`, `srcset`; odznaki „Nowość" (z Fazy 1),
-  „Promocja" (z Fazy 1/8), „Polecane"; stan dostępności z `availableQuantity` (siatka CMS przekazuje go już dziś, zbiorczo przez `TileAvailability`).
-- **5.3 Migracja** wszystkich miejsc użycia `x-ios.service-card` (siatka CMS, `/uslugi`,
-  `/wypozyczalnia`, podobne, rekomendacje); stary komponent usunięty.
-- **5.4 Dostępność i jakość:** WCAG 2.2 AA (kontrast, focus, cała karta jako jeden link bez
-  zagnieżdżonych linków), CLS przez stałe proporcje zdjęcia, test wizualny na mobile.
+- **5.2 Komponenty** `x-product-grid` i `x-product-card` w czterech stylach, wybór stylu dla całej strony
+  i osobno w bloku — sekcja „Cztery style: analiza i kontrakt".
+- **5.3 Migracja** wszystkich list produktów (blok Siatka treści, `/uslugi`, `/wypozyczalnia`, strona
+  kategorii, krok 1 kreatora rezerwacji); `x-ios.service-card` usunięty.
+- **5.4 Dostępność i jakość:** WCAG 2.2 AA (kontrast, fokus, cała karta jako jeden link bez zagnieżdżonych
+  linków), stałe proporcje zdjęcia (brak skoku układu), sprawdzenie na telefonie, tablecie i komputerze.
 
 ## 5.1 Mapa danych (tenant `firma`, 2026-12-22)
 
@@ -134,15 +132,76 @@ D pokazuje obok siebie cenę za dobę i stawkę od 14 dni (wzór: Loxam). Cena w
 „brutto". Każdy kandydat ma wersję jasną, ciemną i telefon; w jasnej są też karty bez zdjęcia, bez
 parametrów i z ceną na zapytanie. Osobna tablica pozwala mieszać rogi, obwódkę, przycisk, najechanie, kadr i kolor marki.
 
-**Do rozstrzygnięcia w 5.2:**
-- układ telefonu przez container queries (na makiecie to osobna klasa), najechanie tylko w `@media (hover:hover)`;
-- sprawdzenie w Safari i Firefoksie: `subgrid` i `mix-blend-mode` obejrzano tylko w Chrome;
-- rozpoznanie zdjęcia na białym tle (propozycja: jasność krawędzi liczona przy wgrywaniu, z ręczną zmianą);
-- kandydat B ma samą strzałkę zamiast przycisku „Zobacz szczegóły" — jego wybór wymaga wyjątku od decyzji 2
-  z 2026-10-15;
-- kolor przycisku z koloru marki: `#6366f1` z bielą ma 4,47:1, poniżej wymaganych 4,5:1, więc potrzebny jest
-  przyciemniony wariant, a dla jasnych marek ciemny tekst;
-- kandydaci nie pokazują dostępności, bo bez wybranych dat jest ona tylko orientacyjna.
+## Cztery style: analiza i kontrakt (2026-12-23)
+
+**Co zmienił wybór czterech stylów zamiast jednego:**
+
+| Plan wcześniej | Problem | Teraz |
+|---|---|---|
+| Jeden komponent karty, siatka bez zmian | Styl decyduje też o odstępach: Techniczny ma wspólne linie i odstęp 0, Katalogowy 2 kolumny na telefonie. Wspólne linie w rzędzie (`subgrid`) wymagają współpracy siatki z kartą | Para `x-product-grid` + `x-product-card`; siatka zna styl, motyw i liczbę kolumn |
+| Układy siatka / rząd / kompakt | Kandydat poziomy (F) odpadł | Tylko siatka; kompakt powstanie w fazie 4, jeśli rzędy kategorii będą go potrzebować |
+| Wygląd wybierany w bloku | `/wypozyczalnia` i `/uslugi` nie mają bloku, a mieszanie stylów na jednej stronie wygląda jak błąd | Styl domyślny w Ustawieniach → Wygląd; blok domyślnie „Jak na całej stronie", można go zmienić |
+| Ustawienie w „Wygląd marki" | Strona wymaga modułu `design`, którego część firm (też `firma`) nie ma | Zakładka „Wygląd" w Ustawieniach systemu, dostępna dla wszystkich |
+| Motyw = „Styl kart" | Styl i kolorystyka to dwie różne rzeczy | `service_card_variant` zostaje kolorystyką (bez zmiany danych), styl to nowe pole `product_card_style` |
+| Przycisk „Zobacz szczegóły" zawsze | Techniczny ma tylko strzałkę | Wyjątek od decyzji 2 z 2026-10-15 przyjęty z wyborem stylu; nazwą linku jest nazwa produktu |
+
+Faza 4 (rzędy kategorii), 6 i 8 korzystają z tej samej pary komponentów, więc wybór stylu nie zmienia ich planu.
+
+### Nazwy
+
+| Panel (pl) | Kod (`App\Enums\ProductCardStyle`) | Kandydat |
+|---|---|---|
+| Miękki (domyślny) | `soft` | A |
+| Techniczny | `technical` | B |
+| Katalogowy | `catalog` | C |
+| Budowlany | `industrial` | E |
+
+Nieznana lub pusta wartość = `soft`. Klasy CSS: `product-card`, `product-card--soft` itd.
+
+### Kolejność rozstrzygania
+
+- **Styl:** `product_card_style` w bloku → `appearance.product_card_style` → `soft`.
+- **Kolorystyka:** „Jasny" / „Ciemny" z bloku → z tła sekcji. Zdjęcie **nie** przełącza już karty na ciemną.
+  Budowlany jest ciemny w obu kolorystykach; na ciemnym tle ma jaśniejszy panel i obwódkę.
+
+### Treść karty
+
+| Element | Wypożyczenie | Usługa z terminem |
+|---|---|---|
+| Nazwa | rodzaj (tekst przed marką, do 36 znaków) + model (marka i reszta, do 45); bez marki cała nazwa jako model | cała nazwa |
+| Parametry | 1. wybór sprzedawcy: oznaczone parametry + dodatkowe punkty, które nie powtarzają wypełnionego parametru z tabeli (razem do 4); 2. gdy nic nie wybrano: pierwsze 2 (Miękki, Katalogowy) lub 3 (Techniczny, Budowlany); 3. gdy nie ma nic: krótki opis | czas trwania + punkty; bez nich krótki opis |
+| Kaucja | tylko Techniczny | — |
+| Cena | „130 zł brutto / doba", niżej „od 14 dni: 56 zł / doba", gdy obie wartości są i stawka jest niższa (próg 1 dzień: od razu niższa stawka); grosze tylko gdy nie są zerowe; „na zapytanie" bez kwoty | „od 200 zł" lub „200 zł" |
+| Odznaka | „Polecane" | „Polecane" |
+| Dostępność | 0 dziś: „Obecnie niedostępne". Firma ma co najmniej dwa oddziały i klient jeden wybrał: „Dostępne: N szt." w tym oddziale. W pozostałych przypadkach nic | — |
+
+Liczba sztuk bez wybranego oddziału nie jest pokazywana: jest orientacyjna i nie było jej na wybranych
+projektach. Po wyborze oddziału zostaje, bo na niej opiera się ścieżka klienta z wieloma oddziałami
+(`docs/business/customer-journey-locations.md`). Zbiorcze liczenie (`TileAvailability`, kontrolery) bez zmian.
+Odznaki „Nowość" i „Promocja" — faza 8 (zasady promocji); zapytanie per karta jest zabronione (N+1).
+
+### Kontrakt w kodzie
+
+- `App\Support\Storefront\ProductCardData::fromService(Service, ProductCardStyle): self` — obiekt tylko do odczytu,
+  bez zapytań do bazy: `url`, `kind` (?rodzaj), `model`, `photoUrl` (?), `photoIsCutout`, `rows`
+  (`list<array{label:?string,value:string}>`), `excerpt` (?), `priceAmount` (?), `priceUnit` (?), `pricePrefix` (?),
+  `longRate` (?gotowy tekst: `prefix`, `amount`, `suffix`), `onRequest`, `isFeatured`.
+  Kaucja jest zwykłym wierszem na końcu `rows`.
+- `App\Support\Storefront\BrandContrast::cssVariables(string $hex): string` — kolory z marki z kontrastem co najmniej
+  4,5:1: `--brand-fill`, `--brand-on-fill`, `--brand-ink` (tekst na jasnym), `--brand-ink-dark` (tekst na ciemnym),
+  `--brand-tint`, `--brand-tint-dark`. Wstrzykiwane w `layouts/app.blade.php` obok obecnych.
+- `services.featured_image_is_cutout` (nullable) — zdjęcie na białym tle. Liczone z jasności krawędzi przy zmianie
+  zdjęcia (panel i import), `null` = nieznane = kadr wypełniony. Zdjęcia powyżej ok. 12 mln pikseli i WebP dają `null`
+  (pierwsze: pamięć przy zapisie, drugie: GD w obrazie Dockera nie ma obsługi WebP). Dla istniejących zdjęć:
+  `php artisan products:detect-cutouts` — uruchomić raz po wdrożeniu. Czytanie pliku przy renderowaniu jest zabronione.
+- `<x-product-grid :style :theme :columns>` → `<x-product-card :service :available-quantity>`; karta dziedziczy
+  styl i motyw z siatki (`@aware`). `:linked="false"` w kreatorze rezerwacji, gdzie kafelek jest etykietą pola wyboru.
+- Kolumny liczą się z szerokości siatki (`auto-fill`), nie okna — strona kategorii ma panel boczny. Katalogowy: 2 na telefonie.
+- Najechanie tylko w `@media (hover: hover)`; `prefers-reduced-motion` wyłącza ruch. `subgrid` w `@supports`,
+  bez niego karta układa się w kolumnę z przyciskiem na dole.
+
+**Świadomie poza tą fazą:** `srcset` i miniatury (projekt nie ma przetwarzania zdjęć; pliki mają 170–1100 kB),
+ręczna zmiana kadru zdjęcia w formularzu, dodatkowe układy.
 
 ## Usterka obecnej karty naprawiona przed przeprojektowaniem
 
@@ -157,12 +216,13 @@ parametrów i z ceną na zapytanie. Osobna tablica pozwala mieszać rogi, obwód
   przed poprawką — karta ze zdjęciem jest ciemna. W nowej karcie motyw jest osobnym wariantem (5.2).
   Pliki: `components/ios/service-card.blade.php`, `components/content-blocks/content-grid.blade.php`,
   `app/Filament/Support/BuilderBlocks.php` (podpowiedź pola). Testy:
-  `tests/Feature/Storefront/ServiceCardLightStyleTest.php`.
+  dziś w `tests/Feature/Storefront/ProductCardThemeTest.php` (stary kafelek usunięty w 5.2).
 
 ## Testy (minimum)
-Render z ALT i ceną brutto dla obu typów; brak przycisku koszyka i telefonu na karcie;
-motyw jasny przy produkcie ze zdjęciem; produkt bez zdjęcia — placeholder z ALT nazwy; „na zapytanie";
-brak zagnieżdżonych `<a>`; snapshot HTML kluczowych wariantów.
+Każdy styl × kolorystyka: nazwa, cena, jeden link, `alt`, brak koszyka i telefonu. Kolejność wyboru stylu (blok →
+ustawienie → domyślny, nieznana wartość). Podział nazwy, wiersze parametrów, cena z groszami i „na zapytanie".
+Kontrast wyliczony dla jasnych, ciemnych i skrajnych kolorów marki. Zdjęcie na białym tle i zdjęcie z tłem.
+Brak dodatkowych zapytań na kartę. Dostępność w wybranym oddziale: te same liczby co dotąd w danych widoku.
 
 ## Poza zakresem
 Strona szczegółu produktu (osobny projekt).

@@ -455,7 +455,7 @@ class ServiceResource extends BaseResource
                                             ->defaultItems(0)
                                             ->helperText('Wyświetlane na stronie produktowej jako tabela specyfikacji')
                                             // A TableColumn has no tooltip, so the explanation sits on the repeater's own hint.
-                                            ->hintIcon(Heroicon::InformationCircle, tooltip: 'Zaznaczone parametry (maks. '.Service::TILE_POINTS_LIMIT.') pokazują się z ✓ na kafelku produktu: na liście wypożyczalni, w kategoriach i w blokach „Siatka treści”. Tabela na stronie produktu pokazuje zawsze wszystkie parametry.')
+                                            ->hintIcon(Heroicon::InformationCircle, tooltip: 'Zaznaczone parametry (maks. '.Service::TILE_POINTS_LIMIT.') pokazują się na kafelku produktu: na liście wypożyczalni, w kategoriach i w blokach „Siatka treści”. Gdy nic nie zaznaczysz i nie dodasz punktów, kafelek pokaże pierwsze parametry z tabeli. Tabela na stronie produktu pokazuje zawsze wszystkie parametry.')
                                             // The ONLY server-side guard for the cap: the disabled toggles are UI.
                                             ->rules([
                                                 fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
@@ -503,7 +503,7 @@ class ServiceResource extends BaseResource
                                 // A time_slot keeps the same field in "Treść" as "Co zawiera usługa" (same column, same rules;
                                 // only one of the two sections is visible at a time, so exactly one is dehydrated).
                                 Section::make('Dodatkowe punkty na kafelku')
-                                    ->description('Dla cech, które nie są parametrem, np. „Cicha praca”. Kafelek dobiera je po wyróżnionych parametrach, razem maks. '.Service::TILE_POINTS_LIMIT.'.')
+                                    ->description('Dla cech, które nie są parametrem, np. „Cicha praca”. Kafelek dobiera je po wyróżnionych parametrach, razem maks. '.Service::TILE_POINTS_LIMIT.'. Punkt, który powtarza parametr z tabeli („Nazwa: wartość” o tej samej nazwie), nie pokaże się — zamiast tego oznacz ten parametr gwiazdką.')
                                     ->schema([self::featuresRepeater('Dodatkowe punkty na kafelku')])
                                     ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
                             ]),
@@ -515,7 +515,7 @@ class ServiceResource extends BaseResource
                                 // reads the already-entangled state, so typing causes no server round-trip (Filament 4.17 has
                                 // no built-in counter for a Textarea). JS length counts code points, like PHP's mb_strlen.
                                 Section::make('Krótki opis')
-                                    ->description('Na kafelku (2 linie) i w Google, gdy nie ma meta opisu.')
+                                    ->description('W Google, gdy nie ma meta opisu. Na kafelku produktu do wypożyczenia widać go, gdy nie ma parametrów ani dodatkowych punktów.')
                                     ->schema([
                                         Forms\Components\Textarea::make('excerpt')
                                             ->label('Krótki opis')
@@ -599,7 +599,7 @@ class ServiceResource extends BaseResource
                                 // `features` column in "Specyfikacja" ("Dodatkowe punkty na kafelku"). The section description
                                 // replaces the old helper text, so that is dropped and the label is hidden visually like `body`'s.
                                 Section::make('Co zawiera usługa')
-                                    ->description('Do '.Service::TILE_POINTS_LIMIT.' punktów z ✓ na kafelku produktu na liście.')
+                                    ->description('Na kafelku produktu pokazują się po czasie trwania, razem z nim maks. '.Service::TILE_POINTS_LIMIT.' wiersze.')
                                     ->schema([self::featuresRepeater('Co zawiera usługa')])
                                     ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
                             ]),

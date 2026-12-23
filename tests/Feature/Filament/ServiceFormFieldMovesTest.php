@@ -352,8 +352,8 @@ class ServiceFormFieldMovesTest extends TestCase
         $tab = $this->allTabs($this->openEdit($this->timeSlotService()))['Treść'];
         $sections = array_values(array_filter($tab->getChildSchema()->getComponents(withHidden: true), fn ($c): bool => $c instanceof Section));
 
-        $this->assertSame('Na kafelku (2 linie) i w Google, gdy nie ma meta opisu.', (string) $sections[0]->getDescription());
-        $this->assertSame('Do 4 punktów z ✓ na kafelku produktu na liście.', (string) $sections[3]->getDescription());
+        $this->assertSame('W Google, gdy nie ma meta opisu. Na kafelku produktu do wypożyczenia widać go, gdy nie ma parametrów ani dodatkowych punktów.', (string) $sections[0]->getDescription());
+        $this->assertSame('Na kafelku produktu pokazują się po czasie trwania, razem z nim maks. 4 wiersze.', (string) $sections[3]->getDescription());
     }
 
     public function test_features_left_the_seo_tab_and_the_highlight_section_keeps_the_rest(): void

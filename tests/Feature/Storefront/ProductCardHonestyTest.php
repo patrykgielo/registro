@@ -13,23 +13,24 @@ use Tests\TestCase;
  * A product tile shows no number nobody measured ("Zarezerwowano N razy", star ratings), and the
  * seller's own pick is labelled for what it is: "Polecane", not "Najpopularniejsze".
  */
-class ServiceCardHonestyTest extends TestCase
+class ProductCardHonestyTest extends TestCase
 {
     use RefreshDatabase;
 
     private function render(Service $service): string
     {
-        return Blade::render('<x-ios.service-card :service="$service" />', ['service' => $service]);
+        return Blade::render('<x-product-card :service="$service" />', ['service' => $service]);
     }
 
     public function test_a_hand_typed_booking_counter_is_not_rendered(): void
     {
-        $service = Service::factory()->create(['booking_count_week' => 24, 'total_reviews' => 156, 'average_rating' => 4.9]);
+        $service = Service::factory()->create(['booking_count_week' => 24, 'total_reviews' => 156, 'average_rating' => 4.9, 'price' => 200, 'description' => null]);
 
         $html = $this->render($service);
 
         $this->assertStringNotContainsString('Zarezerwowano', $html);
-        $this->assertStringNotContainsString('service-card__urgency', $html);
+        $this->assertStringNotContainsString('156', $html);
+        $this->assertStringNotContainsString('4.9', $html);
     }
 
     public function test_the_sellers_pick_is_labelled_featured(): void
@@ -55,6 +56,6 @@ class ServiceCardHonestyTest extends TestCase
         $html = $this->render(Service::factory()->create(['is_popular' => false]));
 
         $this->assertStringNotContainsString('Polecane', $html);
-        $this->assertStringNotContainsString('service-card__badge', $html);
+        $this->assertStringNotContainsString('product-card__badge', $html);
     }
 }

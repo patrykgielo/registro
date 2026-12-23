@@ -62,13 +62,36 @@
         && isset($data['background_color'])
         && $isColorDark($data['background_color']);
 
-    // Service card variant: user choice or auto-detect from background. A stored 'default' is the
-    // owner's explicit "light" and must not look like "nobody chose", which a photo turns dark.
-    $serviceCardVariant = match($data['service_card_variant'] ?? 'auto') {
-        'dark' => 'dark',
-        'default' => 'light',
-        default => $isDark ? 'dark' : 'default',
+    // WCAG relative luminance, null for anything but a hex colour.
+    $relativeLuminance = function (string $hex): ?float {
+        if (preg_match('/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i', $hex, $match) !== 1) {
+            return null;
+        }
+        $hex = strlen($match[1]) === 3 ? preg_replace('/./', '$0$0', $match[1]) : $match[1];
+        [$r, $g, $b] = array_map(function (string $channel): float {
+            $value = hexdec($channel) / 255;
+
+            return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+        }, str_split($hex, 2));
+
+        return 0.2126 * $r + 0.7152 * $g + 0.0722 * $b;
     };
+
+    // Product tiles: style (block, then site setting) and colour theme (block, then section background).
+    if ($contentType === 'services') {
+        $cardStyle = \App\Support\Storefront\ProductGridStyle::forBlock($data);
+        $cardTheme = \App\Support\Storefront\ProductGridStyle::themeForBlock($data, $isDark);
+        // The frameless catalogue style writes straight on the section. Its faintest text (#626871 light,
+        // #9da4ae dark; brand ink is stronger) reaches 4.5:1 only on a background of relative luminance
+        // >= 0.8 resp. <= 0.042. Otherwise, and on a gradient or a photo, it gets its own surface.
+        $sectionLuminance = match ($data['background_type'] ?? 'none') {
+            'solid' => $relativeLuminance((string) ($data['background_color'] ?? '#ffffff')),
+            'gradient', 'image' => null,
+            default => 1.0,
+        };
+        $cardSurface = $sectionLuminance === null
+            || ($cardTheme === 'dark' ? $sectionLuminance > 0.042 : $sectionLuminance < 0.8);
+    }
 
     // Text classes based on dark variant
     $headingClasses = $isDark ? 'text-white' : 'text-gray-900';
@@ -96,27 +119,36 @@
         </div>
     @endif
 
-    <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
-        @foreach($items as $item)
-            @if($contentType === 'services')
-                <x-ios.service-card :service="$item" :variant="$serviceCardVariant" :available-quantity="$tileAvailability[$item->id] ?? null" />
-            @elseif($contentType === 'locations')
-                {{-- Has no detail route (out of Faza 1 scope) — own card, not x-cms.card --}}
-                <x-ios.location-card :location="$item" :dark="$isDark" />
-            @else
-                {{-- CMS Content Card for posts, promotions, portfolio --}}
-                @php
-                    $itemUrl = ($item->slug ?? false) ? route(match($contentType) {
-                        'posts' => 'post.show',
-                        'promotions' => 'promotion.show',
-                        'portfolio' => 'portfolio.show',
-                        default => 'home'
-                    }, $item->slug) : '#';
-                @endphp
-                <x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />
-            @endif
-        @endforeach
-    </x-cms.columns-grid>
+    @if($contentType === 'services')
+        <x-product-grid
+            :services="$items"
+            :availability="$tileAvailability"
+            :style="$cardStyle"
+            :theme="$cardTheme"
+            :columns="$data['columns'] ?? null"
+            :surface="$cardSurface"
+        />
+    @else
+        <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
+            @foreach($items as $item)
+                @if($contentType === 'locations')
+                    {{-- Has no detail route (out of Faza 1 scope) — own card, not x-cms.card --}}
+                    <x-ios.location-card :location="$item" :dark="$isDark" />
+                @else
+                    {{-- CMS Content Card for posts, promotions, portfolio --}}
+                    @php
+                        $itemUrl = ($item->slug ?? false) ? route(match($contentType) {
+                            'posts' => 'post.show',
+                            'promotions' => 'promotion.show',
+                            'portfolio' => 'portfolio.show',
+                            default => 'home'
+                        }, $item->slug) : '#';
+                    @endphp
+                    <x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />
+                @endif
+            @endforeach
+        </x-cms.columns-grid>
+    @endif
 
     @if($seeAllHref !== null)
         <div class="mt-12 text-center">

@@ -189,6 +189,9 @@ i nigdzie nierenderowana od czasu powstania komponentu. **Oba** listingi został
 wypożyczalnia przez wspólny komponent, katalog usług przez własny markup inline. Zgłoszenie
 ostrzegało przed tym wprost, bo zmiana w jednym miejscu wygląda na skończoną robotę.
 
+> **Od fazy 5 oferty (2026-12):** oba listingi i siatka CMS używają `x-product-grid`. Liczba sztuk jest na kafelku,
+> gdy klient ma wybór oddziału i jeden wybrał; „Obecnie niedostępne" zawsze przy zerze.
+
 Odczyt kontraktu `availabilityForServices()` („brak klucza znaczy pojemność zero, nie brak
 ograniczenia") jest scentralizowany w `RentalAvailabilityService::availableQuantityFor()` —
 jedno miejsce zamiast trzech kopii w kontrolerach. Sfalsyfikowane niezależnie przez autora
