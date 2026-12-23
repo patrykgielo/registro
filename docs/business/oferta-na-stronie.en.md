@@ -151,6 +151,8 @@ Button colours come from your brand colour. The system picks a shade on which th
 - Fill in the brand: it splits the name into the kind ("Power generator") and the model ("Honda EU 22i").
 - Add a photo of the same model as in the name. Save a photo on a white background as JPG or PNG
   (up to 12 megapixels and 6 MB): it is recognised and shown whole. Other photos fill the frame.
+- Fill in the weekly price and the price past the threshold only if you use them. Otherwise leave the fields
+  empty: the daily price then applies.
 - Turn on "Featured" ("Polecane") for the few products you want to highlight.
 
 When the company has several branches and the customer picks one, the tile shows how many units are available there today. A product with

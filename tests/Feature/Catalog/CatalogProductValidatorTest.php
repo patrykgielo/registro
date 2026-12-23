@@ -57,6 +57,8 @@ class CatalogProductValidatorTest extends TestCase
             'price over the decimal(10,2) range' => [['price_per_day' => 100000000], '0:price_per_day'],
             'three decimals' => [['price_per_day' => 9.999], '0:price_per_day'],
             'negative deposit' => [['deposit_amount' => -1], '0:deposit_amount'],
+            'weekly rate of 0' => [['price_per_week' => 0], '0:price_per_week'],
+            'long rate of 0' => [['price_per_day_long' => 0], '0:price_per_day_long'],
             'stock and units together' => [['units' => [['identifier' => 'A']]], '0:stock'],
             'neither stock nor units' => [['stock' => null], '0:stock'],
             'stock quantity and locations together' => [['stock' => ['quantity' => 1, 'locations' => ['siedziba' => 1]]], '0:stock'],

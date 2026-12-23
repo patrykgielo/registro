@@ -493,8 +493,9 @@ ServiceType::TimeSlot->isTimeSlot()   // true
 'quantity_total'         // Ilość w magazynie
 'price_per_day'          // Stawka dzienna
 'price_per_hour'         // Stawka godzinowa (nullable)
-'price_per_week'         // Stawka tygodniowa (nullable)
-'price_per_day_long'     // Stawka po przekroczeniu progu (nullable)
+'price_per_week'         // Stawka tygodniowa (nullable) — czytaj przez weeklyRate()
+'price_per_day_long'     // Stawka po przekroczeniu progu (nullable) — czytaj przez longDailyRate()
+// NIGDY `if ($service->price_per_week)` ani `price_per_day_long`: cast decimal:2 daje "0.00", a to w PHP prawda (darmowy wynajem, 2026-12)
 'price_threshold_days'   // Próg dni dla niższej ceny (nullable)
 'price_on_request'       // boolean default false — ukrywa cenę, pokazuje inquiry form
 'deposit_amount'         // Kaucja (nullable)

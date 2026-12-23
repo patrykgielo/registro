@@ -244,25 +244,24 @@ final readonly class ProductCardData
 
     /**
      * The rate a one-day rental pays. With a threshold of 1 that is already the lower long rate
-     * (RentalAvailabilityService::calculatePricing compares with >=; 0 means no threshold).
+     * (RentalAvailabilityService::calculatePricing compares with >=).
      */
     private static function dailyRate(Service $service): float
     {
         $daily = (float) $service->price_per_day;
-        $long = (float) $service->price_per_day_long;
-        $days = (int) $service->price_threshold_days;
+        $long = $service->longDailyRate();
 
-        return $days !== 0 && $days <= 1 && $long > 0 && $long < $daily ? $long : $daily;
+        return $long !== null && (int) $service->price_threshold_days <= 1 && $long < $daily ? $long : $daily;
     }
 
     /** @return ?array{prefix: string, amount: string, suffix: string} */
     private static function longRate(Service $service): ?array
     {
         $daily = (float) $service->price_per_day;
-        $long = (float) $service->price_per_day_long;
+        $long = $service->longDailyRate();
         $days = (int) $service->price_threshold_days;
 
-        if ($long <= 0 || $long >= $daily || $days <= 1) { // one day: it is the price itself
+        if ($long === null || $long >= $daily || $days <= 1) { // one day: it is the price itself
             return null;
         }
 

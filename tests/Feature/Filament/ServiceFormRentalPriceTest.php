@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
@@ -432,5 +433,117 @@ class ServiceFormRentalPriceTest extends TestCase
         $this->addLocation();
         $this->submitCreate(['service_type' => ServiceType::ItemRental->value, 'name' => 'Bez ceny bazowej', 'slug' => 'bez-ceny-bazowej', 'price_per_day' => 10])
             ->assertHasNoFormErrors();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // 5. Optional rates: empty or at least 0.01
+    // ---------------------------------------------------------------------------------------------
+
+    private const WEEK_MESSAGE = 'Wpisz kwotę większą od zera albo zostaw pole puste.';
+
+    private const LONG_MESSAGE = 'Wpisz kwotę większą od zera albo wyczyść to pole razem z progiem dni.';
+
+    /** @return array<string, array{0: int}> */
+    public static function ratesBelowTheMinimum(): array
+    {
+        return ['zero' => [0], 'negative' => [-5]];
+    }
+
+    #[DataProvider('ratesBelowTheMinimum')]
+    public function test_an_optional_rate_below_the_minimum_is_refused_with_a_message_saying_what_to_do(int $rate): void
+    {
+        $this->addLocation();
+        $service = $this->rentalService(['price_per_week' => 500]);
+
+        $component = $this->saveForm($this->openEdit($service)
+            ->set('data.price_per_week', $rate)
+            ->set('data.price_per_day_long', $rate));
+
+        $this->assertSame(self::WEEK_MESSAGE, $component->errors()->first('data.price_per_week'));
+        $this->assertSame(self::LONG_MESSAGE, $component->errors()->first('data.price_per_day_long'));
+        $this->assertSame('500.00', $this->reload($service)->price_per_week);
+        $this->assertSame('80.00', $this->reload($service)->price_per_day_long);
+    }
+
+    public function test_the_smallest_optional_rate_and_empty_fields_are_saved(): void
+    {
+        $this->addLocation();
+        $service = $this->rentalService(['price_per_week' => 500]);
+
+        $this->saveForm($this->openEdit($service)
+            ->set('data.price_per_week', 0.01)
+            ->set('data.price_per_day_long', 0.01))->assertHasNoFormErrors();
+
+        $this->assertSame('0.01', $this->reload($service)->price_per_week);
+        $this->assertSame('0.01', $this->reload($service)->price_per_day_long);
+
+        $this->saveForm($this->openEdit($service)
+            ->set('data.price_per_week', '')
+            ->set('data.price_per_day_long', '')
+            ->set('data.price_threshold_days', ''))->assertHasNoFormErrors();
+
+        $this->assertNull($this->reload($service)->price_per_week);
+        $this->assertNull($this->reload($service)->price_per_day_long);
+        $this->assertNull($this->reload($service)->price_threshold_days);
+    }
+
+    /** A product saved before the limit existed: both optional rates stored as 0.00. */
+    private function rentalWithStoredZeros(): Service
+    {
+        $this->addLocation();
+        $service = $this->rentalService(['price_per_week' => 0, 'price_per_day_long' => 0]);
+        $this->assertSame('0.00', $this->reload($service)->price_per_week);
+        $this->assertSame('0.00', $this->reload($service)->price_per_day_long);
+
+        return $service;
+    }
+
+    public function test_stored_zeros_do_not_block_saving_another_tab(): void
+    {
+        $service = $this->rentalWithStoredZeros();
+
+        $this->openEdit($service)->set('data.meta_title', 'Nowy tytuł')
+            ->call('saveTab', 'seo-i-konwersja')
+            ->assertHasNoFormErrors();
+
+        $fresh = $this->reload($service);
+        $this->assertSame('Nowy tytuł', $fresh->meta_title);
+        $this->assertSame('0.00', $fresh->price_per_week, 'the other tab is not rewritten');
+        $this->assertSame('0.00', $fresh->price_per_day_long);
+    }
+
+    public function test_saving_the_pricing_tab_over_stored_zeros_asks_to_fix_them(): void
+    {
+        $component = $this->openEdit($this->rentalWithStoredZeros())->call('saveTab', 'cena-i-magazyn');
+
+        $this->assertSame(self::WEEK_MESSAGE, $component->errors()->first('data.price_per_week'));
+        $this->assertSame(self::LONG_MESSAGE, $component->errors()->first('data.price_per_day_long'));
+    }
+
+    public function test_the_full_save_checks_every_tab_so_it_asks_about_stored_zeros_too(): void
+    {
+        $service = $this->rentalWithStoredZeros();
+
+        $component = $this->saveForm($this->openEdit($service)->set('data.meta_title', 'Nowy tytuł'));
+
+        $this->assertTrue($this->hasErrorOn($component, 'data.price_per_week'));
+        $this->assertNotSame('Nowy tytuł', $this->reload($service)->meta_title);
+    }
+
+    public function test_clearing_the_stored_zeros_together_with_the_threshold_saves(): void
+    {
+        $service = $this->rentalWithStoredZeros();
+
+        $this->openEdit($service)
+            ->set('data.price_per_week', '')
+            ->set('data.price_per_day_long', '')
+            ->set('data.price_threshold_days', '')
+            ->call('saveTab', 'cena-i-magazyn')
+            ->assertHasNoFormErrors();
+
+        $fresh = $this->reload($service);
+        $this->assertNull($fresh->price_per_week);
+        $this->assertNull($fresh->price_per_day_long);
+        $this->assertNull($fresh->price_threshold_days);
     }
 }
