@@ -307,10 +307,16 @@ class ServiceResource extends BaseResource
                                             ->numeric()
                                             ->prefix('PLN'),
 
+                                        // rule(), not minValue(): a native `min` attribute would make the browser block
+                                        // the submit with its own message before the Polish one below is ever shown.
                                         Forms\Components\TextInput::make('price_per_week')
                                             ->label('Cena za tydzień')
                                             ->numeric()
-                                            ->prefix('PLN'),
+                                            ->prefix('PLN')
+                                            ->rule('min:'.Service::MIN_OPTIONAL_RATE)
+                                            ->validationMessages([
+                                                'min' => 'Wpisz kwotę większą od zera albo zostaw pole puste.',
+                                            ]),
 
                                         Forms\Components\TextInput::make('price_per_day_long')
                                             ->label('Cena po przekroczeniu progu')
@@ -318,6 +324,10 @@ class ServiceResource extends BaseResource
                                             ->prefix('PLN')
                                             ->requiredWith('price_threshold_days')
                                             ->lte('price_per_day')
+                                            ->rule('min:'.Service::MIN_OPTIONAL_RATE)
+                                            ->validationMessages([
+                                                'min' => 'Wpisz kwotę większą od zera albo wyczyść to pole razem z progiem dni.',
+                                            ])
                                             ->helperText('Niższa stawka dzienna po przekroczeniu progu dni (wymagane razem z progiem)'),
 
                                         Forms\Components\TextInput::make('price_threshold_days')

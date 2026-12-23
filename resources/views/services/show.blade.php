@@ -204,9 +204,9 @@
                         currentYear:  {{ $curYear }},
                         currentMonth: {{ $curMonth }},
                         pricePerDay:  {{ (float) $service->price_per_day }},
-                        pricePerDayLong: {{ (float) ($service->price_per_day_long ?? 0) }},
+                        pricePerDayLong: {{ (float) ($service->longDailyRate() ?? 0) }},
                         thresholdDays: {{ (int) ($service->price_threshold_days ?? 0) }},
-                        pricePerWeek: {{ (float) ($service->price_per_week ?? 0) }},
+                        pricePerWeek: {{ (float) ($service->weeklyRate() ?? 0) }},
                         depositAmount: {{ (float) ($service->deposit_amount ?? 0) }},
                         {{-- Faza 5.4 (86cbahqgh) — same selected branch as the badge
                              above; a full page reload (location.select's redirect
@@ -233,7 +233,7 @@
                                 @endif
 
                                 {{-- Per day long (tiered) --}}
-                                @if($service->price_per_day_long && $service->price_threshold_days)
+                                @if($service->longDailyRate() !== null)
                                     <div class="rounded-lg bg-success/5 border border-success/20 p-3 text-center">
                                         <div class="text-xl font-bold text-success">{{ number_format($service->price_per_day_long, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-success/70 mt-0.5">{{ __('services.show.from_days', ['days' => $service->price_threshold_days]) }}</div>
@@ -251,7 +251,7 @@
                                 @endif
 
                                 {{-- Per week --}}
-                                @if($service->price_per_week)
+                                @if($service->weeklyRate() !== null)
                                     <div class="rounded-lg bg-surface-sunken p-3 text-center">
                                         <div class="text-lg font-bold text-text-primary">{{ number_format($service->price_per_week, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-text-muted mt-0.5">{{ __('services.show.per_week') }}</div>

@@ -7,6 +7,7 @@ use App\Models\Rental;
 use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\RentalAvailabilityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -260,5 +261,104 @@ class ServiceTest extends TestCase
         $service->refresh();
 
         $this->assertSame([], $service->metadata['specs']);
+    }
+
+    // Optional rates: "above zero or absent" ------------------------------------------------------
+
+    /**
+     * An unsaved rental with every price column pinned; 100 a day, no optional rate.
+     *
+     * @param  array<string, mixed>  $rates
+     */
+    private function rentalWithRates(array $rates = []): Service
+    {
+        return (new Service)->forceFill($rates + [
+            'service_type' => ServiceType::ItemRental,
+            'price_per_day' => 100,
+            'price_per_hour' => null,
+            'price_per_week' => null,
+            'price_per_day_long' => null,
+            'price_threshold_days' => null,
+            'deposit_amount' => null,
+        ]);
+    }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: ?float, 2: ?float}> */
+    public static function optionalRates(): array
+    {
+        return [
+            'nothing stored' => [[], null, null],
+            'zero' => [['price_per_day_long' => 0, 'price_threshold_days' => 3, 'price_per_week' => 0], null, null],
+            'the decimal string zero' => [['price_per_day_long' => '0.00', 'price_threshold_days' => 3, 'price_per_week' => '0.00'], null, null],
+            'negative' => [['price_per_day_long' => -5, 'price_threshold_days' => 3, 'price_per_week' => -5], null, null],
+            'the smallest rate' => [['price_per_day_long' => 0.01, 'price_threshold_days' => 3, 'price_per_week' => 0.01], 0.01, 0.01],
+            'long rate without a threshold' => [['price_per_day_long' => 80], null, null],
+            'long rate with a threshold of 0' => [['price_per_day_long' => 80, 'price_threshold_days' => 0], null, null],
+        ];
+    }
+
+    /** @param array<string, mixed> $rates */
+    #[DataProvider('optionalRates')]
+    public function test_an_optional_rate_exists_only_above_zero(array $rates, ?float $long, ?float $weekly): void
+    {
+        $service = $this->rentalWithRates($rates);
+
+        $this->assertSame($long, $service->longDailyRate());
+        $this->assertSame($weekly, $service->weeklyRate());
+    }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: int}> */
+    public static function absentRatesAtDurationsThatWouldUseThem(): array
+    {
+        return [
+            'long rate 0 past the threshold' => [['price_per_day_long' => 0, 'price_threshold_days' => 3], 5],
+            'long rate negative past the threshold' => [['price_per_day_long' => -5, 'price_threshold_days' => 3], 5],
+            'long rate with a negative threshold' => [['price_per_day_long' => 80, 'price_threshold_days' => -1], 5],
+            'weekly rate 0 at seven days' => [['price_per_week' => 0], 7],
+            'weekly rate 0 with a remainder' => [['price_per_week' => 0], 10],
+            'weekly rate negative' => [['price_per_week' => -5], 10],
+            'both 0' => [['price_per_day_long' => 0, 'price_threshold_days' => 3, 'price_per_week' => 0], 10],
+            'both null' => [[], 10],
+        ];
+    }
+
+    /** @param array<string, mixed> $rates */
+    #[DataProvider('absentRatesAtDurationsThatWouldUseThem')]
+    public function test_an_absent_optional_rate_never_lowers_the_price(array $rates, int $days): void
+    {
+        $pricing = app(RentalAvailabilityService::class)->calculatePricing($this->rentalWithRates($rates), $days, 2);
+
+        $this->assertSame(['unit' => 'daily', 'unit_price' => 100.0, 'total' => 100.0 * $days * 2], $pricing);
+    }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: int, 2: array<string, mixed>}> */
+    public static function normalRates(): array
+    {
+        $long = ['price_per_day_long' => 80, 'price_threshold_days' => 3];
+
+        return [
+            'daily' => [[], 3, ['unit' => 'daily', 'unit_price' => 100.0, 'total' => 600.0]],
+            'below the threshold' => [$long, 2, ['unit' => 'daily', 'unit_price' => 100.0, 'total' => 400.0]],
+            'from the threshold' => [$long, 3, ['unit' => 'daily', 'unit_price' => 80.0, 'total' => 480.0]],
+            'a whole week' => [['price_per_week' => 500], 7, ['unit' => 'weekly', 'unit_price' => '500.00', 'total' => 1000.0]],
+            'a week and two days' => [['price_per_week' => 500], 9, ['unit' => 'weekly', 'unit_price' => '500.00', 'total' => 1400.0]],
+            'a week, the remainder at the long rate' => [$long + ['price_per_week' => 420], 10, ['unit' => 'weekly', 'unit_price' => '420.00', 'total' => 1320.0]],
+            'a weekly rate that is no better' => [['price_per_week' => 700], 7, ['unit' => 'daily', 'unit_price' => 100.0, 'total' => 1400.0]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $rates
+     * @param  array<string, mixed>  $expected
+     */
+    #[DataProvider('normalRates')]
+    public function test_normal_rates_are_priced_as_before(array $rates, int $days, array $expected): void
+    {
+        $this->assertSame($expected, app(RentalAvailabilityService::class)->calculatePricing($this->rentalWithRates($rates), $days, 2));
+    }
+
+    public function test_formatted_rental_price_leaves_out_a_zero_weekly_rate(): void
+    {
+        $this->assertSame('100,00 zł/dzień', $this->rentalWithRates(['price_per_week' => 0])->formatted_rental_price);
     }
 }

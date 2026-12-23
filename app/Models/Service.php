@@ -433,6 +433,29 @@ class Service extends Model
      */
     public const TILE_POINTS_LIMIT = 4;
 
+    /** The smallest weekly or long-rental rate the panel and the importer accept; "no such rate" is an empty field. */
+    public const MIN_OPTIONAL_RATE = 0.01;
+
+    /**
+     * The reduced daily rate past `price_threshold_days`, or null when the product has none. Zero, a negative value
+     * or a missing threshold mean "none". Never test the column itself: the decimal:2 cast hands back "0.00",
+     * which PHP treats as true.
+     */
+    public function longDailyRate(): ?float
+    {
+        $rate = (float) $this->price_per_day_long;
+
+        return $rate > 0 && (int) $this->price_threshold_days > 0 ? $rate : null;
+    }
+
+    /** The weekly rate, or null when the product has none (zero and below included, as above). */
+    public function weeklyRate(): ?float
+    {
+        $rate = (float) $this->price_per_week;
+
+        return $rate > 0 ? $rate : null;
+    }
+
     /**
      * Check if the service is published (published_at in the past)
      */
@@ -535,8 +558,10 @@ class Service extends Model
             $price .= ' | '.__('services.price.per_hour', ['amount' => number_format((float) $this->price_per_hour, 2, ',', ' ')]);
         }
 
-        if ($this->price_per_week) {
-            $price .= ' | '.__('services.price.per_week', ['amount' => number_format((float) $this->price_per_week, 2, ',', ' ')]);
+        $weeklyRate = $this->weeklyRate();
+
+        if ($weeklyRate !== null) {
+            $price .= ' | '.__('services.price.per_week', ['amount' => number_format($weeklyRate, 2, ',', ' ')]);
         }
 
         return $price;

@@ -147,6 +147,8 @@ Kolor przycisków pochodzi z koloru Twojej marki. System sam dobiera odcień, na
 - Wpisz markę: dzięki niej nazwa dzieli się na rodzaj („Agregat prądotwórczy”) i model („Honda EU 22i”).
 - Dodaj zdjęcie tego samego modelu, który jest w nazwie. Zdjęcie na białym tle zapisz jako JPG lub PNG
   (do 12 megapikseli i 6 MB): system je rozpozna i pokaże w całości. Inne zdjęcia wypełniają kadr.
+- Cenę za tydzień i cenę po przekroczeniu progu wpisz tylko wtedy, gdy je stosujesz. Gdy nie, zostaw pola
+  puste: obowiązuje wtedy cena za dzień.
 - Włącz „Polecane” przy kilku produktach, które chcesz wyróżnić.
 
 Gdy firma ma kilka oddziałów i klient wybierze jeden z nich, kafelek pokazuje liczbę sztuk dostępnych w nim dziś. Produkt, którego dziś

@@ -125,6 +125,10 @@ class CatalogImportFormParityTest extends TestCase
             'threshold without a long rate' => [['price_per_day_long' => null, 'price_threshold_days' => 3], 'data.price_per_day_long'],
             'threshold of 0' => [['price_threshold_days' => 0], 'data.price_threshold_days'],
             'threshold over 365' => [['price_threshold_days' => 366], 'data.price_threshold_days'],
+            'long rate of 0' => [['price_per_day_long' => 0], 'data.price_per_day_long'],
+            'negative long rate' => [['price_per_day_long' => -5], 'data.price_per_day_long'],
+            'weekly rate of 0' => [['price_per_week' => 0], 'data.price_per_week'],
+            'negative weekly rate' => [['price_per_week' => -5], 'data.price_per_week'],
             'more than 4 features' => [['features' => ['a', 'b', 'c', 'd', 'e']], 'data.features'],
             'a feature over 100' => [['features' => [str_repeat('a', 101)]], 'data.features'],
             'spec label over 100' => [['specs' => [['label' => str_repeat('a', 101), 'value' => '1', 'unit' => null]]], 'data.metadata.specs'],
@@ -142,6 +146,7 @@ class CatalogImportFormParityTest extends TestCase
             'boundary lengths' => [['seo' => ['meta_title' => str_repeat('a', 60), 'meta_description' => str_repeat('a', 160)], 'excerpt' => str_repeat('a', 500)]],
             'exactly 4 features' => [['features' => ['a', 'b', 'c', 'd']]],
             'threshold at the bounds' => [['price_per_day_long' => 100, 'price_per_day' => 100, 'price_threshold_days' => 365]],
+            'the smallest optional rates' => [['price_per_week' => 0.01, 'price_per_day_long' => 0.01]],
             'no optional prices' => [['price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null, 'deposit_amount' => null]],
             'no specs and no features' => [['specs' => [], 'features' => []]],
         ];

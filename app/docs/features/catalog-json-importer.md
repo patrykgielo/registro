@@ -159,8 +159,9 @@ catalog:import {organization} {file}
 | `description`, `category.description`, `units[].notes` | no | ≤ 65535 BYTES (MySQL TEXT) — a validation error, not a "Data too long" after the images were fetched |
 | `icon` | no | heroicon name; default null (rental cards fall back to `cube`) |
 | `price_per_day` | yes | numeric, **≥ 0, ≤ 99999999.99, ≤ 2 decimals** (the one deliberate tightening: the form accepts negatives) |
-| `price_per_hour`, `price_per_week`, `deposit_amount` | no | same price rule |
-| `price_per_day_long` + `price_threshold_days` | both or neither | long rate ≤ `price_per_day`; threshold 1-365 (`:243-258`) |
+| `price_per_hour`, `deposit_amount` | no | same price rule |
+| `price_per_week` | no | same price rule, but **≥ 0.01**; leave it out when there is no weekly rate |
+| `price_per_day_long` + `price_threshold_days` | both or neither | long rate **≥ 0.01** and ≤ `price_per_day`; threshold 1-365 (`:243-258`) |
 | `price_on_request` | no | boolean; hides price and cart, shows the inquiry form |
 | `is_active` / `sort_order` (0..2147483647) / `published_at` | no | defaults `true` / file index / now (the form defaults `published_at` to now; null would show "Wersja robocza" in the admin list) |
 | `stock` XOR `units` | exactly one | one writer of stock per product |
@@ -207,7 +208,7 @@ Where it is **deliberately stricter**:
 * `body_html` is purified with the narrower `catalog_import` profile.
 
 Remaining parity: field maxima (name/brand/excerpt/meta/features/specs), the long-rate pair rules
-(`requiredWith`, `lte:price_per_day`, threshold 1-365), `stock.quantity` min 1 and its
+(`requiredWith`, `lte:price_per_day`, at least 0.01, threshold 1-365), the weekly rate at least 0.01, `stock.quantity` min 1 and its
 single-location condition, icon list. One known form bug is *not* mirrored: `BaseResource::
 getHeroiconOptions()` mangles icon names containing "s-" (`arrows-pointing-in` → `arrowpointing-in`);
 the importer accepts the real heroicon names (a test pins the exact difference).

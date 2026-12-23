@@ -396,7 +396,7 @@ class ProductCardDataTest extends TestCase
         $this->assertNull($card->longRate);
         $this->assertSame(56.0, app(RentalAvailabilityService::class)->calculatePricing($service([]), 1, 1)['total'], 'the card shows what one day costs');
 
-        foreach ([['price_threshold_days' => 2], ['price_threshold_days' => 0], ['price_threshold_days' => null], ['price_per_day_long' => 140], ['price_per_day_long' => 0], ['price_per_day_long' => null]] as $attributes) {
+        foreach ([['price_threshold_days' => 2], ['price_threshold_days' => 0], ['price_threshold_days' => null], ['price_per_day_long' => 140], ['price_per_day_long' => 0], ['price_per_day_long' => -5], ['price_threshold_days' => -1], ['price_per_day_long' => null]] as $attributes) {
             $this->assertSame('130'.self::NBSP.'zł', $this->card($service($attributes))->priceAmount, json_encode($attributes));
         }
     }
