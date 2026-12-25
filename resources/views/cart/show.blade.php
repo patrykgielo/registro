@@ -96,6 +96,18 @@
                                     </div>
                                 </div>
 
+                                {{-- Why this line would be refused at checkout (CartService::convertToOrder()) --}}
+                                @php
+                                    $lineProblem = match (true) {
+                                        ! $item->service->isOrderableOnline() => __('Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.'),
+                                        $item->hasStalePrice() => __('Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.'),
+                                        default => null,
+                                    };
+                                @endphp
+                                @if($lineProblem)
+                                    <x-ui.alert variant="warning" class="mt-3">{{ $lineProblem }}</x-ui.alert>
+                                @endif
+
                                 {{-- Quantity + Remove row --}}
                                 <div class="mt-4 flex items-center justify-between gap-3">
 

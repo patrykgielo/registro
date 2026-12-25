@@ -296,24 +296,36 @@ class ServiceResource extends BaseResource
                                 // Sekcja: Cennik wypożyczenia (item_rental only)
                                 Section::make('Cennik wypożyczenia')
                                     ->schema([
+                                        // rule(), not minValue(): a native `min` attribute would make the browser block
+                                        // the submit with its own message before the Polish one below is ever shown.
+                                        // "Price on request" may keep 0: the field stays required, the storefront never
+                                        // shows the price and the cart refuses to order the product.
                                         Forms\Components\TextInput::make('price_per_day')
                                             ->label('Cena za dzień')
                                             ->required()
                                             ->numeric()
-                                            ->prefix('PLN'),
+                                            ->prefix('PLN')
+                                            ->rule(fn (callable $get): string => 'min:'.($get('price_on_request') ? 0 : Service::MIN_RATE))
+                                            ->validationMessages([
+                                                'min' => fn (callable $get): string => $get('price_on_request')
+                                                    ? 'Kwota nie może być ujemna.'
+                                                    : 'Wpisz kwotę większą od zera.',
+                                            ]),
 
                                         Forms\Components\TextInput::make('price_per_hour')
                                             ->label('Cena za godzinę')
                                             ->numeric()
-                                            ->prefix('PLN'),
+                                            ->prefix('PLN')
+                                            ->rule('min:0')
+                                            ->validationMessages([
+                                                'min' => 'Kwota nie może być ujemna.',
+                                            ]),
 
-                                        // rule(), not minValue(): a native `min` attribute would make the browser block
-                                        // the submit with its own message before the Polish one below is ever shown.
                                         Forms\Components\TextInput::make('price_per_week')
                                             ->label('Cena za tydzień')
                                             ->numeric()
                                             ->prefix('PLN')
-                                            ->rule('min:'.Service::MIN_OPTIONAL_RATE)
+                                            ->rule('min:'.Service::MIN_RATE)
                                             ->validationMessages([
                                                 'min' => 'Wpisz kwotę większą od zera albo zostaw pole puste.',
                                             ]),
@@ -324,7 +336,7 @@ class ServiceResource extends BaseResource
                                             ->prefix('PLN')
                                             ->requiredWith('price_threshold_days')
                                             ->lte('price_per_day')
-                                            ->rule('min:'.Service::MIN_OPTIONAL_RATE)
+                                            ->rule('min:'.Service::MIN_RATE)
                                             ->validationMessages([
                                                 'min' => 'Wpisz kwotę większą od zera albo wyczyść to pole razem z progiem dni.',
                                             ])
@@ -342,7 +354,11 @@ class ServiceResource extends BaseResource
                                         Forms\Components\TextInput::make('deposit_amount')
                                             ->label('Kaucja')
                                             ->numeric()
-                                            ->prefix('PLN'),
+                                            ->prefix('PLN')
+                                            ->rule('min:0')
+                                            ->validationMessages([
+                                                'min' => 'Kwota nie może być ujemna.',
+                                            ]),
 
                                         Forms\Components\Toggle::make('price_on_request')
                                             ->label('Cena do potwierdzenia')

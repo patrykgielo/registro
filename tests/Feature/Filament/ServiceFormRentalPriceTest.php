@@ -546,4 +546,101 @@ class ServiceFormRentalPriceTest extends TestCase
         $this->assertNull($fresh->price_per_day_long);
         $this->assertNull($fresh->price_threshold_days);
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // 6. Daily price above zero (0 allowed for "price on request"); no negative amounts
+    // ---------------------------------------------------------------------------------------------
+
+    private const DAY_MESSAGE = 'Wpisz kwotę większą od zera.';
+
+    private const NEGATIVE_MESSAGE = 'Kwota nie może być ujemna.';
+
+    /** A rental without tiered rates, so that only the field under test can fail. */
+    private function flatRental(array $overrides = []): Service
+    {
+        $this->addLocation();
+
+        return $this->rentalService(array_merge(['price_per_day_long' => null, 'price_threshold_days' => null], $overrides));
+    }
+
+    #[DataProvider('ratesBelowTheMinimum')]
+    public function test_a_daily_price_not_above_zero_is_refused(int $price): void
+    {
+        $service = $this->flatRental();
+
+        $edit = $this->saveForm($this->openEdit($service)->set('data.price_per_day', $price));
+
+        $this->assertSame(self::DAY_MESSAGE, $edit->errors()->first('data.price_per_day'));
+        $this->assertSame('100.00', $this->reload($service)->price_per_day);
+
+        $create = $this->submitCreate(['service_type' => ServiceType::ItemRental->value, 'name' => 'Za darmo', 'slug' => 'za-darmo', 'price_per_day' => $price]);
+
+        $this->assertSame(self::DAY_MESSAGE, $create->errors()->first('data.price_per_day'));
+        $this->assertSame(0, Service::withoutGlobalScopes()->where('slug', 'za-darmo')->count());
+    }
+
+    public function test_the_smallest_daily_price_is_saved(): void
+    {
+        $service = $this->flatRental();
+
+        $this->saveForm($this->openEdit($service)->set('data.price_per_day', 0.01))->assertHasNoFormErrors();
+
+        $this->assertSame('0.01', $this->reload($service)->price_per_day);
+    }
+
+    public function test_a_price_on_request_product_may_keep_a_daily_price_of_zero(): void
+    {
+        $service = $this->flatRental();
+
+        $this->saveForm($this->openEdit($service)
+            ->set('data.price_on_request', true)
+            ->set('data.price_per_day', 0))->assertHasNoFormErrors();
+
+        $this->assertSame('0.00', $this->reload($service)->price_per_day);
+        $this->assertTrue($this->reload($service)->price_on_request);
+
+        $this->submitCreate([
+            'service_type' => ServiceType::ItemRental->value,
+            'name' => 'Na zapytanie',
+            'slug' => 'na-zapytanie',
+            'price_on_request' => true,
+            'price_per_day' => 0,
+        ])->assertHasNoFormErrors();
+    }
+
+    public function test_a_price_on_request_product_still_refuses_a_negative_daily_price(): void
+    {
+        $service = $this->flatRental(['price_on_request' => true]);
+
+        $component = $this->saveForm($this->openEdit($service)->set('data.price_per_day', -5));
+
+        $this->assertSame(self::NEGATIVE_MESSAGE, $component->errors()->first('data.price_per_day'));
+        $this->assertSame('100.00', $this->reload($service)->price_per_day);
+    }
+
+    public function test_a_negative_hourly_rate_or_deposit_is_refused(): void
+    {
+        $service = $this->flatRental();
+
+        $component = $this->saveForm($this->openEdit($service)
+            ->set('data.price_per_hour', -1)
+            ->set('data.deposit_amount', -1));
+
+        $this->assertSame(self::NEGATIVE_MESSAGE, $component->errors()->first('data.price_per_hour'));
+        $this->assertSame(self::NEGATIVE_MESSAGE, $component->errors()->first('data.deposit_amount'));
+        $this->assertNull($this->reload($service)->price_per_hour);
+        $this->assertNull($this->reload($service)->deposit_amount);
+    }
+
+    public function test_a_zero_hourly_rate_and_deposit_are_saved(): void
+    {
+        $service = $this->flatRental();
+
+        $this->saveForm($this->openEdit($service)
+            ->set('data.price_per_hour', 0)
+            ->set('data.deposit_amount', 0))->assertHasNoFormErrors();
+
+        $this->assertSame('0.00', $this->reload($service)->price_per_hour);
+        $this->assertSame('0.00', $this->reload($service)->deposit_amount);
+    }
 }
