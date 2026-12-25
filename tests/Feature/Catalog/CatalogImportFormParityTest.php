@@ -25,8 +25,8 @@ use Tests\TestCase;
  * a case here turns red.
  *
  * Deliberately NOT compared: rules that exist only on one side by design (see the
- * validator's class docblock — negative prices, unknown keys, name uniqueness the form
- * leaves to the DB).
+ * validator's class docblock — price range and decimals, unknown keys, name uniqueness the
+ * form leaves to the DB).
  *
  * Slow tier: skipped by the post-agent hook's fast scope; CI runs it. List: Tests\Unit\SlowGroupIsDeclaredTest.
  */
@@ -78,6 +78,7 @@ class CatalogImportFormParityTest extends TestCase
             'price_per_day_long' => $p['price_per_day_long'] ?? null,
             'price_threshold_days' => $p['price_threshold_days'] ?? null,
             'deposit_amount' => $p['deposit_amount'] ?? null,
+            'price_on_request' => $p['price_on_request'] ?? null,
             'quantity_total' => $p['stock']['quantity'] ?? null,
             'meta_title' => $p['seo']['meta_title'] ?? null,
             'meta_description' => $p['seo']['meta_description'] ?? null,
@@ -120,6 +121,11 @@ class CatalogImportFormParityTest extends TestCase
             'meta_description over 160' => [['seo' => ['meta_description' => str_repeat('a', 161)]], 'data.meta_description'],
             'price_per_day missing' => [['price_per_day' => null], 'data.price_per_day'],
             'price_per_day not numeric' => [['price_per_day' => 'abc'], 'data.price_per_day'],
+            'daily price of 0' => [['price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative daily price' => [['price_per_day' => -1, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative daily price on request' => [['price_on_request' => true, 'price_per_day' => -1, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative hourly rate' => [['price_per_hour' => -1], 'data.price_per_hour'],
+            'negative deposit' => [['deposit_amount' => -1], 'data.deposit_amount'],
             'long rate above the daily rate' => [['price_per_day' => 100, 'price_per_day_long' => 120, 'price_threshold_days' => 3], 'data.price_per_day_long'],
             'long rate without a threshold' => [['price_per_day_long' => 80, 'price_threshold_days' => null], 'data.price_'],
             'threshold without a long rate' => [['price_per_day_long' => null, 'price_threshold_days' => 3], 'data.price_per_day_long'],
@@ -147,6 +153,9 @@ class CatalogImportFormParityTest extends TestCase
             'exactly 4 features' => [['features' => ['a', 'b', 'c', 'd']]],
             'threshold at the bounds' => [['price_per_day_long' => 100, 'price_per_day' => 100, 'price_threshold_days' => 365]],
             'the smallest optional rates' => [['price_per_week' => 0.01, 'price_per_day_long' => 0.01]],
+            'daily price of 0 on request' => [['price_on_request' => true, 'price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null]],
+            'daily price of 0 on request given as "1"' => [['price_on_request' => '1', 'price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null]],
+            'zero hourly rate and deposit' => [['price_per_hour' => 0, 'deposit_amount' => 0]],
             'no optional prices' => [['price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null, 'deposit_amount' => null]],
             'no specs and no features' => [['specs' => [], 'features' => []]],
         ];
@@ -222,9 +231,7 @@ class CatalogImportFormParityTest extends TestCase
 
     public function test_the_intentional_deviations_are_exactly_these(): void
     {
-        // negative prices: the form allows them, the importer must not
-        $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => -1])));
-        $this->assertFalse($this->importerAccepts($this->build(['deposit_amount' => -1])));
+        // range and decimals: the form allows them, the importer must not
         $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => 100000000])));
         $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => 10.123])));
         // a typo'd key is an error here, silently ignored by the form

@@ -158,8 +158,8 @@ catalog:import {organization} {file}
 | `body_html` | no | purified with the **importer-only `catalog_import` profile** (`config/purifier.php`): only what the admin RichEditor toolbar produces — `p br b strong i em u a[href\|title] ul ol li h2 h3 blockquote`. No `img` (no tracking pixel), `div`, `span`, `style`, `h4-h6`. The product page still renders with `default`; a subset on write renders identically. ≤ 65535 BYTES measured on the purified output |
 | `description`, `category.description`, `units[].notes` | no | ≤ 65535 BYTES (MySQL TEXT) — a validation error, not a "Data too long" after the images were fetched |
 | `icon` | no | heroicon name; default null (rental cards fall back to `cube`) |
-| `price_per_day` | yes | numeric, **≥ 0, ≤ 99999999.99, ≤ 2 decimals** (the one deliberate tightening: the form accepts negatives) |
-| `price_per_hour`, `deposit_amount` | no | same price rule |
+| `price_per_day` | yes | numeric, **≥ 0.01** (0 only with `price_on_request: true`), ≤ 99999999.99, ≤ 2 decimals |
+| `price_per_hour`, `deposit_amount` | no | numeric, ≥ 0, ≤ 99999999.99, ≤ 2 decimals |
 | `price_per_week` | no | same price rule, but **≥ 0.01**; leave it out when there is no weekly rate |
 | `price_per_day_long` + `price_threshold_days` | both or neither | long rate **≥ 0.01** and ≤ `price_per_day`; threshold 1-365 (`:243-258`) |
 | `price_on_request` | no | boolean; hides price and cart, shows the inquiry form |
@@ -198,7 +198,7 @@ The importer validates with the form's rules where the form has them (`CatalogIm
 feeds each case to the real `CreateService` page and to the importer and requires the same verdict).
 Where it is **deliberately stricter**:
 
-* prices ≥ 0, ≤ 99999999.99, at most 2 decimals (the form accepts negatives and silently rounds);
+* prices ≤ 99999999.99, at most 2 decimals (the form has no upper limit and silently rounds);
 * slugs must match `^[a-z0-9]+(-[a-z0-9]+)*$`; category slugs likewise;
 * specs need both `label` and `value` (the form allows empty rows); `highlight` must be a real JSON boolean (the form's toggle sends nothing else);
 * unknown keys are errors; `gallery`/`features`/`specs` must be lists;

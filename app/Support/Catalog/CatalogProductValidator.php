@@ -20,8 +20,8 @@ use Illuminate\Validation\Rule;
  * leave to the DB (services_org_name_unique has NO form rule, so the panel 500s on a
  * duplicate name — here it is a clean error).
  *
- * Intentional deviations: prices are stricter than the form (>= 0, <= 99999999.99, max 2
- * decimals — the form accepts negatives); unknown keys are errors (typo guard);
+ * Intentional deviations: prices are stricter than the form (<= 99999999.99, max 2
+ * decimals); unknown keys are errors (typo guard);
  * `icon` defaults to null (the form's 'sparkles' default is a Filament preselect);
  * `area_served` defaults to null (the form's 'Poznań' is wrong for other tenants).
  *
@@ -193,6 +193,10 @@ final class CatalogProductValidator
      */
     private function validateShape(ValidationReport $report, int $i, ?string $ext, array $p, array $ctx): void
     {
+        // Only a "price on request" product may have a daily price of 0: the storefront never shows its price and
+        // the cart refuses to order it. The same truthy values the `boolean` rule below accepts.
+        $onRequest = in_array($p['price_on_request'] ?? null, [true, 1, '1'], true);
+
         $rules = [
             'external_id' => 'required|string|max:100',
             'name' => 'required|string|max:255',
@@ -208,10 +212,10 @@ final class CatalogProductValidator
             'description' => 'nullable|string',
             'body_html' => 'nullable|string',
             'icon' => ['nullable', 'string', Rule::in($ctx['icons'])],
-            'price_per_day' => 'required|'.self::PRICE,
+            'price_per_day' => 'required|'.self::PRICE.($onRequest ? '' : '|min:'.Service::MIN_RATE),
             'price_per_hour' => 'nullable|'.self::PRICE,
-            'price_per_week' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_OPTIONAL_RATE,
-            'price_per_day_long' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_OPTIONAL_RATE.'|required_with:price_threshold_days|lte:price_per_day',
+            'price_per_week' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_RATE,
+            'price_per_day_long' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_RATE.'|required_with:price_threshold_days|lte:price_per_day',
             'price_threshold_days' => 'nullable|integer|min:1|max:365|required_with:price_per_day_long',
             'deposit_amount' => 'nullable|'.self::PRICE,
             'price_on_request' => 'nullable|boolean',

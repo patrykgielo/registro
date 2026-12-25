@@ -135,7 +135,8 @@ class CartService
      * never the caller's own in-memory object — see that re-fetch's own
      * inline comment for why an unlocked re-read would not be enough either.
      *
-     * @throws RentalUnavailableException when requested quantity exceeds available stock
+     * @throws RentalUnavailableException when the product cannot be ordered online
+     *                                    (Service::isOrderableOnline()) or requested quantity exceeds available stock
      */
     public function addItem(Cart $cart, Service $service, Carbon $start, Carbon $end, int $quantity, ?int $locationId = null): CartItem
     {
@@ -153,6 +154,14 @@ class CartService
             $locationId = $cart->location_id ?? $locationId;
 
             $service = Service::lockForUpdate()->findOrFail($service->id);
+
+            // Checked on the row just locked: the product may have been withdrawn since the caller loaded it.
+            if (! $service->isOrderableOnline()) {
+                // The name of a product the customer cannot see on the site is not handed out.
+                throw $service->is_active && $service->service_type?->isRental()
+                    ? RentalUnavailableException::notOrderable($service->name)
+                    : RentalUnavailableException::hiddenProductNotOrderable();
+            }
 
             // $cart->location_id — the RAW column, not the just-derived
             // $locationId above — is the sync target. When the cart has no
@@ -288,7 +297,8 @@ class CartService
      * @param  array<string, mixed>  $checkoutData
      *
      * @throws CartNotActiveException when cart is not active or has no items
-     * @throws RentalUnavailableException when any item no longer has enough stock
+     * @throws RentalUnavailableException when any item no longer has enough stock, its product can no longer
+     *                                    be ordered online, or its stored total is not above zero
      * @throws PickupLocationRequiredException when the cart's location_id does not
      *                                         resolve to a Location still belonging
      *                                         to this cart's own organization (see
@@ -409,6 +419,12 @@ class CartService
             // the whole transaction rolls back together either way.
             $unavailableItems = [];
 
+            // Products that cannot be ordered at all, keyed by service_id so each is named once.
+            $notOrderable = [];
+
+            // Lines of orderable products whose stored total is not above zero - one entry per line.
+            $staleLines = [];
+
             // getAvailableQuantity() only sees committed Rentals/OrderItems — it
             // has no idea what earlier iterations of THIS loop already claimed
             // (kontrakt-dostepnosci.md Zasada 7). Without aggregating sibling
@@ -432,8 +448,26 @@ class CartService
             foreach ($items as $item) {
                 $service = Service::lockForUpdate()->findOrFail($item->service_id);
 
+                // Such a line has to leave the cart, so its stock is not checked and its demand is not counted.
+                if (! $service->isOrderableOnline()) {
+                    $notOrderable[$service->id] = $service->name;
+
+                    continue;
+                }
+
                 $itemStart = Carbon::parse($item->start_date);
                 $itemEnd = Carbon::parse($item->end_date);
+
+                // Prices are not recalculated here, so a stored total that is not above zero is refused too.
+                if ($item->hasStalePrice()) {
+                    $staleLines[] = [
+                        'service_name' => $service->name,
+                        'start_date' => $itemStart->toDateString(),
+                        'end_date' => $itemEnd->toDateString(),
+                    ];
+
+                    continue;
+                }
 
                 // forUpdate: true — see RentalAvailabilityService::getAvailableQuantity()
                 // docblock. Locking the Service row alone is NOT sufficient: under
@@ -475,6 +509,10 @@ class CartService
 
                 // Reuse the locked, fresh instance below — avoids a second N+1 query per item.
                 $item->setRelation('service', $service);
+            }
+
+            if ($notOrderable !== [] || $staleLines !== []) {
+                throw RentalUnavailableException::cartLinesNotOrderable(array_values($notOrderable), $staleLines, $unavailableItems);
             }
 
             if ($unavailableItems !== []) {
@@ -759,7 +797,7 @@ class CartService
      * Updates item quantity after re-checking availability.
      *
      * @throws CartItemOwnershipException when item does not belong to the cart
-     * @throws RentalUnavailableException when quantity exceeds available stock
+     * @throws RentalUnavailableException when the product cannot be ordered online or quantity exceeds available stock
      */
     public function updateQuantity(Cart $cart, CartItem $item, int $quantity): CartItem
     {
@@ -786,6 +824,10 @@ class CartService
             $item->refresh();
 
             $service = Service::lockForUpdate()->findOrFail($item->service_id);
+
+            if (! $service->isOrderableOnline()) {
+                throw RentalUnavailableException::notOrderable($service->name);
+            }
 
             $start = Carbon::parse($item->start_date);
             $end = Carbon::parse($item->end_date);
@@ -920,7 +962,11 @@ class CartService
                 }
 
                 if ($kept < $decision['requested']) {
-                    $pricing = $this->availability->calculatePricing($item->service, $item->rental_days, $kept);
+                    // A product that cannot be ordered gets no current price: only the stored total is scaled to
+                    // the smaller quantity, so the line stays consistent and checkout still refuses it.
+                    $pricing = $item->service->isOrderableOnline()
+                        ? $this->availability->calculatePricing($item->service, $item->rental_days, $kept)
+                        : $this->scaleStoredPricing($item, $kept);
 
                     $item->update([
                         'quantity' => $kept,
@@ -943,6 +989,20 @@ class CartService
 
             return ['reduced' => $reduced, 'removed' => $removed];
         });
+    }
+
+    /**
+     * The line's own stored pricing for a smaller quantity. Exact to the cent: a stored total is a whole
+     * multiple of its quantity (see the per-unit split in convertToOrder()).
+     *
+     * @return array<string, mixed>
+     */
+    private function scaleStoredPricing(CartItem $item, int $quantity): array
+    {
+        return array_merge($item->price_snapshot ?? [], [
+            'unit_price' => $item->unit_price,
+            'total' => round((float) $item->total_price * $quantity / $item->quantity, 2),
+        ]);
     }
 
     /**
@@ -983,6 +1043,9 @@ class CartService
             $service = $forUpdate
                 ? Service::lockForUpdate()->findOrFail($item->service_id)
                 : $item->service;
+
+            // setLocation() judges and prices the line by the locked row, not the eager-loaded snapshot.
+            $item->setRelation('service', $service);
 
             $itemStart = Carbon::parse($item->start_date);
             $itemEnd = Carbon::parse($item->end_date);

@@ -170,5 +170,11 @@
     "Żądanie usunięcia konta zostało anulowane.": "The account deletion request has been cancelled.",
     "Żądanie usunięcia konta zostało złożone.": "The account deletion request has been submitted.",
     "„:service”: brak dostępności w terminie :period. Wybierz inny termin lub inny sprzęt.": "“:service”: not available for :period. Choose a different date or different equipment.",
-    "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin.": "“:service”: :available units available for :period (:requested selected). Reduce the quantity or choose a different date."
+    "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin.": "“:service”: :available units available for :period (:requested selected). Reduce the quantity or choose a different date.",
+    "„:service”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.": "“:service”: this product cannot be ordered online right now. Please contact the rental company.",
+    "„:service”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.": "“:service”: this item cannot be ordered right now. Remove it from your cart to place the order.",
+    "Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.": "This product cannot be ordered online right now. Please contact the rental company.",
+    "Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.": "This item cannot be ordered right now. Remove it from your cart to place the order.",
+    "Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.": "The price of this item is out of date. Remove it from your cart and add it again.",
+    "„:service” (:period): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.": "“:service” (:period): the price of this item is out of date. Remove it from your cart and add it again."
 }
