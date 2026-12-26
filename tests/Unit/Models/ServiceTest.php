@@ -361,4 +361,34 @@ class ServiceTest extends TestCase
     {
         $this->assertSame('100,00 zł/dzień', $this->rentalWithRates(['price_per_week' => 0])->formatted_rental_price);
     }
+
+    /** @return array<string, array{0: array<string, mixed>, 1: bool}> */
+    public static function orderability(): array
+    {
+        return [
+            'active rental with a price' => [[], true],
+            'the smallest price' => [['price_per_day' => 0.01], true],
+            'inactive' => [['is_active' => false], false],
+            'price on request' => [['price_on_request' => true], false],
+            'zero price' => [['price_per_day' => 0], false],
+            'negative price' => [['price_per_day' => -1], false],
+            'no price' => [['price_per_day' => null], false],
+            'time slot service' => [['service_type' => ServiceType::TimeSlot], false],
+            'no type' => [['service_type' => null], false],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    #[DataProvider('orderability')]
+    public function test_is_orderable_online(array $attributes, bool $expected): void
+    {
+        $service = new Service(array_merge([
+            'service_type' => ServiceType::ItemRental,
+            'is_active' => true,
+            'price_on_request' => false,
+            'price_per_day' => 100,
+        ], $attributes));
+
+        $this->assertSame($expected, $service->isOrderableOnline());
+    }
 }

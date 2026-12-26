@@ -115,7 +115,7 @@ Miejsca do sprawdzenia przy każdej nowej lokalizacji cen:
 |------|-------------|
 | `services/show.blade.php` | Kafelki cenowe + widget koszyka + **dwa bloki podobnych produktów** (własny markup) |
 | `App\Support\Storefront\ProductCardData` | Cena na kafelku `x-product-card` |
-| `cart/show.blade.php` | (koszyk nie wyświetla produktów price_on_request) |
+| `cart/show.blade.php` | (nowy nie wejdzie: `Service::isOrderableOnline()`; przełączony później zostaje z notką „usuń z koszyka") |
 
 **Wzorzec:**
 ```blade

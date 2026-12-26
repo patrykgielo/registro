@@ -170,5 +170,11 @@
     "Żądanie usunięcia konta zostało anulowane.": "Żądanie usunięcia konta zostało anulowane.",
     "Żądanie usunięcia konta zostało złożone.": "Żądanie usunięcia konta zostało złożone.",
     "„:service”: brak dostępności w terminie :period. Wybierz inny termin lub inny sprzęt.": "„:service”: brak dostępności w terminie :period. Wybierz inny termin lub inny sprzęt.",
-    "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin.": "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin."
+    "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin.": "„:service”: dostępnych :available szt. w terminie :period (wybrano :requested). Zmniejsz ilość lub wybierz inny termin.",
+    "„:service”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.": "„:service”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.",
+    "„:service”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.": "„:service”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.",
+    "Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.": "Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.",
+    "Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.": "Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.",
+    "Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.": "Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.",
+    "„:service” (:period): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.": "„:service” (:period): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie."
 }

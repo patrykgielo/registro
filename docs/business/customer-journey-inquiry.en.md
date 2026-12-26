@@ -34,6 +34,13 @@ notifiable), queue `emails`, standard `mail` channel (not the tenant's
 In the catalogue, the product tile shows "Price on request" ("Cena na zapytanie")
 instead of a price for any inquiry-only item.
 
+Such a product cannot be ordered through the cart. If the owner turns on "Cena do
+potwierdzenia" (price to be confirmed), or deactivates the product, while a customer already
+has it in the cart, the cart marks that item as one to remove before ordering. The same
+request, with the product's name, appears when the customer tries to place the order. The
+other items stay. The "Cena za dzień" (price per day) field is required in the panel with
+this option too; 0 is fine, because the customer never sees that amount.
+
 **No follow-up automation exists.** There is no confirmation email to the
 customer, no CRM ticket, no SLA tracking — the tenant owner receives one
 email and handles the rest manually outside the system.

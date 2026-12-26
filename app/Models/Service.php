@@ -433,8 +433,24 @@ class Service extends Model
      */
     public const TILE_POINTS_LIMIT = 4;
 
-    /** The smallest weekly or long-rental rate the panel and the importer accept; "no such rate" is an empty field. */
-    public const MIN_OPTIONAL_RATE = 0.01;
+    /**
+     * The smallest rate the panel and the importer accept: the daily price (except "price on request", which may
+     * keep 0) and the optional weekly and long-rental rates, where "no such rate" is an empty field.
+     */
+    public const MIN_RATE = 0.01;
+
+    /**
+     * THE definition of what a customer can put in a cart and order: a rental item that is active, is not
+     * "price on request" and has a daily price above zero. CartService checks it on the row it has just locked;
+     * any new way into a cart or an order must use this method - a button hidden on a page guards nothing.
+     */
+    public function isOrderableOnline(): bool
+    {
+        return (bool) $this->service_type?->isRental()
+            && (bool) $this->is_active
+            && ! $this->isRentalPriceOnRequest()
+            && (float) $this->price_per_day > 0;
+    }
 
     /**
      * The reduced daily rate past `price_threshold_days`, or null when the product has none. Zero, a negative value

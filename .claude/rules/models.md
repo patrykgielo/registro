@@ -491,7 +491,7 @@ ServiceType::TimeSlot->isTimeSlot()   // true
 'service_type'           // ServiceType enum (default: time_slot)
 'rental_category_id'     // FK do rental_categories (nullable)
 'quantity_total'         // Ilość w magazynie
-'price_per_day'          // Stawka dzienna
+'price_per_day'          // Stawka dzienna, > 0 (0 tylko przy price_on_request)
 'price_per_hour'         // Stawka godzinowa (nullable)
 'price_per_week'         // Stawka tygodniowa (nullable) — czytaj przez weeklyRate()
 'price_per_day_long'     // Stawka po przekroczeniu progu (nullable) — czytaj przez longDailyRate()
@@ -508,6 +508,9 @@ ServiceType::TimeSlot->isTimeSlot()   // true
 // Service uses: HasRentalBehavior + HasTimeSlotBehavior
 // HasRentalBehavior: zeruje price_on_request=false na creating/updating gdy service_type !== ItemRental
 // HasTimeSlotBehavior: marker trait dla time_slot logiki
+// Service::isOrderableOnline(): JEDYNA reguła "czy klient może to zamówić" (wypożyczenie, aktywne, bez
+// price_on_request, cena > 0). Ukryty przycisk na stronie nie chroni: każde wejście do koszyka i zamówienia musi ją sprawdzić
+// (przedłużenia wynajmu jeszcze jej nie używają).
 
 // price_on_request — tylko dla item_rental
 // Gdy true: ukrywa cenę i koszyk, pokazuje "Zapytaj o cenę" CTA + modal

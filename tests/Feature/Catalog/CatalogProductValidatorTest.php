@@ -57,6 +57,11 @@ class CatalogProductValidatorTest extends TestCase
             'price over the decimal(10,2) range' => [['price_per_day' => 100000000], '0:price_per_day'],
             'three decimals' => [['price_per_day' => 9.999], '0:price_per_day'],
             'negative deposit' => [['deposit_amount' => -1], '0:deposit_amount'],
+            'negative hourly rate' => [['price_per_hour' => -1], '0:price_per_hour'],
+            'daily price of 0' => [['price_per_day' => 0, 'price_per_day_long' => null, 'price_threshold_days' => null], '0:price_per_day'],
+            'daily price of 0 with price_on_request false' => [['price_on_request' => false, 'price_per_day' => 0, 'price_per_day_long' => null, 'price_threshold_days' => null], '0:price_per_day'],
+            'daily price of 0 with price_on_request "0"' => [['price_on_request' => '0', 'price_per_day' => 0, 'price_per_day_long' => null, 'price_threshold_days' => null], '0:price_per_day'],
+            'negative daily price on request' => [['price_on_request' => true, 'price_per_day' => -1, 'price_per_day_long' => null, 'price_threshold_days' => null], '0:price_per_day'],
             'weekly rate of 0' => [['price_per_week' => 0], '0:price_per_week'],
             'long rate of 0' => [['price_per_day_long' => 0], '0:price_per_day_long'],
             'stock and units together' => [['units' => [['identifier' => 'A']]], '0:stock'],
@@ -105,6 +110,20 @@ class CatalogProductValidatorTest extends TestCase
         $fields = $this->errorFields([$this->product($overrides)]);
 
         $this->assertContains($expected, $fields, 'got: '.json_encode($fields));
+    }
+
+    /** @return array<string, array{0: mixed}> */
+    public static function onRequestValues(): array
+    {
+        return ['true' => [true], 'int 1' => [1], 'string 1' => ['1']];
+    }
+
+    #[DataProvider('onRequestValues')]
+    public function test_a_price_on_request_product_may_have_a_daily_price_of_zero(mixed $flag): void
+    {
+        $product = $this->product(['price_on_request' => $flag, 'price_per_day' => 0, 'price_per_day_long' => null, 'price_threshold_days' => null]);
+
+        $this->assertSame([], $this->errorFields([$product]));
     }
 
     public function test_strings_are_trimmed_and_empty_strings_become_null_like_the_panel_form_does(): void

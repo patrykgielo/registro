@@ -34,6 +34,12 @@ danego najemcy, używany w innych miejscach).
 W katalogu kafelek produktu pokazuje „Cena na zapytanie"
 zamiast ceny dla każdego elementu dostępnego wyłącznie na zapytanie.
 
+Takiego produktu nie da się zamówić przez koszyk. Jeśli właściciel włączy „Cena do
+potwierdzenia" (albo wyłączy produkt), gdy klient ma go już w koszyku, przy tej pozycji
+pojawi się informacja, że trzeba ją usunąć, aby złożyć zamówienie. Ta sama prośba, z nazwą
+produktu, pokaże się przy próbie złożenia zamówienia. Pozostałe pozycje zostają. Pole „Cena za dzień" jest w panelu wymagane także przy tej opcji; można
+wpisać 0, bo klient tej kwoty nie widzi.
+
 **Nie istnieje żadna automatyzacja dalszej obsługi.** Nie ma e-maila
 potwierdzającego dla klienta, zgłoszenia w CRM ani śledzenia SLA — właściciel
 najemcy otrzymuje jeden e-mail i resztę obsługuje ręcznie poza systemem.

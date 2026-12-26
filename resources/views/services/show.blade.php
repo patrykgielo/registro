@@ -177,7 +177,9 @@
                                         </div>
                                     @endif
                                     <h3 class="font-semibold text-text-primary group-hover:text-brand transition-colors text-sm">{{ $related->name }}</h3>
-                                    @if($related->price_per_day)
+                                    @if($related->price_on_request)
+                                        <p class="text-sm text-text-muted mt-1">{{ __('storefront.card.on_request') }}</p>
+                                    @elseif((float) $related->price_per_day > 0)
                                         <p class="text-sm text-text-muted mt-1">{{ __('services.show.from_per_day', ['price' => number_format($related->price_per_day, 0, ',', ' ')]) }}</p>
                                     @endif
                                 </x-ui.card>
@@ -195,6 +197,15 @@
                     $todayStr   = now()->toDateString();
                     $curYear    = (int) now()->year;
                     $curMonth   = (int) now()->month;
+
+                    // Every amount this sidebar prints or hands to its script. All zero for "price on request":
+                    // nothing about that product's price reaches the page. Only amounts above zero are shown.
+                    $shownAmount = fn ($amount): float => $service->price_on_request ? 0.0 : (float) $amount;
+                    $dayRate  = $shownAmount($service->price_per_day);
+                    $longRate = $shownAmount($service->longDailyRate());
+                    $hourRate = $shownAmount($service->price_per_hour);
+                    $weekRate = $shownAmount($service->weeklyRate());
+                    $deposit  = $shownAmount($service->deposit_amount);
                 @endphp
                 <div
                     class="sticky top-20"
@@ -203,11 +214,11 @@
                         today:        '{{ $todayStr }}',
                         currentYear:  {{ $curYear }},
                         currentMonth: {{ $curMonth }},
-                        pricePerDay:  {{ (float) $service->price_per_day }},
-                        pricePerDayLong: {{ (float) ($service->longDailyRate() ?? 0) }},
+                        pricePerDay:  {{ $dayRate }},
+                        pricePerDayLong: {{ $longRate }},
                         thresholdDays: {{ (int) ($service->price_threshold_days ?? 0) }},
-                        pricePerWeek: {{ (float) ($service->weeklyRate() ?? 0) }},
-                        depositAmount: {{ (float) ($service->deposit_amount ?? 0) }},
+                        pricePerWeek: {{ $weekRate }},
+                        depositAmount: {{ $deposit }},
                         {{-- Faza 5.4 (86cbahqgh) — same selected branch as the badge
                              above; a full page reload (location.select's redirect
                              back to this same page) is what re-renders this literal,
@@ -220,11 +231,12 @@
                     <x-ui.card class="space-y-6">
 
                         {{-- Tiered Pricing Grid --}}
+                        @if($dayRate > 0 || $longRate > 0 || $hourRate > 0 || $weekRate > 0)
                         <div>
                             <h3 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">{{ __('services.show.pricing') }}</h3>
                             <div class="grid grid-cols-2 gap-2">
                                 {{-- Per day --}}
-                                @if($service->price_per_day)
+                                @if($dayRate > 0)
                                     <div class="rounded-lg bg-surface-sunken p-3 text-center">
                                         <div class="text-xl font-bold text-text-primary">{{ number_format($service->price_per_day, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-text-muted mt-0.5">{{ __('services.show.per_day') }}</div>
@@ -233,7 +245,7 @@
                                 @endif
 
                                 {{-- Per day long (tiered) --}}
-                                @if($service->longDailyRate() !== null)
+                                @if($longRate > 0)
                                     <div class="rounded-lg bg-success/5 border border-success/20 p-3 text-center">
                                         <div class="text-xl font-bold text-success">{{ number_format($service->price_per_day_long, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-success/70 mt-0.5">{{ __('services.show.from_days', ['days' => $service->price_threshold_days]) }}</div>
@@ -242,7 +254,7 @@
                                 @endif
 
                                 {{-- Per hour --}}
-                                @if($service->price_per_hour)
+                                @if($hourRate > 0)
                                     <div class="rounded-lg bg-surface-sunken p-3 text-center">
                                         <div class="text-lg font-bold text-text-primary">{{ number_format($service->price_per_hour, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-text-muted mt-0.5">{{ __('services.show.per_hour') }}</div>
@@ -251,7 +263,7 @@
                                 @endif
 
                                 {{-- Per week --}}
-                                @if($service->weeklyRate() !== null)
+                                @if($weekRate > 0)
                                     <div class="rounded-lg bg-surface-sunken p-3 text-center">
                                         <div class="text-lg font-bold text-text-primary">{{ number_format($service->price_per_week, 0, ',', ' ') }} {{ __('common.currency') }}</div>
                                         <div class="text-xs text-text-muted mt-0.5">{{ __('services.show.per_week') }}</div>
@@ -260,9 +272,10 @@
                                 @endif
                             </div>
                         </div>
+                        @endif
 
                         {{-- Deposit --}}
-                        @if($service->deposit_amount)
+                        @if($deposit > 0)
                             <div class="flex items-center justify-between py-3 border-t border-border">
                                 <span class="text-sm text-text-secondary">{{ __('services.show.deposit') }}</span>
                                 <span class="text-sm font-semibold text-text-primary">{{ number_format($service->deposit_amount, 0, ',', ' ') }} {{ __('common.currency') }}</span>
@@ -270,6 +283,7 @@
                         @endif
 
                         {{-- Price breakdown (when dates selected) --}}
+                        @if($dayRate > 0)
                         <div x-show="rentalDays > 0" x-transition class="rounded-lg bg-surface-sunken p-4 space-y-1.5 text-sm">
                             <div class="flex justify-between">
                                 <span class="text-text-secondary">
@@ -281,13 +295,14 @@
                             <template x-if="isDiscounted">
                                 <div class="text-xs text-success">{{ __('services.show.long_discount') }}</div>
                             </template>
-                            @if($service->deposit_amount)
+                            @if($deposit > 0)
                             <div class="flex justify-between text-text-secondary">
                                 <span>{{ __('services.show.deposit') }}</span>
                                 <span>+ {{ number_format($service->deposit_amount, 2, ',', ' ') }} {{ __('common.currency') }}</span>
                             </div>
                             @endif
                         </div>
+                        @endif
 
                         {{-- CTA --}}
                         @if($service->price_on_request)
@@ -311,34 +326,38 @@
                         </div>
                         @elseif($rentalEnabled)
                         <div class="space-y-3">
-                            @auth
-                                <form method="POST" action="{{ route('cart.add') }}" x-show="canBook" x-transition>
-                                    @csrf
-                                    <input type="hidden" name="service_id" value="{{ $service->id }}">
-                                    <input type="hidden" name="start_date" :value="selectedStart">
-                                    <input type="hidden" name="end_date" :value="selectedEnd">
-                                    <input type="hidden" name="quantity" value="1">
-                                    <button
-                                        type="submit"
-                                        class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                                        :disabled="!canBook"
-                                        :aria-disabled="!canBook"
+                            @if($service->isOrderableOnline())
+                                @auth
+                                    <form method="POST" action="{{ route('cart.add') }}" x-show="canBook" x-transition>
+                                        @csrf
+                                        <input type="hidden" name="service_id" value="{{ $service->id }}">
+                                        <input type="hidden" name="start_date" :value="selectedStart">
+                                        <input type="hidden" name="end_date" :value="selectedEnd">
+                                        <input type="hidden" name="quantity" value="1">
+                                        <button
+                                            type="submit"
+                                            class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                            :disabled="!canBook"
+                                            :aria-disabled="!canBook"
+                                        >
+                                            <svg class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                                            </svg>
+                                            {{ __('services.show.add_to_cart') }}
+                                        </button>
+                                    </form>
+                                    <p x-show="!canBook" class="text-xs text-text-muted text-center">{{ __('services.show.pick_dates') }}</p>
+                                @else
+                                    <a
+                                        href="{{ route('login') }}"
+                                        class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
                                     >
-                                        <svg class="w-5 h-5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
-                                        </svg>
-                                        {{ __('services.show.add_to_cart') }}
-                                    </button>
-                                </form>
-                                <p x-show="!canBook" class="text-xs text-text-muted text-center">{{ __('services.show.pick_dates') }}</p>
+                                        {{ __('services.show.login_to_book') }}
+                                    </a>
+                                @endauth
                             @else
-                                <a
-                                    href="{{ route('login') }}"
-                                    class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
-                                >
-                                    {{ __('services.show.login_to_book') }}
-                                </a>
-                            @endauth
+                                <p class="text-sm text-text-secondary text-center">{{ __('Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.') }}</p>
+                            @endif
                             @if($contactPhone)
                                 <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
@@ -934,7 +953,7 @@
     var b = document.body;
     b.dataset.serviceSlug = @json($service->slug);
     b.dataset.serviceId = '{{ $service->id }}';
-    b.dataset.servicePrice = '{{ (float) ($service->price ?? $service->price_per_day ?? 0) }}';
+    b.dataset.servicePrice = '{{ $service->price_on_request ? 0 : (float) ($service->price ?? $service->price_per_day ?? 0) }}';
 })();
 </script>
 @endpush
