@@ -9,6 +9,7 @@ use BackedEnum;
 use Closure;
 use Filament\Actions;
 use Filament\Forms;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -34,55 +35,91 @@ class RentalCategoryResource extends BaseResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Forms\Components\TextInput::make('name')
-                ->label('Nazwa')
-                ->required()
-                ->maxLength(255)
-                ->live(onBlur: true)
-                ->afterStateUpdated(function (string $state, callable $set) {
-                    $set('slug', RentalCategory::storableSlug(Str::slug($state)));
-                }),
+            Section::make('Podstawowe')
+                ->schema([
+                    Forms\Components\TextInput::make('name')
+                        ->label('Nazwa')
+                        ->required()
+                        ->maxLength(255)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (string $state, callable $set) {
+                            $set('slug', RentalCategory::storableSlug(Str::slug($state)));
+                        }),
 
-            Forms\Components\TextInput::make('slug')
-                ->label('Slug')
-                ->required()
-                ->maxLength(255)
-                ->unique(
-                    ignoreRecord: true,
-                    modifyRuleUsing: TenantScopedUniqueRule::forCurrentTenant(),
-                )
-                // `/wypozyczalnia/produkt/{produkt}` is the address of a product with no category.
-                ->rules([
-                    fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                        if (is_string($value) && strtolower($value) === RentalCategory::RESERVED_SLUG) {
-                            $fail('Ten adres jest zarezerwowany (jest częścią adresu produktów bez kategorii). Wybierz inny.');
-                        }
-                    },
+                    Forms\Components\TextInput::make('slug')
+                        ->label('Slug')
+                        ->required()
+                        ->maxLength(255)
+                        ->unique(
+                            ignoreRecord: true,
+                            modifyRuleUsing: TenantScopedUniqueRule::forCurrentTenant(),
+                        )
+                        // `/wypozyczalnia/produkt/{produkt}` is the address of a product with no category.
+                        ->rules([
+                            fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                if (is_string($value) && strtolower($value) === RentalCategory::RESERVED_SLUG) {
+                                    $fail('Ten adres jest zarezerwowany (jest częścią adresu produktów bez kategorii). Wybierz inny.');
+                                }
+                            },
+                        ])
+                        ->helperText('Automatycznie generowany z nazwy'),
+
+                    Forms\Components\Textarea::make('description')
+                        ->label('Opis')
+                        ->helperText('Krótki opis nad listą produktów na stronie kategorii.')
+                        ->rows(3)
+                        ->columnSpanFull(),
+
+                    Forms\Components\Select::make('icon')
+                        ->label('Ikona')
+                        ->options(fn () => self::getHeroiconOptions())
+                        ->searchable(),
+
+                    Forms\Components\TextInput::make('sort_order')
+                        ->label('Kolejność')
+                        ->required()
+                        ->numeric()
+                        ->default(0)
+                        ->helperText('Niższe wartości = wyżej na liście'),
+
+                    Forms\Components\Toggle::make('is_active')
+                        ->label('Aktywna')
+                        ->default(true),
                 ])
-                ->helperText('Automatycznie generowany z nazwy'),
-
-            Forms\Components\Textarea::make('description')
-                ->label('Opis')
-                ->rows(3)
+                ->columns(2)
                 ->columnSpanFull(),
 
-            Forms\Components\Select::make('icon')
-                ->label('Ikona')
-                ->options(fn () => self::getHeroiconOptions())
-                ->searchable(),
+            Section::make('Treść strony kategorii')
+                ->description('Wyświetlana pod listą produktów na stronie kategorii.')
+                ->schema([
+                    // Same toolbar as the product description (ServiceResource).
+                    Forms\Components\RichEditor::make('body')
+                        ->label('Treść')
+                        ->hiddenLabel()
+                        ->toolbarButtons([
+                            'bold', 'italic', 'underline',
+                            'link', 'bulletList', 'orderedList',
+                            'h2', 'h3', 'blockquote',
+                        ])
+                        ->columnSpanFull(),
+                ])
+                ->columnSpanFull(),
 
-            Forms\Components\TextInput::make('sort_order')
-                ->label('Kolejność')
-                ->required()
-                ->numeric()
-                ->default(0)
-                ->helperText('Niższe wartości = wyżej na liście'),
+            Section::make('SEO')
+                ->schema([
+                    Forms\Components\TextInput::make('meta_title')
+                        ->label('Meta tytuł')
+                        ->maxLength(60)
+                        ->helperText('Zalecane: do 60 znaków. Puste: nazwa kategorii i nazwa firmy.'),
 
-            Forms\Components\Toggle::make('is_active')
-                ->label('Aktywna')
-                ->default(true),
-        ])
-            ->columns(2);
+                    Forms\Components\Textarea::make('meta_description')
+                        ->label('Meta opis')
+                        ->rows(3)
+                        ->maxLength(160)
+                        ->helperText('Zalecane: do 160 znaków. Puste: opis kategorii.'),
+                ])
+                ->columnSpanFull(),
+        ]);
     }
 
     public static function table(Table $table): Table

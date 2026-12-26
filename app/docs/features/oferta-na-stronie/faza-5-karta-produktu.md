@@ -1,8 +1,8 @@
 # Faza 5 — Karta produktu w siatkach: analiza UI i przeprojektowanie
 
-**Status:** 🟡 w toku od 2026-12-22: 5.0 naprawione, 5.1 zakończone. Właściciel wybrał 2026-12-23
-cztery style: **A Miękki, B Techniczny, C Katalogowy, E Budowlany** (D i F odpadają). 5.2–5.4 w realizacji
-według sekcji „Cztery style: analiza i kontrakt". Decyzja o fazie: 2026-12-20.
+**Status:** ✅ zmergowana 2026-12-23 (PR #336–#338). Właściciel wybrał cztery style: **A Miękki,
+B Techniczny, C Katalogowy, E Budowlany** (D i F odpadają); opis w sekcji „Cztery style: analiza
+i kontrakt". Decyzja o fazie: 2026-12-20.
 
 ## Cel biznesowy
 
