@@ -136,6 +136,9 @@ class SitemapBuilder
     /**
      * Active rental categories that hold at least one active product
      * (`showCategory` 404s an inactive category; an empty one is a thin page).
+     *
+     * lastmod = the later of: the category was edited, its newest visible product was added. NOT the
+     * products' `updated_at`: every stock movement touches it.
      */
     private function addRentalCategories(SimpleXMLElement $urlset, Organization $tenant): void
     {
@@ -146,10 +149,20 @@ class SitemapBuilder
         RentalCategory::where('organization_id', $tenant->id)
             ->active()
             ->whereHas('services', fn ($services) => $services->where('organization_id', $tenant->id)->active())
+            ->withMax(
+                ['services as newest_product_at' => fn ($services) => $services->where('services.organization_id', $tenant->id)->active()],
+                'created_at'
+            )
             ->get()
-            ->each(
-                fn (RentalCategory $category) => $this->addUrl($urlset, route('rental.category', $category->slug), $category->updated_at)
-            );
+            ->each(function (RentalCategory $category) use ($urlset) {
+                $newest = $category->getAttribute('newest_product_at');
+
+                $this->addUrl(
+                    $urlset,
+                    route('rental.category', $category->slug),
+                    collect([$category->updated_at, $newest === null ? null : Carbon::parse($newest)])->filter()->max()
+                );
+            });
     }
 
     private function addPromotions(SimpleXMLElement $urlset, Organization $tenant): void

@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phases 4 and 6–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 PARTLY BUILT (category page), phases 6–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -112,12 +112,31 @@ typed by hand has to be corrected or replaced with a pick from the list.
 
 ## 4. Categories as the shop window
 
-> **Status: PLANNED (Phase 4).**
+> **Status: category page BUILT (Phase 4A)** — available with the next release. Category tiles and rows
+> PLANNED (Phase 4B).
 
-A category gets an image, a description and SEO fields. A new **"Categories"** block shows tiles
-with image, name and a "from PLN X / day" price taken from the cheapest product. A **"Category
-rows"** block stacks several categories, each with a row of products. The category page gets
-search, an availability filter and sorting by price.
+**The category page.** A customer who opens a category can:
+
+- **search** for a product by name within that category,
+- **sort** the list: your own order, most rented, price up or down, newest,
+- tick **"Available today"** to see only equipment that is free right now in the chosen branch.
+
+These options appear once a category has at least 9 products. The list is split into pages of 24 products.
+When sorting by price, products with a "price on request" always come last.
+
+**Content and Google.** In the panel open **Kategorie wypożyczeń → the category** and fill in:
+
+| Field | Where it shows | Hint |
+|---|---|---|
+| **Opis** (description) | above the product list | one or two sentences: what is here and what it is for |
+| **Treść strony kategorii** (page text) | below the products | a buying guide: what to look at, what to prepare for pick-up |
+| **Meta tytuł** and **Meta opis** (meta title and description) | in Google results | write it the way customers search, e.g. "Generator hire Warsaw" |
+
+Leave the Google fields empty and the page uses the category name with your company name, and the description.
+
+**Tiles and rows (Phase 4B).** A category will get its own photo. A new **"Categories"** block will show tiles
+with a photo, the name and a "from PLN X / day" price taken from the cheapest product. A **"Category
+rows"** block will stack several categories, each with a row of products.
 
 ## 5. Product tiles in four styles
 

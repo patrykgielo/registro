@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), fazy 4 i 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA CZĘŚCIOWO (strona kategorii), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -108,12 +108,31 @@ poprawić albo zamienić na wybór z listy.
 
 ## 4. Kategorie jako wizytówka oferty
 
-> **Status: PLANOWANE (Faza 4).**
+> **Status: strona kategorii WDROŻONA (Faza 4A)** — dostępna z najbliższym wydaniem. Kafle i rzędy
+> kategorii PLANOWANE (Faza 4B).
 
-Kategoria dostaje zdjęcie, opis i pola SEO. Nowy blok **„Kategorie"** pokazuje kafle ze zdjęciem,
-nazwą i ceną „od X zł / dobę" liczoną z najtańszego produktu. Blok **„Rzędy kategorii"** stawia
-kilka kategorii jedna pod drugą, każdą z rzędem produktów. Strona kategorii dostaje wyszukiwarkę,
-filtr dostępności i sortowanie po cenie.
+**Strona kategorii.** Klient, który wchodzi w kategorię, może:
+
+- **wyszukać** produkt po nazwie w tej kategorii,
+- **posortować** listę: Twoja kolejność, najczęściej wynajmowane, cena rosnąco lub malejąco, najnowsze,
+- zaznaczyć **„Dostępne dziś"** i zobaczyć tylko sprzęt, który jest teraz wolny w wybranym oddziale.
+
+Pasek z tymi opcjami pojawia się, gdy kategoria ma co najmniej 9 produktów. Lista dzieli się na strony po
+24 produkty. Produkty z „ceną do potwierdzenia" przy sortowaniu po cenie są zawsze na końcu.
+
+**Treść i Google.** W panelu wybierz **Kategorie wypożyczeń → kategoria** i uzupełnij:
+
+| Pole | Gdzie je widać | Podpowiedź |
+|---|---|---|
+| **Opis** | nad listą produktów | jedno lub dwa zdania: co tu jest i do czego służy |
+| **Treść strony kategorii** | pod produktami | poradnik doboru: na co zwrócić uwagę, co przygotować do odbioru |
+| **Meta tytuł** i **Meta opis** | w wynikach Google | wpisz tak, jak szuka klient, np. „Wynajem agregatów prądotwórczych Warszawa" |
+
+Gdy nie wpiszesz pól dla Google, strona użyje nazwy kategorii z nazwą firmy i opisu kategorii.
+
+**Kafle i rzędy (Faza 4B).** Kategoria dostanie zdjęcie. Nowy blok **„Kategorie"** pokaże kafle ze zdjęciem,
+nazwą i ceną „od X zł / dobę" liczoną z najtańszego produktu. Blok **„Rzędy kategorii"** ustawi
+kilka kategorii jedna pod drugą, każdą z rzędem produktów.
 
 ## 5. Kafelki produktów w czterech stylach
 

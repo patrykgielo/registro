@@ -17,9 +17,10 @@ use Illuminate\Support\Collection;
  * The same numbers as the rental catalogue and the /uslugi listing (their private
  * `locationAvailabilityFor()` methods): one RentalAvailabilityService::availabilityForServices() call
  * for the whole set, then the quantity for the branch the customer picked
- * (LocationContext::selectedId(), or the combined total when none). Used by CMS grids, which are not
- * a controller. The two controllers still carry their own copy - moving them here is a separate,
- * deliberately untouched refactor (it sits on the oversell-critical path).
+ * (LocationContext::selectedId(), or the combined total when none). Used by CMS grids and the rental
+ * category page. The catalogue index (RentalController::index) and /uslugi (ServiceController) still
+ * carry their own copy - moving them here is a separate, deliberately untouched refactor (it sits on
+ * the oversell-critical path).
  *
  * Call it ONCE per grid, never per card: a tile renders once per card, so a query there is an N+1.
  */

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support\Seo;
 
+use App\Models\RentalCategory;
 use App\Models\Service;
 
 /**
- * The breadcrumb trail of a product page - ONE definition for the visible `<nav>` and the JSON-LD
+ * The breadcrumb trail of a product or rental category page - ONE definition for the visible `<nav>` and the JSON-LD
  * BreadcrumbList, so the two cannot drift apart (offer phase 3, 3.4).
  *
  *  - time-slot service: Start -> Usługi -> name
@@ -24,10 +25,10 @@ final class ServiceBreadcrumbs
      */
     public static function for(Service $service): array
     {
-        $trail = [['name' => __('common.home'), 'url' => route('home')]];
+        $trail = [self::home()];
 
         if ($service->service_type?->isRental()) {
-            $trail[] = ['name' => __('rentals.title'), 'url' => route('rental.index')];
+            $trail[] = self::rentalRoot();
 
             $category = $service->publicCategory();
 
@@ -44,6 +45,32 @@ final class ServiceBreadcrumbs
         $trail[] = ['name' => $service->name, 'url' => $service->publicUrl()];
 
         return $trail;
+    }
+
+    /**
+     * The trail of a rental category page: Start -> Wypożyczalnia -> Kategoria.
+     *
+     * @return array<int, array{name: string, url: ?string}>
+     */
+    public static function forCategory(RentalCategory $category): array
+    {
+        return [
+            self::home(),
+            self::rentalRoot(),
+            ['name' => $category->name, 'url' => route('rental.category', $category->slug)],
+        ];
+    }
+
+    /** @return array{name: string, url: string} */
+    private static function home(): array
+    {
+        return ['name' => __('common.home'), 'url' => route('home')];
+    }
+
+    /** @return array{name: string, url: string} */
+    private static function rentalRoot(): array
+    {
+        return ['name' => __('rentals.title'), 'url' => route('rental.index')];
     }
 
     /**

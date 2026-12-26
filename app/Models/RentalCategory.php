@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\BelongsToOrganization;
+use App\Traits\NormalizesEmptyJsonToNull;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class RentalCategory extends Model
 {
-    use BelongsToOrganization, HasFactory;
+    use BelongsToOrganization, HasFactory, NormalizesEmptyJsonToNull;
 
     /**
      * `/wypozyczalnia/produkt/{produkt}` is the address of a product WITHOUT a category, so a category
@@ -25,6 +26,9 @@ class RentalCategory extends Model
         'name',
         'slug',
         'description',
+        'body',
+        'meta_title',
+        'meta_description',
         'icon',
         'sort_order',
         'is_active',
@@ -62,6 +66,12 @@ class RentalCategory extends Model
     public static function storableSlug(string $slug): string
     {
         return mb_strtolower(trim($slug)) === self::RESERVED_SLUG ? self::RESERVED_SLUG.'-kategoria' : $slug;
+    }
+
+    /** @return array<int, string> */
+    protected function normalizeEmptyHtmlToNullFields(): array
+    {
+        return ['body'];
     }
 
     public function services(): HasMany

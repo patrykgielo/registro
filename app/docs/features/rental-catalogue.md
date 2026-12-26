@@ -19,14 +19,15 @@ Kategorie są zarządzane z panelu admina (`/admin` → RentalCategory). Binding
 `app/Http/Controllers/RentalController.php` — cienki kontroler, bez logiki biznesowej.
 
 - `index()`: pobiera `RentalCategory::active()->ordered()->withCount(services)` + 6 wyróżnionych usług
-- `showCategory(RentalCategory)`: `abort_unless(is_active)` + usługi z kategorii + wszystkie kategorie do sidebara
+- `showCategory(RentalCategory)`: `abort_unless(is_active)` + lista produktów z wyszukiwaniem, sortowaniem, filtrem „dostępne dziś" i paginacją (24) + aktywne kategorie do sidebara. Parametry, reguły SEO i powody decyzji: [faza 4 oferty](oferta-na-stronie/faza-4-kategorie.md)
 
 ## Widoki
 
 | Plik | Opis |
 |------|------|
 | `resources/views/rentals/index.blade.php` | Grid kategorii + sekcja "Najnowsze" |
-| `resources/views/rentals/category.blade.php` | 2-kolumnowy: sticky sidebar kategorii + grid usług |
+| `resources/views/rentals/category.blade.php` | 2-kolumnowy: sticky sidebar kategorii + grid usług, treść kategorii pod listą |
+| `resources/views/components/rental/category-toolbar.blade.php` | Wyszukiwanie, sortowanie, „dostępne dziś” (formularz GET) |
 
 Reużywa: `x-product-grid` / `x-product-card` (styl z Ustawienia → Wygląd, `oferta-na-stronie/faza-5-karta-produktu.md`), `x-ui.card`, `x-layout.section`, `x-layout.grid`.
 

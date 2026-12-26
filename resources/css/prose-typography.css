@@ -326,6 +326,21 @@
   text-align: center;
 }
 
+/* Text under a product list: it sits below a 24-30px H1, so its headings must not outgrow it.
+   Links follow the tenant brand (--brand-ink is >= 4.5:1 on light surfaces) and are underlined. */
+.prose-registro.prose-under-list {
+  --prose-h2: 1.5rem;
+  --prose-h3: 1.25rem;
+  --prose-h4: 1.125rem;
+  --tw-prose-links: var(--brand-ink, var(--color-brand));
+  --tw-prose-quote-borders: var(--color-brand);
+}
+
+.prose-registro.prose-under-list :where(a) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* =============================================================================
    Polish Typography Rules
    ============================================================================= */
