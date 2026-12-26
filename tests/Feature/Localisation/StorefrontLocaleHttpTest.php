@@ -84,7 +84,7 @@ class StorefrontLocaleHttpTest extends TestCase
         $user = User::factory()->create();
         $service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
-            // No category: the rental-index assertions below ("no categories") describe a tenant without one.
+            // No category: a tenant without categories gets the product list on the rental index.
             'rental_category_id' => null,
             'name' => 'Wiertarka udarowa',
             'quantity_total' => 5,
@@ -171,8 +171,8 @@ class StorefrontLocaleHttpTest extends TestCase
         $html = $this->actingAs($user)->get(route('rental.index'))->assertOk()->getContent();
 
         $this->assertShows($html, $locale, [
-            'pl' => ['Wypożyczalnia', 'Brak dostępnych kategorii', 'Najnowsze w ofercie', "120\u{00A0}zł", 'brutto / doba'],
-            'en' => ['Rental shop', 'No categories available', 'Latest in our offer', "120\u{00A0}PLN", 'gross / day'],
+            'pl' => ['Wypożyczalnia', 'Szukaj w całym katalogu', "120\u{00A0}zł", 'brutto / doba'],
+            'en' => ['Rental shop', 'Search the whole catalogue', "120\u{00A0}PLN", 'gross / day'],
         ]);
     }
 

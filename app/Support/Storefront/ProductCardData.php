@@ -24,6 +24,15 @@ final readonly class ProductCardData
     private const UNBREAKABLE_UNIT_MAX_LENGTH = 8;
 
     /**
+     * SQL twin of the headline daily rate ({@see dailyRate()}), for MIN() over many products. NULL when the
+     * card would print no amount: price on request, or no positive daily rate. A test holds the two together.
+     */
+    public const DAILY_RATE_SQL = 'CASE WHEN services.price_on_request = 0 AND services.price_per_day > 0 THEN '
+        .'CASE WHEN services.price_threshold_days = 1 AND services.price_per_day_long > 0 '
+        .'AND services.price_per_day_long < services.price_per_day '
+        .'THEN services.price_per_day_long ELSE services.price_per_day END END';
+
+    /**
      * @param  list<array{label: ?string, value: string}>  $rows
      * @param  ?array{prefix: string, amount: string, suffix: string}  $longRate
      */
@@ -57,7 +66,7 @@ final readonly class ProductCardData
         $excerpt = $rows === [] ? self::excerpt($service) : null;
 
         if ($isRental && ! $onRequest && $style->showsDeposit() && (float) $service->deposit_amount > 0) {
-            $rows[] = ['label' => __('storefront.card.deposit'), 'value' => self::money((float) $service->deposit_amount)];
+            $rows[] = ['label' => __('storefront.card.deposit'), 'value' => Money::format((float) $service->deposit_amount)];
         }
 
         [$amount, $unit, $prefix] = $onRequest ? [null, null, null] : self::price($service, $isRental);
@@ -232,14 +241,14 @@ final readonly class ProductCardData
         if ($isRental) {
             $daily = self::dailyRate($service);
 
-            return $daily > 0 ? [self::money($daily), __('storefront.card.gross_per_day'), null] : [null, null, null];
+            return $daily > 0 ? [Money::format($daily), __('storefront.card.gross_per_day'), null] : [null, null, null];
         }
 
         if ((float) $service->price_from > 0) {
-            return [self::money((float) $service->price_from), null, __('storefront.card.from')];
+            return [Money::format((float) $service->price_from), null, __('storefront.card.from')];
         }
 
-        return (float) $service->price > 0 ? [self::money((float) $service->price), null, null] : [null, null, null];
+        return (float) $service->price > 0 ? [Money::format((float) $service->price), null, null] : [null, null, null];
     }
 
     /**
@@ -267,20 +276,8 @@ final readonly class ProductCardData
 
         return [
             'prefix' => trans_choice('storefront.card.from_days', $days, ['days' => $days]),
-            'amount' => self::money($long),
+            'amount' => Money::format($long),
             'suffix' => __('storefront.card.per_day'),
         ];
-    }
-
-    /** Polish number style with non-breaking spaces; grosze only when they are not zero. */
-    private static function money(float $amount): string
-    {
-        $number = number_format($amount, 2, ',', "\u{00A0}");
-
-        if (str_ends_with($number, ',00')) {
-            $number = substr($number, 0, -3);
-        }
-
-        return $number."\u{00A0}".__('common.currency');
     }
 }

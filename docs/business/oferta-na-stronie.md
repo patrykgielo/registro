@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA CZĘŚCIOWO (strona kategorii), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA CZĘŚCIOWO (strona kategorii, strona wypożyczalni z kaflami), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -108,8 +108,8 @@ poprawić albo zamienić na wybór z listy.
 
 ## 4. Kategorie jako wizytówka oferty
 
-> **Status: strona kategorii WDROŻONA (Faza 4A)** — dostępna z najbliższym wydaniem. Kafle i rzędy
-> kategorii PLANOWANE (Faza 4B).
+> **Status: strona kategorii (Faza 4A) i strona wypożyczalni z kaflami kategorii (Faza 4B) WDROŻONE w kodzie** —
+> dostępne z najbliższym wydaniem. Bloki kategorii na innych stronach PLANOWANE.
 
 **Strona kategorii.** Klient, który wchodzi w kategorię, może:
 
@@ -130,9 +130,28 @@ Pasek z tymi opcjami pojawia się, gdy kategoria ma co najmniej 9 produktów. Li
 
 Gdy nie wpiszesz pól dla Google, strona użyje nazwy kategorii z nazwą firmy i opisu kategorii.
 
-**Kafle i rzędy (Faza 4B).** Kategoria dostanie zdjęcie. Nowy blok **„Kategorie"** pokaże kafle ze zdjęciem,
-nazwą i ceną „od X zł / dobę" liczoną z najtańszego produktu. Blok **„Rzędy kategorii"** ustawi
-kilka kategorii jedna pod drugą, każdą z rzędem produktów.
+**Strona wypożyczalni (`/wypozyczalnia`).** Klient widzi:
+
+- **wyszukiwarkę po całym katalogu**,
+- **kafle kategorii**: zdjęcie, nazwę, liczbę produktów i cenę „od X zł brutto / doba” z najtańszego
+  produktu z ceną w tej kategorii (gdy żaden produkt nie ma ceny — „Cena na zapytanie”),
+- pod kaflami **„Pozostałe produkty”**: do 24 produktów bez kategorii (resztę znajdzie wyszukiwarką),
+- pod kaflami link **„Zobacz wszystkie produkty (N)”**: cała oferta jako lista, z sortowaniem i filtrem
+  „dostępne dziś”,
+- jeżeli nie masz ani jednego kafla — od razu listę produktów.
+
+**Co ustawiasz:**
+
+1. **Przypisz produkty do kategorii** — kafel pojawia się, gdy kategoria ma co najmniej jeden widoczny produkt.
+2. **Zdjęcie kategorii:** **Kategorie wypożyczeń → kategoria → Zdjęcie** (JPG, PNG lub WEBP, do 6 MB).
+   Bez niego kafel bierze zdjęcie pierwszego produktu z tej kategorii, a gdy i tego nie ma — ikonę kategorii.
+3. **Kolejność:** w tabeli kategorii włącz zmianę kolejności i przeciągnij wiersze.
+4. **Układ kafli:** **Ustawienia systemowe → Wygląd → Układ kafli kategorii**: „Zdjęcie nad nazwą”
+   (domyślny), „Nazwa na zdjęciu” albo „Ikona”. Styl ramek i przycisków jest taki sam jak kafelków
+   produktów (punkt 5).
+
+**Bloki kategorii (planowane).** Kafle i rzędy kategorii będzie można wstawiać także na stronie głównej
+i innych stronach.
 
 ## 5. Kafelki produktów w czterech stylach
 

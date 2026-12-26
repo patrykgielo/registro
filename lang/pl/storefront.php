@@ -102,4 +102,9 @@ return [
         'text' => 'Wróć do nas wkrótce.',
         'configure' => 'Skonfiguruj stronę główną',
     ],
+    'category_tile' => [
+        'count' => ':count produkt|:count produkty|:count produktów',
+        'offer_label' => 'W ofercie',
+        'browse' => 'Zobacz sprzęt',
+    ],
 ];

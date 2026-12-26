@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
- * What the visitor of a rental category page asked for, read from the address (`q`, `sort`,
- * `available`, `page`). The address is untrusted: a value that makes no sense is the same as no value.
+ * What the visitor of a rental list (a category or the whole catalogue) asked for, read from the address (`q`, `sort`,
+ * `available`, `page`, and `all` on the catalogue). The address is untrusted: a value that makes no sense is the same as no value.
  */
 final readonly class CategoryListing
 {
@@ -21,6 +21,9 @@ final readonly class CategoryListing
     public const TOOLBAR_THRESHOLD = 9;
 
     public const MAX_SEARCH_LENGTH = 80;
+
+    /** Each word is one LIKE. */
+    public const MAX_SEARCH_WORDS = 8;
 
     public const SORTS = [
         ServiceGridCriteria::SORT_MANUAL,
@@ -34,9 +37,11 @@ final readonly class CategoryListing
         public ?string $search = null,
         public string $sort = ServiceGridCriteria::SORT_MANUAL,
         public bool $onlyAvailable = false,
+        public bool $all = false,
     ) {}
 
-    public static function fromRequest(Request $request): self
+    /** `$catalogue`: on `/wypozyczalnia` `all=1` asks for every product as a list instead of the tiles. */
+    public static function fromRequest(Request $request, bool $catalogue = false): self
     {
         $sort = $request->query('sort');
 
@@ -44,6 +49,7 @@ final readonly class CategoryListing
             search: self::search($request->query('q')),
             sort: is_string($sort) && in_array($sort, self::SORTS, true) ? $sort : ServiceGridCriteria::SORT_MANUAL,
             onlyAvailable: $request->query('available') === '1',
+            all: $catalogue && $request->query('all') === '1',
         );
     }
 
@@ -74,6 +80,12 @@ final readonly class CategoryListing
         return $this->sort === ServiceGridCriteria::SORT_MANUAL;
     }
 
+    /** A sorted or filtered view is the same content as the clean address; page 2 is not (the `all` list is never indexed). */
+    public function canonicalUrl(string $url, int $page): string
+    {
+        return $page > 1 && ! $this->all && ! $this->isFiltered() && $this->hasDefaultSort() ? $url.'?page='.$page : $url;
+    }
+
     /**
      * The parameters worth carrying in a link: what differs from the clean address.
      *
@@ -82,6 +94,7 @@ final readonly class CategoryListing
     public function query(): array
     {
         return array_filter([
+            'all' => $this->all ? '1' : null,
             'q' => $this->search,
             'sort' => $this->hasDefaultSort() ? null : $this->sort,
             'available' => $this->onlyAvailable ? '1' : null,
@@ -100,7 +113,7 @@ final readonly class CategoryListing
             return;
         }
 
-        foreach (explode(' ', $this->search) as $word) {
+        foreach (array_slice(explode(' ', $this->search), 0, self::MAX_SEARCH_WORDS) as $word) {
             $query->whereRaw(
                 "services.name LIKE ? ESCAPE '!'",
                 ['%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $word).'%']

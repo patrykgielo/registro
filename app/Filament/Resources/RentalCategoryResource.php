@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\RentalCategoryResource\Pages;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\RentalCategory;
+use App\Support\Heroicons;
 use BackedEnum;
 use Closure;
 use Filament\Actions;
@@ -73,7 +74,9 @@ class RentalCategoryResource extends BaseResource
                     Forms\Components\Select::make('icon')
                         ->label('Ikona')
                         ->options(fn () => self::getHeroiconOptions())
-                        ->searchable(),
+                        ->afterStateHydrated(fn (Forms\Components\Select $component, mixed $state) => $component->state(Heroicons::repair($state, 's')))
+                        ->searchable()
+                        ->helperText('Pokazywana, gdy kategoria nie ma żadnego zdjęcia albo kafle są w układzie „Ikona”.'),
 
                     Forms\Components\TextInput::make('sort_order')
                         ->label('Kolejność')
@@ -87,6 +90,34 @@ class RentalCategoryResource extends BaseResource
                         ->default(true),
                 ])
                 ->columns(2)
+                ->columnSpanFull(),
+
+            Section::make('Zdjęcie')
+                ->schema([
+                    // jpeg, png and webp only: an SVG can carry a script. "contain" keeps a cut-out machine whole.
+                    Forms\Components\FileUpload::make('image')
+                        ->label('Zdjęcie kategorii')
+                        ->disk('public')
+                        ->directory('categories')
+                        ->visibility('public')
+                        ->image()
+                        ->imageEditor()
+                        ->imageEditorAspectRatios(['4:3'])
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                        ->maxSize(6144)
+                        // Checked on the server: decoding a huge picture can exhaust the memory of the request.
+                        ->rules(['dimensions:max_width=8000,max_height=8000'])
+                        ->validationMessages(['dimensions' => 'Zdjęcie jest za duże: najwyżej 8000 × 8000 pikseli. Zmniejsz je i dodaj ponownie.'])
+                        // A path in the form state comes from the browser: only the record's own photo is accepted.
+                        ->preventFilePathTampering()
+                        ->imageResizeMode('contain')
+                        ->imageResizeTargetWidth('1600')
+                        ->imageResizeTargetHeight('1200')
+                        ->imageResizeUpscale(false)
+                        ->imagePreviewHeight('200')
+                        ->extraAttributes(['class' => 'no-edit-icon'])
+                        ->helperText('Widoczne na kaflu kategorii. Gdy go nie ma, kafel bierze zdjęcie pierwszego produktu z tej kategorii. JPG, PNG lub WebP, do 6 MB i 8000 pikseli na bok.'),
+                ])
                 ->columnSpanFull(),
 
             Section::make('Treść strony kategorii')
@@ -126,6 +157,12 @@ class RentalCategoryResource extends BaseResource
     {
         return $table
             ->columns([
+                Tables\Columns\ImageColumn::make('image')
+                    ->label('Zdjęcie')
+                    ->disk('public')
+                    ->square()
+                    ->placeholder('Brak zdjęcia'),
+
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nazwa')
                     ->searchable()
@@ -150,6 +187,7 @@ class RentalCategoryResource extends BaseResource
                     ->sortable(),
             ])
             ->defaultSort('sort_order')
+            ->reorderable('sort_order')
             ->filters([
                 Tables\Filters\TernaryFilter::make('is_active')
                     ->label('Aktywna')

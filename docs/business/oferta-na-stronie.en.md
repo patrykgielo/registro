@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 PARTLY BUILT (category page), phases 6–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 PARTLY BUILT (category page, rental page with tiles), phases 6–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -112,8 +112,8 @@ typed by hand has to be corrected or replaced with a pick from the list.
 
 ## 4. Categories as the shop window
 
-> **Status: category page BUILT (Phase 4A)** — available with the next release. Category tiles and rows
-> PLANNED (Phase 4B).
+> **Status: category page (Phase 4A) and rental page with category tiles (Phase 4B) BUILT** —
+> available with the next release. Category blocks on other pages are PLANNED.
 
 **The category page.** A customer who opens a category can:
 
@@ -134,9 +134,28 @@ When sorting by price, products with a "price on request" always come last.
 
 Leave the Google fields empty and the page uses the category name with your company name, and the description.
 
-**Tiles and rows (Phase 4B).** A category will get its own photo. A new **"Categories"** block will show tiles
-with a photo, the name and a "from PLN X / day" price taken from the cheapest product. A **"Category
-rows"** block will stack several categories, each with a row of products.
+**The rental page (`/wypozyczalnia`).** A customer sees:
+
+- **a search over the whole catalogue**,
+- **category tiles**: a photo, the name, the number of products and a "from PLN X gross / day" price taken
+  from the cheapest priced product in the category ("Price on request" when none has a price),
+- under the tiles **"Other products"**: up to 24 products without a category (the search finds the rest),
+- a **"See all products (N)"** link under the tiles: the whole offer as a list, with sorting and an
+  "available today" filter,
+- with no tile at all, the product list straight away.
+
+**What you set:**
+
+1. **Put products into categories** — a tile appears once a category has at least one visible product.
+2. **Category photo:** **Kategorie wypożyczeń → the category → Zdjęcie** (JPG, PNG or WEBP, up to 6 MB).
+   Without it the tile takes the photo of the first product in the category, and failing that the category icon.
+3. **Order:** switch on reordering in the category table and drag the rows.
+4. **Tile layout:** **Ustawienia systemowe → Wygląd → Układ kafli kategorii**: "Zdjęcie nad nazwą"
+   (photo above the name, default), "Nazwa na zdjęciu" (name on the photo) or "Ikona" (icon). Frames and
+   buttons follow the same style as the product tiles (point 5).
+
+**Category blocks (planned).** Tiles and rows of categories will also be available on the home page and
+other pages.
 
 ## 5. Product tiles in four styles
 

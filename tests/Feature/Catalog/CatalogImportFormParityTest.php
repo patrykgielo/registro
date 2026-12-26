@@ -214,19 +214,10 @@ class CatalogImportFormParityTest extends TestCase
 
         $importerIcons = CatalogProductValidator::heroiconNames();
 
-        // BaseResource::getHeroiconOptions() strips the "s-" file prefix with str_replace(),
-        // which also eats every INNER "s-" ('arrows-pointing-in' becomes 'arrowpointing-in'
-        // — a name that renders a broken icon). The importer uses the real names (the public
-        // site renders heroicon-m-<name>), so the two lists differ EXACTLY by that mangling,
-        // and nothing else.
+        $this->assertEqualsCanonicalizing($importerIcons, $formIcons);
         $this->assertContains('wrench', $formIcons);
-        $this->assertContains('wrench', $importerIcons);
-        $this->assertEqualsCanonicalizing(
-            array_map(fn (string $real) => str_replace('s-', '', 's-'.$real), $importerIcons),
-            $formIcons
-        );
-        $this->assertNotContains('arrowpointing-in', $importerIcons);
-        $this->assertContains('arrows-pointing-in', $importerIcons);
+        $this->assertContains('arrows-pointing-in', $formIcons);
+        $this->assertNotContains('arrowpointing-in', $formIcons);
     }
 
     public function test_the_intentional_deviations_are_exactly_these(): void
