@@ -88,7 +88,7 @@ class SectionLibraryTest extends TestCase
     public static function pageCards(): array
     {
         $keys = [
-            'hero', 'picked', 'newest', 'sale', 'popular', 'banner', 'frame', 'features', 'portfolio', 'branches',
+            'hero', 'tiles_photo', 'tiles_overlay', 'tiles_icon', 'tabs', 'picked', 'newest', 'sale', 'popular', 'banner', 'frame', 'features', 'portfolio', 'branches',
             'news', 'promos', 'quote', 'text', 'image', 'gallery', 'video', 'cols2', 'cols3', 'html',
         ];
 
@@ -129,7 +129,7 @@ class SectionLibraryTest extends TestCase
         $this->assertSame([$card->type], array_column($saved, 'type'));
         $data = $saved[0]['data'];
 
-        foreach (['content_type', 'mode', 'heading', 'columns'] as $field) {
+        foreach (['content_type', 'mode', 'heading', 'columns', 'layout'] as $field) {
             if (isset($card->state[$field])) {
                 $this->assertEquals($card->state[$field], $data[$field], "{$key}: {$field}");
             }
@@ -148,6 +148,8 @@ class SectionLibraryTest extends TestCase
             'image' => $this->assertNotEmpty($data['size']),
             'gallery' => $this->assertNotEmpty($data['columns']),
             'feature_list' => $this->assertNotEmpty($data['layout']),
+            'category_tiles' => $this->assertSame('all', $data['source']),
+            'product_tabs' => $this->assertSame('manual', $data['sort']),
             default => null,
         };
 
@@ -371,37 +373,34 @@ class SectionLibraryTest extends TestCase
             ['type' => 'content_grid', 'data' => ['content_type' => 'services', 'mode' => 'query', 'columns' => '4', 'query' => ['sort' => 'newest', 'limit' => 8]]],
             ['type' => 'content_grid', 'data' => ['content_type' => 'posts', 'columns' => '3']],
             ['type' => 'gallery', 'data' => ['images' => []]],
-        ], ['layout' => PageLayout::HOME]))->html();
+        ]))->html();
 
         $this->assertStringContainsString('Do 8 produktów', $html);
         $this->assertStringContainsString('Wybierz elementy</span>', $html);
-        $this->assertSame(1, substr_count($html, 'sb-chip--warn">Nie pokaże się na tej stronie'), 'only the gallery is dropped by the home layout');
     }
 
-    public function test_changing_the_layout_updates_the_warnings(): void
+    public function test_a_section_the_product_page_does_not_print_is_marked(): void
     {
-        $page = $this->openPage($this->pageWith($this->twoSections()));
-        $page->assertDontSee('Nie pokaże się na tej stronie');
+        $page = $this->openEditService($this->rentalService(['content' => $this->twoSections()]));
 
-        $page->set('data.layout', PageLayout::HOME->value)->assertSee('Nie pokaże się na tej stronie');
+        $this->assertSame(2, substr_count($page->html(), 'sb-chip--warn">Nie pokaże się na tej stronie'));
     }
 
     // ---------------------------------------------------------------------------------------------
     // Gating: cards only, never the stored block
     // ---------------------------------------------------------------------------------------------
 
-    public function test_the_home_layout_offers_only_what_it_prints(): void
+    public function test_the_home_layout_offers_every_section_of_a_page(): void
     {
+        $this->assertSame(
+            array_keys(SectionLibrary::available(SectionEditor::Page, PageLayout::DEFAULT->value)),
+            array_keys(SectionLibrary::available(SectionEditor::Page, PageLayout::HOME->value)),
+        );
+
         $page = $this->openPage($this->pageWith([], ['layout' => PageLayout::HOME]));
-
-        foreach (['gallery', 'image', 'video', 'quote', 'frame', 'cols2', 'cols3'] as $key) {
-            $this->add($page, $key);
-        }
-
-        $this->assertSame([], $page->get('data.content'));
-
-        $this->add($page, 'hero');
-        $this->assertSame(['hero'], $this->types($page));
+        $this->add($page, 'gallery');
+        $this->assertSame(['gallery'], $this->types($page));
+        $page->assertDontSee('Nie pokaże się na tej stronie');
     }
 
     public function test_a_rental_product_offers_only_what_its_page_prints(): void
@@ -428,6 +427,8 @@ class SectionLibraryTest extends TestCase
         $this->assertNotContains('popular', $offered);
         $this->assertNotContains('picked', $offered);
         $this->assertNotContains('newest', $offered);
+        $this->assertNotContains('tiles_photo', $offered);
+        $this->assertNotContains('tabs', $offered);
         $this->assertContains('news', $offered);
         $this->assertContains('text', $offered);
     }

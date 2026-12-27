@@ -60,7 +60,9 @@ Trzy zapytania niezależnie od liczby kategorii (dwa przy układzie „Ikona”,
 zapytanie o zdjęcia zwraca jeden wiersz na kategorię (`ROW_NUMBER()`).
 
 - Liczba i cena dotyczą tego samego zbioru co siatki produktów (`ServiceGridQuery::base`), z jawnym
-  filtrem firmy. Kategoria bez widocznego produktu nie ma kafla.
+  filtrem firmy. Kategoria bez widocznego produktu nie ma kafla. Kategoria z pustym `slug` (nazwa z samych
+  znaków specjalnych) też nie: nie da się do niej zbudować adresu, więc `Service::publicCategory()` traktuje jej
+  produkty jak produkty bez kategorii.
 - Cena „od” to najniższa stawka dobowa pokazywana na karcie produktu. Reguła istnieje dwa razy:
   w PHP (`ProductCardData`) i w SQL (`ProductCardData::DAILY_RATE_SQL`) — **zmieniaj obie naraz**.
   Cena na zapytanie, zero i brak ceny nie liczą się; gdy nie zostaje nic, `minPrice` to `null`.
@@ -68,6 +70,10 @@ zapytanie o zdjęcia zwraca jeden wiersz na kategorię (`ROW_NUMBER()`).
   (`sort_order`, `id`) → ikona. `image_is_cutout` liczy ten sam `CutoutDetector` co dla produktu.
 - Ikona: `App\Support\Heroicons::component()` — nazwa zniekształcona przez dawną listę wyboru pokazuje
   właściwą ikonę, nieznana daje `archive-box`.
+
+**Bloki na stronach:** „Kategorie” i „Produkty w zakładkach” korzystają z tych samych danych;
+`forTenant(..., $onlyIds)` zwraca tylko wskazane kategorie, w podanej kolejności (patrz
+`section-library.md`). Układ kafli w bloku jest polem bloku, niezależnym od ustawienia strony.
 
 **Układ kafli:** ustawienie `appearance.category_tile_layout` (`App\Enums\CategoryTileLayout`:
 `photo` domyślnie, `overlay`, `icon`), edytowane w Ustawienia systemowe → Wygląd.

@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA CZĘŚCIOWO (strona kategorii, strona wypożyczalni z kaflami), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA w kodzie (z tym samym wydaniem), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -109,7 +109,7 @@ poprawić albo zamienić na wybór z listy.
 ## 4. Kategorie jako wizytówka oferty
 
 > **Status: strona kategorii (Faza 4A) i strona wypożyczalni z kaflami kategorii (Faza 4B) WDROŻONE w kodzie** —
-> dostępne z najbliższym wydaniem. Bloki kategorii na innych stronach PLANOWANE.
+> dostępne z najbliższym wydaniem, razem z sekcjami kategorii dla innych stron.
 
 **Strona kategorii.** Klient, który wchodzi w kategorię, może:
 
@@ -150,8 +150,8 @@ Gdy nie wpiszesz pól dla Google, strona użyje nazwy kategorii z nazwą firmy i
    (domyślny), „Nazwa na zdjęciu” albo „Ikona”. Styl ramek i przycisków jest taki sam jak kafelków
    produktów (punkt 5).
 
-**Bloki kategorii (planowane).** Kafle i rzędy kategorii będzie można wstawiać także na stronie głównej
-i innych stronach.
+**Kategorie na innych stronach.** Kafle kategorii i produkty w zakładkach dodasz także na stronie głównej
+i innych stronach, z biblioteki sekcji ([jak to ustawić](page-sections.md)).
 
 ## 5. Kafelki produktów w czterech stylach
 

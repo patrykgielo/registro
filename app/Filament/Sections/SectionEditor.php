@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Sections;
 
-use App\Enums\PageLayout;
 use App\Enums\ServiceType;
 
 /**
  * The five editors that hold sections, and which block types the PUBLIC page of each one prints.
  *
- * The storefront has more than one block dispatcher and some drop types silently (the home layout, the
- * product page). A card is offered only when the page would actually show the section. Keep this in step
- * with the Blade dispatchers - `SectionRenderedTypesTest` renders every type and compares.
+ * Pages, posts, promotions and portfolio entries share one block dispatcher
+ * (`components/cms/partials/builder-blocks.blade.php`); the product page has its own, shorter lists. A card
+ * is offered only when the page would actually show the section - `SectionRenderedTypesTest` renders every
+ * type and compares.
  */
 enum SectionEditor: string
 {
@@ -25,11 +25,8 @@ enum SectionEditor: string
     /** Every type of `BuilderBlocks::allBlocks()`. */
     private const CMS_TYPES = [
         'text_block', 'image', 'gallery', 'video', 'quote', 'cta', 'two_columns', 'three_columns',
-        'hero', 'content_grid', 'feature_list', 'cta_banner', 'custom_html',
+        'hero', 'content_grid', 'category_tiles', 'product_tabs', 'feature_list', 'cta_banner', 'custom_html',
     ];
-
-    /** `components/cms/layouts/home.blade.php` */
-    private const HOME_LAYOUT_TYPES = ['hero', 'content_grid', 'feature_list', 'cta_banner', 'text_block', 'custom_html'];
 
     /** `services/show.blade.php`, rental branch */
     private const RENTAL_PRODUCT_TYPES = ['text_block', 'content_grid', 'image'];
@@ -38,13 +35,12 @@ enum SectionEditor: string
     private const TIME_SLOT_PRODUCT_TYPES = ['text_block', 'content_grid', 'image', 'quote', 'cta', 'service_features'];
 
     /**
-     * @param  string|null  $variant  the page layout (Page) or the service type (Product); unused elsewhere
+     * @param  string|null  $variant  the service type (Product); unused elsewhere
      * @return array<int, string>
      */
     public function renderedTypes(?string $variant = null): array
     {
         return match (true) {
-            $this === self::Page && $variant === PageLayout::HOME->value => self::HOME_LAYOUT_TYPES,
             $this === self::Product && $variant === ServiceType::TimeSlot->value => self::TIME_SLOT_PRODUCT_TYPES,
             // A product without a chosen type yet gets the smaller set.
             $this === self::Product => self::RENTAL_PRODUCT_TYPES,

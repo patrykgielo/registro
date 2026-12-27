@@ -9,39 +9,12 @@
     $heading = $data['heading'] ?? '';
     $subheading = $data['subheading'] ?? '';
 
-    // Backwards compatibility: old background_color was a string key
-    $backgroundType = $data['background_type'] ?? null;
-    if (!$backgroundType && isset($data['background_color'])) {
-        $oldBgColor = $data['background_color'];
-        if (in_array($oldBgColor, ['white', 'neutral-50', 'primary-50', 'dark'])) {
-            $data['background_type'] = 'solid';
-            $data['background_color'] = match($oldBgColor) {
-                'neutral-50' => '#f9fafb',
-                'primary-50' => '#f0f9ff',
-                'dark' => '#1f2937',
-                default => '#ffffff',
-            };
-        }
-    }
+    // Translates the old background_color keys; this block keeps its own text colours.
+    $data = \App\Support\Cms\SectionTone::forBlock($data)->data;
 @endphp
 
 <x-blocks.partials.section-wrapper :data="$data">
-    @if($heading || $subheading)
-            <div class="text-center mb-16">
-                @if($heading)
-                    <h2 class="text-5xl md:text-6xl font-light tracking-tight text-gray-900 mb-4"
-                        style="letter-spacing: -0.02em;">
-                        {{ $heading }}
-                    </h2>
-                @endif
-
-                @if($subheading)
-                    <p class="text-xl md:text-2xl text-gray-600 max-w-3xl mx-auto font-light">
-                        {{ $subheading }}
-                    </p>
-                @endif
-            </div>
-        @endif
+    <x-blocks.partials.section-heading :heading="$heading" :subheading="$subheading" />
 
         @if(empty($features))
             <div class="max-w-2xl mx-auto bg-yellow-50 border border-yellow-200 rounded-2xl p-6">

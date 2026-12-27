@@ -206,7 +206,8 @@ class Service extends Model
 
         $category = $this->category;
 
-        return $category !== null && (int) $category->organization_id === (int) $this->organization_id
+        // An empty slug (a name of symbols only) cannot be part of an address.
+        return $category !== null && filled($category->slug) && (int) $category->organization_id === (int) $this->organization_id
             ? $category
             : null;
     }

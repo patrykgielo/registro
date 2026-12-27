@@ -373,8 +373,14 @@ Pełny opis i „jak dodać kartę": `app/docs/features/section-library.md`.
   ukrywany jest tylko `custom_html`, świadomie.
 - **Kopiowanie elementu z niezapisanym plikiem wymaga własnego pliku tymczasowego** — `TemporaryUploadedFile`
   znika po pierwszym zapisie i drugi element dostaje `null` mimo `required()`.
-- **Nowy typ bloku = gałąź w dispatcherze sklepu + wpis w `SectionEditor`.** Strona główna i strona
-  produktu nie drukują wszystkiego; `SectionRenderedTypesTest` porównuje listy z prawdziwym renderem.
+- **Nowy blok = te miejsca:** formularz (`BlockShell`), jedna gałąź w
+  `components/cms/partials/builder-blocks.blade.php` (strony, wpisy, promocje, realizacje), `SectionEditor`,
+  karta w `SectionLibrary` z rysunkiem, `BuilderBlockSummary`. Strona produktu ma własne pętle i nie
+  drukuje wszystkiego; `SectionRenderedTypesTest` porównuje listy z prawdziwym renderem.
+- **Własny układ `ToggleButtons` musi przebić specyficzność Filamenta**: `.fi-inline` to `flex` przez selektor
+  z trzema klasami, a `.fi-btn` to `inline-grid` z przepływem kolumnowym (samo `flex-direction` nic nie robi).
+- **`Toggle` przy braku klucza w danych to `false`, zanim zadziała `afterStateHydrated`** (rzutowanie pola).
+  „Włączone, dopóki ktoś nie wyłączy” czytaj w klasie danych bloku, nie licz na `->default(true)`.
 - **Akcja z `extraAttributes()` scala atrybuty z `escape: false`** — tekst użytkownika w `aria-label`
   musi przejść przez `e()`.
 - **Stan karty:** najpierw `fill()` (domyślne bloku), potem `rawState([...raw, ...$state])`; `fill($dane)`

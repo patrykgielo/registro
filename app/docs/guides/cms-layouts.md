@@ -219,13 +219,18 @@ System automatycznie wykrywa layout z modelu `$page->layout`:
 
 ### Renderowanie bloków treści
 
-Partial `partials/content-block.blade.php` renderuje różne typy bloków:
+Wszystkie układy stron i strona realizacji rysują bloki jednym komponentem
+`components/cms/partials/builder-blocks.blade.php` (nowy typ bloku dostaje gałąź tylko tam). Układ „Strona
+główna" nie ma kontenera, więc przekazuje `contained` i wąskie bloki dostają własny.
 
 ```blade
-@foreach($page->content as $block)
-    @include('partials.content-block', ['block' => $block])
-@endforeach
+<x-cms.partials.builder-blocks :blocks="$page->content" />
 ```
+
+Układ z własnym bocznym paddingiem wokół treści ustawia `--page-gutter` na tym elemencie (domyślny i minimalny
+układ: `[--page-gutter:48px]`, strona realizacji: `32px`). Dzięki temu na telefonie sekcje bloków „Kategorie"
+i „Produkty w zakładkach" (tło i przewijany w bok rząd produktów) sięgają krawędzi ekranu; pozostałe bloki
+nie korzystają ze zmiennej, a bez niej przyjmuje się 0.
 
 **Wspierane typy bloków:**
 - `hero` → Hero section z background image/gradient
@@ -238,6 +243,8 @@ Partial `partials/content-block.blade.php` renderuje różne typy bloków:
 - `gallery` → Grid zdjęć
 - `video` → Embedded video (YouTube, Vimeo)
 - `cta` → Inline CTA box
+- `category_tiles` → kafle kategorii wypożyczalni
+- `product_tabs` → produkty kategorii w zakładkach
 - `two_columns` → 2-kolumnowy layout
 - `three_columns` → 3-kolumnowy layout
 - `quote` → Blockquote z autorem
@@ -514,13 +521,12 @@ Wszystkie layouty są zgodne z **WCAG 2.2 AA**:
 
 ### Problem: Content blocks nie renderują się
 
-**Przyczyna:** Brak `@include('partials.content-block')` w loopie.
+**Przyczyna:** układ nie przekazuje treści do wspólnego komponentu, blok nie ma `type` albo `data`, albo nie ma
+swojej głównej wartości (np. obraz bez pliku) - taki blok jest pomijany.
 
 **Rozwiązanie:**
 ```blade
-@foreach($page->content as $block)
-    @include('partials.content-block', ['block' => $block])
-@endforeach
+<x-cms.partials.builder-blocks :blocks="$page->content" />
 ```
 
 ---

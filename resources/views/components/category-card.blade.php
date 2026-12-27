@@ -2,7 +2,7 @@
     One category tile. All content comes from CategoryTileData; it is a .product-card, so the four styles,
     themes, hover and focus of resources/css/product-card.css apply. Layouts: resources/css/category-card.css.
 
-    Props: tile, layout (CategoryTileLayout: photo, overlay, icon), headingLevel.
+    Props: tile, layout (CategoryTileLayout: photo, overlay, icon), headingLevel, showCount, showPrice.
     style and theme are inherited from x-category-grid / x-product-grid.
 --}}
 @aware([
@@ -16,6 +16,8 @@
     'style' => null,
     'theme' => 'light',
     'headingLevel' => 'h2',
+    'showCount' => true,
+    'showPrice' => true,
 ])
 
 @php
@@ -68,29 +70,32 @@
             <a class="product-card__link" href="{{ $tile->url }}"><span class="product-card__model">{{ $tile->name }}</span></a>
         </{{ $tag }}>
         {{-- photo layout: shown only on a narrow grid, where the "in our range" row is hidden --}}
-        <p class="category-card__count">{{ $count }}</p>
-        @if($cardLayout === \App\Enums\CategoryTileLayout::Overlay)
+        @if($showCount)<p class="category-card__count">{{ $count }}</p>@endif
+        @if($showPrice && $cardLayout === \App\Enums\CategoryTileLayout::Overlay)
             <div class="product-card__price"><x-storefront.price :amount="$price['amount']" :prefix="$price['prefix']" :unit="$price['unit']" :on-request="$price['onRequest']" /></div>
         @endif
     </div>
 
     @if($isPhoto)
+        {{-- Always present: one of the four subgrid rows --}}
         <div class="product-card__specs">
-            <ul class="product-card__spec-list">
-                <li class="product-card__spec">
-                    <span class="product-card__spec-label">{{ __('storefront.category_tile.offer_label') }}</span>
-                    <span class="product-card__spec-value">{{ $count }}</span>
-                </li>
-            </ul>
+            @if($showCount)
+                <ul class="product-card__spec-list">
+                    <li class="product-card__spec">
+                        <span class="product-card__spec-label">{{ __('storefront.category_tile.offer_label') }}</span>
+                        <span class="product-card__spec-value">{{ $count }}</span>
+                    </li>
+                </ul>
+            @endif
         </div>
 
         <div class="product-card__foot">
-            <div class="product-card__price"><x-storefront.price :amount="$price['amount']" :prefix="$price['prefix']" :unit="$price['unit']" :on-request="$price['onRequest']" /></div>
+            <div class="product-card__price">@if($showPrice)<x-storefront.price :amount="$price['amount']" :prefix="$price['prefix']" :unit="$price['unit']" :on-request="$price['onRequest']" />@endif</div>
             <x-storefront.card-action :label="__('storefront.category_tile.browse')" />
         </div>
     @elseif($isIcon)
         <div class="category-card__foot">
-            <div class="product-card__price"><x-storefront.price :amount="$price['amount']" :prefix="$price['prefix']" :unit="$price['unit']" :on-request="$price['onRequest']" /></div>
+            <div class="product-card__price">@if($showPrice)<x-storefront.price :amount="$price['amount']" :prefix="$price['prefix']" :unit="$price['unit']" :on-request="$price['onRequest']" />@endif</div>
             <span class="category-card__go" aria-hidden="true"><x-storefront.card-arrow /></span>
         </div>
     @endif

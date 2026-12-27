@@ -67,19 +67,6 @@ class CmsLinkRenderGuardTest extends TestCase
         $this->assertSame(2, substr_count($html, 'href="/wypozyczalnia"'));
     }
 
-    public function test_the_shared_content_block_partial_guards_the_cta_button(): void
-    {
-        $block = $this->blocks(self::EVIL)[2];
-
-        $html = view('partials.content-block', ['block' => $block])->render();
-
-        $this->assertStringNotContainsString('javascript:', $html);
-        $this->assertStringContainsString('href="#"', $html);
-
-        $good = view('partials.content-block', ['block' => $this->blocks('/wypozyczalnia')[2]])->render();
-        $this->assertStringContainsString('href="/wypozyczalnia"', $good);
-    }
-
     public function test_the_builder_blocks_partial_guards_the_cta_button(): void
     {
         $evil = Blade::render('<x-cms.partials.builder-blocks :blocks="$blocks" />', ['blocks' => [$this->blocks(self::EVIL)[2]]]);

@@ -116,15 +116,6 @@ class ColumnsGridRenderTest extends TestCase
     }
 
     #[DataProvider('fourColumns')]
-    public function test_the_content_block_partial_gallery_is_responsive(mixed $stored): void
-    {
-        $html = view('partials.content-block', ['block' => $this->galleryBlock($stored)])->render();
-
-        $this->assertStringContainsString(self::FOUR.' gap-4', $html);
-        $this->assertNoBareGridCols($html);
-    }
-
-    #[DataProvider('fourColumns')]
     public function test_the_portfolio_page_gallery_block_is_responsive(mixed $stored): void
     {
         config(['app.domain' => 'registro.local']);
@@ -154,7 +145,7 @@ class ColumnsGridRenderTest extends TestCase
         $block = $this->galleryBlock(null);
         unset($block['data']['columns']);
 
-        $html = view('partials.content-block', ['block' => $block])->render();
+        $html = (string) $this->blade('<x-cms.partials.builder-blocks :blocks="$blocks" />', ['blocks' => [$block]]);
 
         $this->assertStringContainsString('grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4', $html);
     }

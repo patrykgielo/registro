@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
-use App\Enums\ProductCardStyle;
 use App\Filament\Forms\Components\LinkPicker;
 use App\Rules\SafeLinkTarget;
 use App\Support\ContentGrid\ContentGridDiagnostics;
@@ -607,25 +606,10 @@ class BuilderBlocks
                                         ->columnSpanFull()
                                         ->visible(fn ($get) => self::gridIsAutomatic($get)),
 
-                                    Forms\Components\Select::make('product_card_style')
-                                        ->label('Styl kafelków')
-                                        ->options(['inherit' => 'Jak na całej stronie'] + ProductCardStyle::options())
-                                        ->default('inherit')
-                                        ->selectablePlaceholder(false)
-                                        ->helperText('Styl dla całej strony ustawisz w Ustawieniach systemu, w zakładce „Wygląd”.')
-                                        ->visible(fn ($get) => $get('content_type') === 'services'),
-
-                                    Forms\Components\Select::make('service_card_variant')
-                                        ->label('Kolorystyka kafelków')
-                                        ->options([
-                                            'auto' => 'Automatyczna (z tła sekcji)',
-                                            'default' => 'Jasna',
-                                            'dark' => 'Ciemna',
-                                        ])
-                                        ->default('auto')
-                                        ->selectablePlaceholder(false)
-                                        ->helperText('Automatyczna dobiera jasne albo ciemne kafelki do tła sekcji. W stylu Budowlanym panel kafelka jest zawsze ciemny.')
-                                        ->visible(fn ($get) => $get('content_type') === 'services'),
+                                    ...array_map(
+                                        fn (Forms\Components\Select $field) => $field->visible(fn ($get) => $get('content_type') === 'services'),
+                                        BlockShell::cardStyleFields(),
+                                    ),
 
                                     Forms\Components\Select::make('columns')
                                         ->label('Kolumny')
@@ -666,6 +650,8 @@ class BuilderBlocks
                         ->columnSpanFull()
                         ->persistTab(),
                 ]),
+
+            ...CategoryBlocks::make($directory),
 
             Forms\Components\Builder\Block::make('feature_list')
                 ->label('Atuty firmy')

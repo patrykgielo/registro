@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 PARTLY BUILT (category page, rental page with tiles), phases 6–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 BUILT (same release), phases 6–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -113,7 +113,7 @@ typed by hand has to be corrected or replaced with a pick from the list.
 ## 4. Categories as the shop window
 
 > **Status: category page (Phase 4A) and rental page with category tiles (Phase 4B) BUILT** —
-> available with the next release. Category blocks on other pages are PLANNED.
+> available with the next release. Category sections for other pages ship with it.
 
 **The category page.** A customer who opens a category can:
 
@@ -154,8 +154,8 @@ Leave the Google fields empty and the page uses the category name with your comp
    (photo above the name, default), "Nazwa na zdjęciu" (name on the photo) or "Ikona" (icon). Frames and
    buttons follow the same style as the product tiles (point 5).
 
-**Category blocks (planned).** Tiles and rows of categories will also be available on the home page and
-other pages.
+**Categories on other pages.** You can also add category tiles and products in tabs to the homepage and other
+pages from the section library ([how to set them up](page-sections.en.md)).
 
 ## 5. Product tiles in four styles
 

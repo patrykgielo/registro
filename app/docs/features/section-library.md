@@ -34,24 +34,59 @@ SectionBuilder::make('content')
    `requiresModule`.
 2. One picture `resources/svg/sections/{picture}.svg` (viewBox `0 0 200 120`).
 
-A card for a **new block type** also needs the block in `BuilderBlocks`, a branch in the storefront
-dispatcher(s), and the type listed in `SectionEditor` for every page that prints it
-(`SectionRenderedTypesTest` fails otherwise). `SectionLibraryTest::pageCards()` lists the card keys.
+`SectionLibraryTest::pageCards()` lists the card keys. When several cards share one block type, give each a
+`matcher`: the item header takes the name and picture of the first card of that type whose `matches()` accepts
+the stored data.
 
 `state` is laid over the block's own defaults key by key: `fill()` runs first, then the card's values.
 A nested group such as `query` must be given whole (`BuilderBlocks::gridQueryDefaults()`).
+
+## Adding a block
+
+| Place | What goes there |
+|---|---|
+| `BuilderBlocks::allBlocks()` (or its own class, like `CategoryBlocks`) | the form, built with `BlockShell` |
+| `components/cms/partials/builder-blocks.blade.php` | one branch; also the list of narrow types when the block brings no container of its own |
+| `components/content-blocks/{type}.blade.php` | the storefront view; it renders nothing when there is nothing to show |
+| `SectionEditor` | the type, for every editor whose public page prints it |
+| `SectionLibrary` + `resources/svg/sections/` | at least one card |
+| `BuilderBlockSummary` | the fields used for the title, and badges that are true from the form state alone |
+
+`SectionRenderedTypesTest` compares `SectionEditor` with what the pages really print, and
+`ServiceFormEditCharacterizationTest::blockCases()` keeps the stored data unchanged through a save.
+
+Form helpers: `BlockShell` (tabs, collapsed "Więcej opcji", `fallBackTo()` for a choice whose stored value is
+missing or unknown), `VisualChoice` (radios with a picture and a text label), `CategoryPickFields`
+(all / picked categories of the current tenant, with a server-side maximum). A `Toggle` needs no hydration hook
+for a missing key: its cast turns it into `false`, so read switches in the block's data class and keep
+`->default(true)` for new sections only.
+
+## Category blocks
+
+`category_tiles` and `product_tabs` read everything through `CategoryTilesBlock::fromData()` and
+`ProductTabsBlock::fromData()` (`app/Support/Storefront/`); `null` means the page prints nothing. Both take the
+tenant from `TenantFeature::currentTenant()`, require the rentals module and never trust stored ids.
+The number of queries does not depend on the number of categories or tabs. The query in
+`CategoryTiles::activeCategories()` must select `organization_id`: `Service::publicCategory()` compares it, and
+without it every product link in the tabs points at the address for products without a category (404). The panel diagnosis
+(`CategoryBlockDiagnostics`) is a scoped service, so one state is counted once per request.
+
+`SectionTone` (`app/Support/Cms/`) reads the section background: `isDark` and `cardTheme` drive the older blocks
+and the product tiles. The category blocks write their own text by `lightText` (dark solid or gradient, or a
+photo under a dark overlay) and `textSurface` (neither light nor dark text reaches 4.5:1 all over, so the text
+gets a white surface).
 
 ## Which cards are offered
 
 `SectionLibrary::available()` filters by:
 
-- the types the public page of this editor prints (`SectionEditor::renderedTypes()`; the page layout or the
-  product's service type decides),
+- the types the public page of this editor prints (`SectionEditor::renderedTypes()`; only a product's service type
+  narrows them),
 - `superAdminOnly` (custom HTML),
 - `requiresModule` and, for content lists, `ContentGridResolver::availableContentTypes()`.
 
 Gating is on **cards only**. A block type is never hidden per tenant or role by the library, because a hidden
-type drops stored sections out of the editor. Stored sections that the current layout does not print stay in
+type drops stored sections out of the editor. Stored sections that are not printed stay in
 the list with the badge "Nie pokaże się na tej stronie".
 
 `custom_html` keeps the `->visible()` it already had on the block type (super-admin only): a tenant admin does
@@ -85,14 +120,21 @@ counts all stored sections.
 
 ## Storefront dispatchers
 
-The pages do not share one dispatcher, so the lists differ:
-
 | Page | Dispatcher | Prints |
 |---|---|---|
-| Page (default, full width, minimal), post, promotion, portfolio | `components/cms/partials/builder-blocks.blade.php`, `portfolio/show.blade.php` | all types |
-| Page with the home layout | `components/cms/layouts/home.blade.php` | hero, content_grid, feature_list, cta_banner, text_block, custom_html |
+| Page (every layout), post, promotion, portfolio | `components/cms/partials/builder-blocks.blade.php` | all types |
 | Rental product | `services/show.blade.php` | text_block, content_grid, image |
 | Time-slot product | `services/show.blade.php` | text_block, content_grid, image, quote, cta, service_features |
+
+The home layout has no container, so it passes `contained` and the narrow blocks (image, gallery, video, quote,
+cta, two and three columns) get their own. The portfolio page passes `portfolio`, which keeps its own quote and
+button colours. A block without a string `type`, without an array `data` or without its main value is skipped,
+and a block that prints nothing gets no wrapper (the dispatcher buffers each block). Its position in the tracking
+attributes stays the stored one. A video is framed only for an `http(s)` address.
+
+Stored values may have any shape: the dispatcher drops non-scalar values of the narrow blocks and, for the
+other blocks, of the section settings (`$sectionSettings`); `section-wrapper` repeats this for the product page,
+which does not use the dispatcher. A new narrow block with a list field must be exempted there.
 
 ## Untrusted input
 
@@ -103,5 +145,7 @@ attributes unescaped).
 
 ## Tests
 
-`tests/Feature/Filament/SectionLibraryTest.php`, `tests/Feature/Cms/SectionRenderedTypesTest.php`.
+`tests/Feature/Filament/SectionLibraryTest.php`, `tests/Feature/Cms/SectionRenderedTypesTest.php`,
+`tests/Feature/Cms/BuilderBlocksDispatcherTest.php`, `tests/Feature/Cms/CategoryBlocksDataTest.php`,
+`tests/Feature/Filament/CategoryBlocksEditorTest.php`, `tests/Feature/Storefront/CategoryBlocksRenderTest.php`.
 The action modal is not part of the Livewire test HTML — assert on `getMountedAction()`.

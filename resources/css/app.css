@@ -15,6 +15,9 @@
 /* Category tiles (x-category-grid, x-category-card): after product-card.css, it overrides it */
 @import './category-card.css';
 
+/* Block "Produkty w zakładkach" (tabs over x-product-grid) */
+@import './product-tabs.css';
+
 /* Source scanning for Tailwind class detection */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.php';
 @source '../**/*.blade.php';
