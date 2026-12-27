@@ -26,7 +26,7 @@
 {{-- Breadcrumbs --}}
 <x-layout.container class="pt-6 pb-2">
     <nav class="text-sm text-text-muted" aria-label="Breadcrumb">
-        <ol class="flex items-center gap-2">
+        <ol class="flex flex-wrap items-center gap-2">
             {{-- One trail for this list and the JSON-LD (ServiceBreadcrumbs); an unreachable
                  (inactive) category is shown as text, never as a link. --}}
             @foreach($breadcrumbs as $crumb)
@@ -34,7 +34,7 @@
                     <li><x-heroicon-m-chevron-right class="h-4 w-4" /></li>
                 @endif
                 @if($loop->last)
-                    <li class="text-text-primary font-medium truncate" aria-current="page">{{ $crumb['name'] }}</li>
+                    <li class="min-w-0 text-text-primary font-medium truncate" aria-current="page">{{ $crumb['name'] }}</li>
                 @elseif($crumb['url'] !== null)
                     <li><a href="{{ $crumb['url'] }}" class="hover:text-text-primary transition-colors">{{ $crumb['name'] }}</a></li>
                 @else
@@ -50,10 +50,13 @@
          RENTAL ITEM — Pattern B: Sticky Sidebar
          ═══════════════════════════════════════════════════════════ --}}
     <x-layout.section spacing="sm">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12 items-start">
+        {{-- Three parts, DOM order = phone order: intro, pricing, details (no `order-*`, so keyboard and screen reader
+             follow the screen). From lg the pricing takes column 3 across both rows; `auto 1fr` keeps a tall sidebar
+             from pushing the details down, and the row gap equals the old `space-y-8`. --}}
+        <div class="grid grid-cols-1 lg:grid-cols-3 lg:grid-rows-[auto_1fr] gap-8 lg:gap-x-12 items-start">
 
-            {{-- LEFT COLUMN: Image + Info + Specs (scrollable) --}}
-            <div class="lg:col-span-2 space-y-8">
+            {{-- Image + title + badges + excerpt --}}
+            <div class="lg:col-span-2 lg:col-start-1 lg:row-start-1 space-y-8">
 
                 {{-- Image --}}
                 @if($service->featured_image)
@@ -70,7 +73,7 @@
                         {{ $service->name }}
                     </h1>
 
-                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                    <div class="flex flex-wrap items-center gap-2 mb-4 last:mb-0">
                         @if($service->brand)
                             <x-ui.badge variant="brand">{{ $service->brand }}</x-ui.badge>
                         @endif
@@ -97,100 +100,10 @@
                         </p>
                     @endif
                 </div>
-
-                {{-- Body Content (prose) --}}
-                {{-- Kept even though NormalizesEmptyJsonToNull now stops NEW empty saves at the
-                     source (app/Traits/NormalizesEmptyJsonToNull.php): rows already holding
-                     `<p></p>` from before that trait existed are only cleaned up by the
-                     one-time migration (2026_08_30_150000), not retroactively by this view. --}}
-                @if($service->body && trim(strip_tags($service->body)))
-                    <div class="prose prose-lg prose-registro max-w-none">
-                        {!! clean($service->body) !!}
-                    </div>
-                @endif
-
-                {{-- Technical Specifications --}}
-                @php
-                    // Filter out empty repeater entries (null label/value)
-                    $filteredSpecs = collect($specs)->filter(function ($spec, $index) {
-                        if (is_array($spec)) {
-                            return !empty($spec['label']) || !empty($spec['value']);
-                        }
-                        return !empty($spec); // legacy format
-                    })->all();
-                @endphp
-                @if(!empty($filteredSpecs))
-                    <div>
-                        <h2 class="text-lg font-semibold text-text-primary mb-4">{{ __('services.show.specs') }}</h2>
-                        <div class="rounded-xl border border-border overflow-hidden">
-                            @foreach($filteredSpecs as $index => $spec)
-                                @php
-                                    // Support both new format [{label, value, unit}] and legacy {key: value}
-                                    $isNewFormat = is_array($spec) && isset($spec['label']);
-                                    $label = $isNewFormat ? (string) ($spec['label'] ?? '') : ucfirst(str_replace('_', ' ', $index));
-                                    $value = $isNewFormat ? (string) ($spec['value'] ?? '') : (string) $spec;
-                                    $unit = $isNewFormat ? (string) ($spec['unit'] ?? '') : '';
-                                @endphp
-                                <div @class([
-                                    'flex items-center justify-between px-4 py-3 text-sm',
-                                    'bg-surface-sunken' => $loop->even,
-                                    'bg-surface-raised' => $loop->odd,
-                                ])>
-                                    <span class="text-text-secondary font-medium">{{ $label }}</span>
-                                    <span class="text-text-primary font-semibold">{{ $value }}{{ $unit ? " {$unit}" : '' }}</span>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-
-                {{-- Builder Blocks --}}
-                @if($service->content)
-                    @foreach($service->content as $block)
-                        @php $blockType = $block['type'] ?? ''; @endphp
-
-                        @if($blockType === 'text_block')
-                            <x-content-blocks.text-block :data="$block['data']" />
-                        @elseif($blockType === 'content_grid')
-                            <x-content-blocks.content-grid :data="$block['data']" />
-                        @elseif($blockType === 'image' && !empty($block['data']['image']))
-                            <div>
-                                <x-media.image :src="$block['data']['image']" :alt="$block['data']['alt'] ?? ''" rounded="xl" />
-                                @if(!empty($block['data']['caption']))
-                                    <p class="text-sm text-text-muted text-center mt-3">{{ $block['data']['caption'] }}</p>
-                                @endif
-                            </div>
-                        @endif
-                    @endforeach
-                @endif
-
-                {{-- Related Products --}}
-                @if($relatedServices->count() > 0)
-                    <div>
-                        <h2 class="text-lg font-semibold text-text-primary mb-4">{{ __('services.show.related_products') }}</h2>
-                        <x-layout.grid cols="2" gap="4">
-                            @foreach($relatedServices as $related)
-                                <x-ui.card hover href="{{ $related->publicUrl() }}" class="group">
-                                    @if($related->featured_image)
-                                        <div class="-mx-6 -mt-6 mb-4 overflow-hidden rounded-t-xl">
-                                            <x-media.image :src="$related->featured_image" :alt="$related->name" aspect="16/9" rounded="none" />
-                                        </div>
-                                    @endif
-                                    <h3 class="font-semibold text-text-primary group-hover:text-brand transition-colors text-sm">{{ $related->name }}</h3>
-                                    @if($related->price_on_request)
-                                        <p class="text-sm text-text-muted mt-1">{{ __('storefront.card.on_request') }}</p>
-                                    @elseif((float) $related->price_per_day > 0)
-                                        <p class="text-sm text-text-muted mt-1">{{ __('services.show.from_per_day', ['price' => number_format($related->price_per_day, 0, ',', ' ')]) }}</p>
-                                    @endif
-                                </x-ui.card>
-                            @endforeach
-                        </x-layout.grid>
-                    </div>
-                @endif
             </div>
 
-            {{-- RIGHT COLUMN: Sticky Sidebar (pricing + CTA) --}}
-            <div class="lg:col-span-1">
+            {{-- Pricing + CTA + calendar; right-hand column from lg --}}
+            <div class="lg:col-start-3 lg:row-start-1 lg:row-span-2">
                 @php
                     $calendarId = 'cal-heading-' . $service->id;
                     $calApiUrl  = route('rental.calendar', $service);
@@ -233,7 +146,7 @@
                         {{-- Tiered Pricing Grid --}}
                         @if($dayRate > 0 || $longRate > 0 || $hourRate > 0 || $weekRate > 0)
                         <div>
-                            <h3 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">{{ __('services.show.pricing') }}</h3>
+                            <h2 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">{{ __('services.show.pricing') }}</h2>
                             <div class="grid grid-cols-2 gap-2">
                                 {{-- Per day --}}
                                 @if($dayRate > 0)
@@ -391,7 +304,7 @@
                              customer lands back here already on the new branch. --}}
                         @if(!empty($availableElsewhere))
                             <div class="pt-2 border-t border-border" role="region" aria-label="{{ __('services.show.other_branches_label') }}">
-                                <h3 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-2">{{ __('services.show.available_also_in') }}</h3>
+                                <h2 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-2">{{ __('services.show.available_also_in') }}</h2>
                                 <ul class="space-y-1">
                                     @foreach($availableElsewhere as $row)
                                         <li>
@@ -442,13 +355,13 @@
                                     <svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12L6 8l4-4"/></svg>
                                 </button>
 
-                                <h3
+                                <h2
                                     :id="'{{ $calendarId }}'"
                                     x-text="headingLabel"
                                     aria-live="polite"
                                     aria-atomic="true"
                                     class="w-36 text-center text-sm font-semibold text-text-primary select-none"
-                                ></h3>
+                                ></h2>
 
                                 <button
                                     @click="nextMonth()"
@@ -793,6 +706,101 @@
                     {{-- ─── /Inquiry Modal ─── --}}
 
                 </div>
+            </div>
+
+            {{-- Body, specs, blocks, related. Hidden when there is none of them: an empty box would still add a gap.
+                 A grid item does not collapse margins with the row gap, so a body opening with a heading loses its top
+                 margin here (`!`: prose-typography.css is unlayered and would win). --}}
+            <div class="lg:col-span-2 lg:col-start-1 lg:row-start-2 space-y-8 not-has-[*]:hidden [&>div:first-child>:first-child]:mt-0!">
+                {{-- Body Content (prose) --}}
+                {{-- Kept even though NormalizesEmptyJsonToNull now stops NEW empty saves at the
+                     source (app/Traits/NormalizesEmptyJsonToNull.php): rows already holding
+                     `<p></p>` from before that trait existed are only cleaned up by the
+                     one-time migration (2026_08_30_150000), not retroactively by this view. --}}
+                @if($service->body && trim(strip_tags($service->body)))
+                    <div class="prose prose-lg prose-registro max-w-none">
+                        {!! clean($service->body) !!}
+                    </div>
+                @endif
+
+                {{-- Technical Specifications --}}
+                @php
+                    // Filter out empty repeater entries (null label/value)
+                    $filteredSpecs = collect($specs)->filter(function ($spec, $index) {
+                        if (is_array($spec)) {
+                            return !empty($spec['label']) || !empty($spec['value']);
+                        }
+                        return !empty($spec); // legacy format
+                    })->all();
+                @endphp
+                @if(!empty($filteredSpecs))
+                    <div>
+                        <h2 class="text-lg font-semibold text-text-primary mb-4">{{ __('services.show.specs') }}</h2>
+                        <div class="rounded-xl border border-border overflow-hidden">
+                            @foreach($filteredSpecs as $index => $spec)
+                                @php
+                                    // Support both new format [{label, value, unit}] and legacy {key: value}
+                                    $isNewFormat = is_array($spec) && isset($spec['label']);
+                                    $label = $isNewFormat ? (string) ($spec['label'] ?? '') : ucfirst(str_replace('_', ' ', $index));
+                                    $value = $isNewFormat ? (string) ($spec['value'] ?? '') : (string) $spec;
+                                    $unit = $isNewFormat ? (string) ($spec['unit'] ?? '') : '';
+                                @endphp
+                                <div @class([
+                                    'flex items-center justify-between px-4 py-3 text-sm',
+                                    'bg-surface-sunken' => $loop->even,
+                                    'bg-surface-raised' => $loop->odd,
+                                ])>
+                                    <span class="text-text-secondary font-medium">{{ $label }}</span>
+                                    <span class="text-text-primary font-semibold">{{ $value }}{{ $unit ? " {$unit}" : '' }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Builder Blocks --}}
+                @if($service->content)
+                    @foreach($service->content as $block)
+                        @php $blockType = $block['type'] ?? ''; @endphp
+
+                        @if($blockType === 'text_block')
+                            <x-content-blocks.text-block :data="$block['data']" />
+                        @elseif($blockType === 'content_grid')
+                            <x-content-blocks.content-grid :data="$block['data']" />
+                        @elseif($blockType === 'image' && !empty($block['data']['image']))
+                            <div>
+                                <x-media.image :src="$block['data']['image']" :alt="$block['data']['alt'] ?? ''" rounded="xl" />
+                                @if(!empty($block['data']['caption']))
+                                    <p class="text-sm text-text-muted text-center mt-3">{{ $block['data']['caption'] }}</p>
+                                @endif
+                            </div>
+                        @endif
+                    @endforeach
+                @endif
+
+                {{-- Related Products --}}
+                @if($relatedServices->count() > 0)
+                    <div>
+                        <h2 class="text-lg font-semibold text-text-primary mb-4">{{ __('services.show.related_products') }}</h2>
+                        <x-layout.grid cols="2" gap="4">
+                            @foreach($relatedServices as $related)
+                                <x-ui.card hover href="{{ $related->publicUrl() }}" class="group">
+                                    @if($related->featured_image)
+                                        <div class="-mx-6 -mt-6 mb-4 overflow-hidden rounded-t-xl">
+                                            <x-media.image :src="$related->featured_image" :alt="$related->name" aspect="16/9" rounded="none" />
+                                        </div>
+                                    @endif
+                                    <h3 class="font-semibold text-text-primary group-hover:text-brand transition-colors text-sm">{{ $related->name }}</h3>
+                                    @if($related->price_on_request)
+                                        <p class="text-sm text-text-muted mt-1">{{ __('storefront.card.on_request') }}</p>
+                                    @elseif((float) $related->price_per_day > 0)
+                                        <p class="text-sm text-text-muted mt-1">{{ __('services.show.from_per_day', ['price' => number_format($related->price_per_day, 0, ',', ' ')]) }}</p>
+                                    @endif
+                                </x-ui.card>
+                            @endforeach
+                        </x-layout.grid>
+                    </div>
+                @endif
             </div>
         </div>
     </x-layout.section>

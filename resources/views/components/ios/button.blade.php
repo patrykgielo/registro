@@ -13,13 +13,15 @@
 @php
 $baseClasses = 'inline-flex items-center justify-center min-h-[44px] px-6 py-3 rounded-lg font-semibold text-base transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95';
 
+// No `primary` colour scale exists (only `brand`), so those classes compile to nothing. --brand-* comes from
+// layouts/app; the auth pages (x-ios.auth-card) do not print it, hence the fallbacks. See tenant-branding.md.
 $variantClasses = [
-    'primary' => 'bg-primary-500 text-white shadow-lg hover:shadow-xl hover:scale-[1.02] focus:ring-primary-500',
+    'primary' => 'bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse)) shadow-lg hover:shadow-xl hover:scale-[1.02] focus:ring-brand',
     'secondary' => 'bg-neutral-100 text-neutral-900 hover:bg-neutral-200 hover:scale-[1.02] focus:ring-neutral-400',
-    'ghost' => 'bg-transparent text-primary-500 hover:underline hover:text-primary-600 focus:ring-primary-500',
+    'ghost' => 'bg-transparent text-(--brand-ink,var(--color-brand)) hover:underline focus:ring-brand',
     'danger' => 'bg-red-500 text-white shadow-lg hover:shadow-xl hover:scale-[1.02] focus:ring-red-500',
-    'inverse' => 'bg-white text-primary-600 shadow-lg hover:bg-gray-100 hover:shadow-xl hover:scale-[1.02] focus:ring-white',
-    'outline-light' => 'bg-transparent border-2 border-white text-white hover:bg-white hover:text-primary-600 focus:ring-white',
+    'inverse' => 'bg-white text-(--brand-ink,var(--color-brand)) shadow-lg hover:bg-gray-100 hover:shadow-xl hover:scale-[1.02] focus:ring-white',
+    'outline-light' => 'bg-transparent border-2 border-white text-white hover:bg-white hover:text-(--brand-ink,var(--color-brand)) focus:ring-white',
 ];
 
 $widthClass = $fullWidth ? 'w-full' : '';

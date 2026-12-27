@@ -17,10 +17,17 @@
                     Zarezerwuj usługę
                 </h1>
 
-                {{-- Help --}}
-                <a href="#" class="booking-wizard__help text-sm text-primary-600 hover:text-primary-700 font-medium">
-                    Potrzebujesz pomocy?
-                </a>
+                {{-- Help: calls the company; the empty span keeps the title centred without a phone --}}
+                @php
+                    $helpPhone = preg_replace('/\s+/', '', (string) (app(\App\Support\Settings\SettingsManager::class)->contactInformation()['phone'] ?? ''));
+                @endphp
+                @if($helpPhone !== '')
+                    <a href="tel:{{ $helpPhone }}" class="booking-wizard__help text-sm text-primary-600 hover:text-primary-700 font-medium">
+                        Potrzebujesz pomocy?
+                    </a>
+                @else
+                    <span aria-hidden="true"></span>
+                @endif
             </div>
         </div>
     </div>

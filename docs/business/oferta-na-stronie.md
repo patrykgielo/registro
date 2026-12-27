@@ -92,6 +92,16 @@ nigdy nie trafi na pustą stronę.
 Przełącznik **„Pokaż w menu”** na stronie działa razem z drzewem: włączony dodaje stronę na koniec
 menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten przełącznik.
 
+**Polityka prywatności i regulamin w stopce** (od następnego wydania na UAT). Te dwa linki stoją na samym dole każdej strony sklepu i ustawiasz je
+osobno, poza menu:
+
+1. Dodaj stronę z treścią dokumentu (**Treść → Strony**) i ją opublikuj.
+2. Wejdź w **Ustawienia systemowe → CMS → „Dokumenty prawne w stopce”** i wskaż stronę z polityką prywatności oraz
+   stronę z regulaminem.
+3. Zapisz ustawienia.
+
+Link widzą klienci, gdy strona jest wskazana i opublikowana. Wyczyszczenie pola usuwa link ze stopki.
+
 ## 3. Nazewnictwo dopasowane do branży
 
 > **Status: WDROŻONE (Faza 3)** — dostępne na środowisku testowym (UAT).

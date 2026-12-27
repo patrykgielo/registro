@@ -260,6 +260,18 @@
                         <p class="mt-1 text-xs text-text-muted">{{ __('cart.prices_gross', ['vat' => app(\App\Support\Settings\SettingsManager::class)->vatRate()]) }}</p>
                     </div>
 
+                    {{-- Refundable deposit, paid at pickup: shown below the total, never added to it --}}
+                    @if($depositTotal > 0)
+                        <div class="mt-4 pt-4 border-t border-border">
+                            <div class="flex justify-between items-baseline gap-3">
+                                <span class="text-sm text-text-secondary">{{ __('checkout.refundable_deposit') }} <span class="text-text-muted">{{ __('checkout.at_pickup') }}</span></span>
+                                <span class="text-sm font-semibold text-text-primary tabular-nums whitespace-nowrap">
+                                    {{ number_format($depositTotal, 2, ',', ' ') }}&nbsp;{{ __('common.currency') }}
+                                </span>
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="mt-6">
                         <x-ui.button
                             href="{{ route('checkout.show') }}"

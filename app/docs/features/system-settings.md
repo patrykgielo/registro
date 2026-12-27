@@ -78,6 +78,20 @@ Each gated tab has `->visible(fn () => $this->isTabVisible('key'))`.
 
 ---
 
+## CMS: privacy policy and terms pages
+
+Two optional settings of the `cms` group, chosen in **Ustawienia systemowe -> CMS -> Dokumenty prawne w stopce**:
+`cms.privacy_policy_page_id` and `cms.terms_page_id` (keys and logic: `app/Support/Cms/LegalLinks.php`).
+
+- Only the organization's **own** row counts (`SettingsManager::getOwnForOrganization()`): a global row would hold
+  another organization's page id. This applies to the form and to the footer.
+- The Select offers this organization's pages, drafts marked; the helper text says when the chosen page is hidden.
+  Saving refuses another organization's page. A deleted page loads as empty, so it never blocks saving the tab.
+- The storefront footer links a page only when `LinkResolver` finds it reachable (own tenant, published). Otherwise
+  there is no link and no container. No tenant on the host means no links.
+
+---
+
 ## Adding a New Settings Tab
 
 When adding a new tab that belongs to a module:

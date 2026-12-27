@@ -1354,7 +1354,7 @@
                         <div class="mt-4 pt-4 border-t border-border">
                             <div class="flex justify-between items-baseline gap-3">
                                 <span class="text-sm text-text-secondary">{{ __('checkout.refundable_deposit') }} <span class="text-text-muted">{{ __('checkout.at_pickup') }}</span></span>
-                                <span class="text-sm font-semibold text-text-primary tabular-nums">
+                                <span class="text-sm font-semibold text-text-primary tabular-nums whitespace-nowrap">
                                     {{ number_format($depositTotal, 2, ',', ' ') }}&nbsp;{{ __('common.currency') }}
                                 </span>
                             </div>

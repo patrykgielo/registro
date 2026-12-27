@@ -56,6 +56,25 @@ safelist: ['p-8', 'p-10', 'md:p-12', 'rounded-xl', ...]
 
 ---
 
+## CRITICAL: `*-primary-*` nie istnieje w stylach strony
+
+Skala `primary` jest tylko w CSS panelu Filament. W widoku strony klasa `bg-primary-600` nie generuje **nic** i nie ma
+żadnego błędu: biały napis zostaje na białym tle. Używaj tokenów marki:
+
+| Rola | Klasa |
+|---|---|
+| tło z napisem | `bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse))` |
+| tekst, link, ikona | `text-(--brand-ink,var(--color-brand))` |
+| delikatne tło / obwódka, fokus | `bg-brand-subtle` / `border-brand`, `ring-brand` |
+
+Wartość zapasowa jest konieczna: strony logowania i haseł nie wypisują zmiennych `--brand-*`. Nie dodawaj skali `primary`.
+
+**Incident 2026-12-27:** na UAT nie było widać przycisków na stronach hasła i w profilu klienta. Trzeci raz ta sama
+przyczyna (`tenant-branding.md`, „Sixth pass"). `AccountPagesBrandClassesTest` pilnuje tylko `x-ios.button`, `profile/**`
+i stron haseł. Na ciemnym tle tekst w kolorze marki to `--brand-ink-dark`, nie `--brand-ink`.
+
+---
+
 ## CRITICAL: Tailwind w inline style="" → CSS values
 
 ```php
