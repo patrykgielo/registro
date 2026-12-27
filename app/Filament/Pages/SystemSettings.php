@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Enums\CategoryTileLayout;
 use App\Enums\OrganizationLifecycleState;
 use App\Enums\ProductCardStyle;
 use App\Filament\Traits\HasGroupedSettings;
@@ -14,6 +15,7 @@ use App\Models\Page as PageModel;
 use App\Notifications\OrganizationClosureRequestedNotification;
 use App\Notifications\OrganizationClosureWithdrawnNotification;
 use App\Services\Sms\SmsService;
+use App\Support\Heroicons;
 use App\Support\Media\LogoUploadStorer;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
@@ -245,6 +247,7 @@ class SystemSettings extends Page implements HasForms
                     'footer_logo' => ['nullable'],
                     'logo_alt' => ['nullable', 'string', 'max:100'],
                     'product_card_style' => ['nullable', 'string', 'in:'.implode(',', array_keys(ProductCardStyle::options()))],
+                    'category_tile_layout' => ['nullable', 'string', 'in:'.implode(',', array_keys(CategoryTileLayout::options()))],
                 ],
             ],
             'marketing' => [
@@ -529,6 +532,7 @@ class SystemSettings extends Page implements HasForms
                                 Select::make('icon')
                                     ->label('Ikona Heroicon')
                                     ->options(fn () => self::getHeroiconOptions())
+                                    ->afterStateHydrated(fn (Select $component, mixed $state) => $component->state(Heroicons::repair($state, 'o')))
                                     ->getSearchResultsUsing(function (string $search): array {
                                         $allOptions = self::getHeroiconOptions();
                                         $search = strtolower($search);
@@ -745,6 +749,21 @@ class SystemSettings extends Page implements HasForms
                             // `->default()` is not consulted on this page: show what a missing row means.
                             ->afterStateHydrated(fn (Radio $component, mixed $state) => $component->state(
                                 ProductCardStyle::resolve(is_string($state) ? $state : null)->value,
+                            )),
+                    ]),
+
+                Section::make('Kafle kategorii')
+                    ->description('Kategorie na stronie wypożyczalni.')
+                    // Hidden fields are still saved with their loaded value, so the choice survives.
+                    ->visible(fn (): bool => app(SettingsManager::class)->isRentalEnabled())
+                    ->schema([
+                        Radio::make('appearance.category_tile_layout')
+                            ->label('Układ kafli kategorii')
+                            ->options(CategoryTileLayout::options())
+                            ->descriptions(CategoryTileLayout::descriptions())
+                            // `->default()` is not consulted on this page: show what a missing row means.
+                            ->afterStateHydrated(fn (Radio $component, mixed $state) => $component->state(
+                                CategoryTileLayout::resolve(is_string($state) ? $state : null)->value,
                             )),
                     ]),
 
@@ -2014,43 +2033,12 @@ class SystemSettings extends Page implements HasForms
     }
 
     /**
-     * Generate icon options from Heroicons package (outline icons).
-     *
-     * Dynamically scans blade-heroicons package for o-* (outline) icons.
-     * Auto-updates when package is updated.
+     * Heroicon outline icons for selection.
      *
      * @return array<string, string> Icon name => Human-readable label
      */
     protected static function getHeroiconOptions(): array
     {
-        $iconPath = base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg');
-        $files = glob($iconPath.'/o-*.svg');
-
-        if (empty($files)) {
-            // Fallback to common icons for location types
-            return [
-                'map-pin' => 'Map Pin',
-                'building-office' => 'Building Office',
-                'sun' => 'Sun',
-                'shield-check' => 'Shield Check',
-                'home' => 'Home',
-                'squares-plus' => 'Squares Plus',
-                'building-library' => 'Building Library',
-                'square-3-stack-3d' => 'Square 3 Stack 3D',
-            ];
-        }
-
-        $icons = [];
-        foreach ($files as $file) {
-            $name = str_replace('.svg', '', basename($file));
-            $name = str_replace('o-', '', $name);
-
-            // Format: "arrow-down" => "Arrow Down"
-            $icons[$name] = ucwords(str_replace('-', ' ', $name));
-        }
-
-        asort($icons);
-
-        return $icons;
+        return Heroicons::options('o');
     }
 }

@@ -1,7 +1,8 @@
 {{--
     Grid of product tiles. Two ways to use it:
     - :services (+ :availability, serviceId => quantity) renders a list of x-product-card;
-    - without :services the slot is the grid's content (the booking wizard wraps each card in a <label>).
+    - without :services the slot is the grid's content (the booking wizard wraps each card in a <label>;
+      x-category-grid passes <li> items with listTag="ul").
     Slot content is rendered before this view runs, so anything computed here reaches the cards only
     through the :services path; slotted cards inherit the style/theme passed as attributes (@aware).
 
@@ -19,6 +20,7 @@
     'linked' => true,
     'animate' => null,
     'surface' => false,
+    'listTag' => 'div',
 ])
 
 @php
@@ -61,6 +63,10 @@
             @endforeach
         </ul>
     @else
-        <div class="product-grid__list">{{ $slot }}</div>
+        @if($listTag === 'ul')
+            <ul class="product-grid__list" role="list">{{ $slot }}</ul>
+        @else
+            <div class="product-grid__list">{{ $slot }}</div>
+        @endif
     @endif
 </div>

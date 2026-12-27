@@ -531,7 +531,7 @@ class StorefrontWalkthroughTest extends TestCase
 
         $this->check('rental.index (host B) sees exactly its own 7 seeded categories, not 14', function () {
             $response = $this->expectStatus($this->get($this->hostB.'/wypozyczalnia'), 200, 'rental.index count');
-            $count = $response->viewData('categories')->count();
+            $count = $response->viewData('tiles')->count();
             if ($count !== 7) {
                 throw new \RuntimeException("rental.index count -- expected 7 categories scoped to tenant B, got {$count}.");
             }

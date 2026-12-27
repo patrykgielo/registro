@@ -12,6 +12,7 @@ use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Service;
+use App\Support\Heroicons;
 use App\Support\TenantFeature;
 use App\Support\Terminology;
 use BackedEnum;
@@ -136,6 +137,7 @@ class ServiceResource extends BaseResource
                                         Forms\Components\Select::make('icon')
                                             ->label(Terminology::forCurrentTenant()->iconLabel())
                                             ->options(fn () => self::getHeroiconOptions())
+                                            ->afterStateHydrated(fn (Forms\Components\Select $component, mixed $state) => $component->state(Heroicons::repair($state, 's')))
                                             ->searchable()
                                             ->default('sparkles')
                                             ->helperText(Terminology::forCurrentTenant()->iconHint()),

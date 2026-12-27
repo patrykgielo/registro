@@ -122,6 +122,17 @@ Select::make('content_type')
 ->getStateUsing(fn ($record) => json_encode($record->old_values))->limit(100)
 ```
 
+## Ikony Heroicon — jedna klasa `App\Support\Heroicons`
+
+Lista dla pickerów: `Heroicons::options('s'|'o')`. Zdejmuje tylko WIODĄCY prefiks nazwy pliku;
+`str_replace('s-', …)` psuł 29 nazw (`arrows-pointing-in` → `arrowpointing-in`), a zła nazwa w
+`<x-dynamic-component>` to `ViewException`, czyli **500 na stronie publicznej**.
+
+- Widok publiczny: `Heroicons::component($record->icon, 'm'|'o')`, nigdy sklejanie `'heroicon-m-'.$icon`
+  z wartością z bazy. Nieznana nazwa daje `archive-box`.
+- Picker z zapisaną wartością: `->afterStateHydrated()` z `Heroicons::repair()` — inaczej reguła `in`
+  Selecta blokuje zapis całego rekordu (także całej strony z blokami).
+
 ## Action Modal z Infolist (v4 Pattern)
 
 ```php

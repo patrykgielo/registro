@@ -32,7 +32,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 | [Onboarding & Registration](onboarding-registration.md) | Business registration wizard (new tenant), customer registration, roles, trial/subscription |
 | [Admin Business Overview](admin-business-overview.md) | What an admin/staff user does day to day: confirm, cancel, refund, deposit management |
 | [Page Sections](page-sections.en.md) | How to add a section from the library, arrange the order and preview the page |
-| [Offer on the Website](oferta-na-stronie.md) | **Planned (phases 1-8).** Product sections chosen by rules, links picked from a list, category tiles, trust, recommendations, priced promotions |
+| [Offer on the Website](oferta-na-stronie.md) | **Partly built (phases 0-5, phase 4 in part).** Product sections chosen by rules, links and menu picked from a list, product tiles, rental page with category tiles and search. Planned (phases 6-8): trust, recommendations, priced promotions |
 
 For the raw state-transition reference tables across all entities (orders,
 appointments, rentals, carts, payments), see

@@ -1,0 +1,258 @@
+/*
+ * Category tiles: x-category-grid + x-category-card. They are .product-card elements, so styles, themes,
+ * hover and focus come from product-card.css; only what differs is here.
+ * Layouts: photo (above the name, the default), overlay (name on the photo), icon.
+ */
+
+/* Named: .product-card__price is a container too, so an unnamed query would ask the price box */
+.category-grid { container: category-grid / inline-size; }
+
+.product-card--category .product-card__model {
+    overflow-wrap: break-word;
+    hyphens: manual;
+}
+
+.category-card__count {
+    margin: 2px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--pc-ink-3);
+}
+
+.product-card--category-photo .category-card__count { display: none; }
+
+.category-card__placeholder {
+    width: 48px;
+    height: 48px;
+}
+
+/* Overlay and icon tiles have no rows to line up across the grid */
+.category-grid--overlay .product-grid__list > *,
+.category-grid--icon .product-grid__list > * {
+    display: flex;
+    flex-direction: column;
+    grid-row: auto;
+}
+
+/* ── Name on the photo ────────────────────────────────────────────────────── */
+
+.product-grid__list > * > .product-card.product-card--category-overlay {
+    --pc-ink: #fff;
+    --pc-ink-2: #e6e8ec;
+    --pc-ink-3: #d3d7dd;
+    --pc-card: #15181d;
+    --pc-plate-empty: #2a3038;
+    --pc-placeholder: #9da4ae;
+    --cc-fade: 48px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(190px, 1fr) auto;
+    min-height: 340px;
+    padding: 0;
+    overflow: clip;
+}
+
+.product-card--catalog.product-card--category-overlay { border-radius: 8px; }
+
+/* Square corners need no clipping, and clipping would cut the hover frame */
+.product-grid__list > * > .product-card.product-card--technical.product-card--category-overlay { overflow: visible; }
+
+/* The inset ring of technical tiles would sit under the edge-to-edge photo */
+.product-card--technical.product-card--category-overlay:has(.product-card__link:focus-visible) { outline-offset: 3px; }
+
+.product-card--category-overlay > .product-card__photo {
+    grid-area: 1 / 1 / -1 / -1;
+    aspect-ratio: auto;
+    margin: 0;
+    border-radius: 0;
+}
+
+/* A cut-out machine and the icon stay clear of the name: the name stands on a solid band below them */
+.product-card--category-overlay > :is(.product-card__photo--cutout, .product-card__photo--empty) { grid-area: 1 / 1 / 2 / -1; }
+.product-card--category-overlay > .product-card__photo--cutout .product-card__image { padding: 16px; }
+.product-card--category-overlay > .product-card__photo--empty { background: var(--pc-plate-empty); }
+
+/*
+ * Text contrast on any photo: all text starts below --cc-fade, where the shade is already 0.84 opaque
+ * (over pure white: #fff 12.2:1, #d3d7dd 8.5:1). The padding and the gradient stop must stay equal.
+ * No `position` here: the stretched link has to cover the whole tile, not only this band.
+ */
+.category-card__band {
+    grid-area: 2 / 1 / -1 / -1;
+    z-index: 1;
+    min-width: 0;
+    padding: var(--cc-fade) 16px 16px;
+    background: linear-gradient(to bottom, rgb(13 15 18 / 0), rgb(13 15 18 / 0.84) var(--cc-fade), rgb(13 15 18 / 0.93));
+}
+
+.product-card--category-overlay > :is(.product-card__photo--cutout, .product-card__photo--empty) ~ .category-card__band {
+    padding-top: 14px;
+    background: var(--pc-card);
+}
+
+.product-card--category-overlay .product-card__price,
+.product-card--category-icon .product-card__price { padding: 0; }
+
+.product-card--category-overlay .product-card__price { margin-top: 8px; }
+
+.product-card--industrial.product-card--category-overlay::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    height: 4px;
+    background: var(--pc-fill);
+    pointer-events: none;
+    transform: var(--pc-state-band, translateX(-100%));
+    transition: transform 0.3s var(--pc-ease);
+}
+
+/* ── Icon ─────────────────────────────────────────────────────────────────── */
+
+.product-grid__list > * > .product-card.product-card--category-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+}
+
+.category-card__icon {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 20px;
+    background: var(--pc-tint);
+    color: var(--pc-accent);
+}
+
+.category-card__icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.category-card__body { min-width: 0; }
+
+.category-card__foot {
+    display: flex;
+    align-self: stretch;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 16px;
+}
+
+.category-card__foot .product-card__price { flex: 1 1 auto; }
+
+.category-card__go {
+    flex: 0 0 auto;
+    margin-bottom: 5px;
+    transform: var(--pc-state-arrow, none);
+    transition: transform 0.2s var(--pc-ease);
+}
+
+.product-card--soft.product-card--category-icon { --pc-arrow-on: translateX(4px); }
+.product-card--soft .category-card__icon { border-radius: 14px; }
+
+/* Without a frame or a photo the frameless style would have no shape at all */
+.product-card--catalog.product-card--category-icon {
+    --pc-card: var(--pc-plate-empty);
+    border-radius: 8px;
+}
+
+.product-card--catalog .category-card__icon {
+    border-radius: 8px;
+    background: var(--pc-page);
+}
+
+.product-card--industrial.product-card--category-icon { --pc-arrow-on: translateX(4px); }
+
+.product-card--industrial .category-card__icon {
+    border-radius: 2px;
+    background: var(--pc-fill);
+    color: var(--pc-on-fill);
+}
+
+/* ── Narrow grid (phones): two tiles per row ──────────────────────────────── */
+
+@container category-grid (max-width: 559px) {
+    .category-grid .product-grid__list {
+        --pg-gap: 12px;
+        --pg-row-gap: 12px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .category-grid.product-grid--technical .product-grid__list {
+        --pg-gap: 0px;
+        --pg-row-gap: 0px;
+    }
+
+    .product-card--category .product-card__model { font-size: 15px; line-height: 20px; }
+    .product-card--category .product-card__amount { font-size: 19px; line-height: 26px; }
+    .product-card--category .product-card__amount-line { min-height: 0; line-height: 26px; }
+    .product-card--category .product-card__unit { flex-basis: 100%; line-height: 16px; }
+    .product-card--category .product-card__on-request { min-height: 0; font-size: 15px; line-height: 22px; }
+    .product-card--category :is(.product-card__unit, .product-card__prefix) { font-size: 12px; }
+
+    /* photo layout: photo, name, count, price; the whole tile is the link */
+    .product-card--category-photo :is(.product-card__specs, .product-card__action) { display: none; }
+    .product-card--category-photo .category-card__count { display: block; }
+    .product-card--category-photo .product-card__photo--cutout .product-card__image { padding: 6px; }
+
+    .product-card--soft.product-card--category-photo { padding: 6px; border-radius: 16px; }
+    .product-card--soft.product-card--category-photo .product-card__photo { border-radius: 10px; }
+    .product-card--soft.product-card--category-photo .product-card__head { padding: 10px 6px 0; }
+    .product-card--soft.product-card--category-photo .product-card__price { padding: 10px 6px 6px; }
+
+    .product-card--technical.product-card--category-photo .product-card__photo { margin: 8px 8px 0; }
+    .product-card--technical.product-card--category-photo .product-card__head { padding: 10px 10px 0; }
+    .product-card--technical.product-card--category-photo .product-card__foot {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+        border-top: 0;
+    }
+    .product-card--technical.product-card--category-photo .product-card__price { justify-content: flex-start; padding: 10px; }
+
+    .product-card--catalog.product-card--category-photo .product-card__head { padding-top: 10px; }
+    .product-card--catalog.product-card--category-photo .product-card__price { padding-top: 8px; }
+
+    .product-card--industrial.product-card--category-photo .product-card__head { padding: 12px 12px 0; }
+    .product-card--industrial.product-card--category-photo .product-card__price { padding: 10px 12px 14px; }
+
+    .product-grid__list > * > .product-card.product-card--category-overlay {
+        --cc-fade: 40px;
+        grid-template-rows: minmax(120px, 1fr) auto;
+        min-height: 244px;
+    }
+    .product-card--soft.product-card--category-overlay { border-radius: 16px; }
+    .category-card__band { padding-right: 10px; padding-bottom: 12px; padding-left: 10px; }
+    .product-card--category-overlay > .product-card__photo--cutout .product-card__image { padding: 10px; }
+
+    .product-grid__list > * > .product-card.product-card--category-icon { padding: 14px; }
+    .product-card--soft.product-card--category-icon { border-radius: 16px; }
+    .category-card__icon { width: 44px; height: 44px; margin-bottom: 14px; }
+    .category-card__icon svg { width: 24px; height: 24px; }
+    .product-card--soft .category-card__icon { border-radius: 10px; }
+    .category-card__go { display: none; }
+}
+
+/* 320px phones: keep the longest Polish words whole */
+@container category-grid (max-width: 299px) {
+    .product-card--category .product-card__model { font-size: 13.5px; line-height: 18px; letter-spacing: -0.015em; }
+    .product-card--technical.product-card--category-photo .product-card__head { padding: 8px 6px 0; }
+    .product-card--technical.product-card--category-photo .product-card__price { padding: 8px 6px; }
+    .product-card--industrial.product-card--category-photo .product-card__head { padding: 10px 8px 0; }
+    .product-card--industrial.product-card--category-photo .product-card__price { padding: 8px 8px 12px; }
+    .category-card__band { padding-right: 8px; padding-left: 8px; }
+    .product-grid__list > * > .product-card.product-card--category-icon { padding: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .product-card--category-overlay::after,
+    .category-card__go { transition: none !important; }
+
+    .category-card__go { transform: none !important; }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Support\Heroicons;
 use App\Support\TenantFeature;
 use App\Traits\BelongsToOrganization;
 use Filament\Resources\Resource;
@@ -55,40 +56,13 @@ abstract class BaseResource extends Resource
     }
 
     /**
-     * Get available Heroicon solid icons for selection.
-     *
-     * Dynamically scans blade-heroicons package for s-* (solid) icons.
+     * Heroicon solid icons for selection.
      *
      * @return array<string, string> Icon name => Human-readable label
      */
     protected static function getHeroiconOptions(): array
     {
-        $iconPath = base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg');
-        $files = glob($iconPath.'/s-*.svg');
-
-        if (empty($files)) {
-            return [
-                'sparkles' => 'Sparkles',
-                'rectangle-stack' => 'Rectangle Stack',
-                'paint-brush' => 'Paint Brush',
-                'sun' => 'Sun',
-                'squares-plus' => 'Squares Plus',
-                'swatch' => 'Swatch',
-                'beaker' => 'Beaker',
-                'shield-check' => 'Shield Check',
-            ];
-        }
-
-        $icons = [];
-        foreach ($files as $file) {
-            $name = str_replace('.svg', '', basename($file));
-            $name = str_replace('s-', '', $name);
-            $icons[$name] = ucwords(str_replace('-', ' ', $name));
-        }
-
-        asort($icons);
-
-        return $icons;
+        return Heroicons::options('s');
     }
 
     /*

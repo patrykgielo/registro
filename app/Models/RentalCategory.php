@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Media\CutoutDetector;
 use App\Traits\BelongsToOrganization;
 use App\Traits\NormalizesEmptyJsonToNull;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +31,7 @@ class RentalCategory extends Model
         'meta_title',
         'meta_description',
         'icon',
+        'image',
         'sort_order',
         'is_active',
     ];
@@ -37,6 +39,7 @@ class RentalCategory extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'sort_order' => 'integer',
+        'image_is_cutout' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -53,6 +56,8 @@ class RentalCategory extends Model
         // is edited (nothing renames a stored address behind the operator's back) - see
         // app/docs/features/oferta-na-stronie/faza-3-terminologia.md.
         static::saving(function ($category) {
+            app(CutoutDetector::class)->judge($category, 'image', 'image_is_cutout');
+
             if (! empty($category->slug) && $category->isDirty('slug')) {
                 $category->slug = self::storableSlug($category->slug);
             }

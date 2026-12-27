@@ -448,7 +448,7 @@
                         <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-primary-600
                                     flex items-center justify-center flex-shrink-0">
                             @if(!empty($locationType['icon']))
-                                <x-dynamic-component :component="'heroicon-o-' . $locationType['icon']" class="w-6 h-6 text-white" />
+                                <x-dynamic-component :component="\App\Support\Heroicons::component($locationType['icon'])" class="w-6 h-6 text-white" />
                             @else
                                 <x-heroicon-o-map-pin class="w-6 h-6 text-white" />
                             @endif

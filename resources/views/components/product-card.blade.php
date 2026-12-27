@@ -95,30 +95,11 @@
 
     <div class="product-card__foot">
         <div class="product-card__price">
-            @if($card->onRequest)
-                <p class="product-card__on-request">{{ __('storefront.card.on_request') }}</p>
-            @else
-                @if($card->priceAmount !== null)
-                    <p class="product-card__amount-line">
-                        @if($card->pricePrefix !== null)<span class="product-card__prefix">{{ $card->pricePrefix }}</span>@endif
-                        <span class="product-card__amount">{{ $card->priceAmount }}</span>
-                        @if($card->priceUnit !== null)<span class="product-card__unit">{{ $card->priceUnit }}</span>@endif
-                    </p>
-                @endif
-                @if($card->longRate !== null)
-                    <p class="product-card__long-rate">{{ $card->longRate['prefix'] }} <span>{{ $card->longRate['amount'] }}</span> {{ $card->longRate['suffix'] }}</p>
-                @endif
-            @endif
+            <x-storefront.price :amount="$card->priceAmount" :unit="$card->priceUnit" :prefix="$card->pricePrefix" :long-rate="$card->longRate" :on-request="$card->onRequest" />
         </div>
 
         @if($linked)
-            {{-- Decorative: the heading link is stretched over the whole tile --}}
-            <div class="product-card__action">
-                <span class="product-card__button" aria-hidden="true">
-                    <span class="product-card__arrow"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9h11"></path><path d="M10 4.5L14.5 9 10 13.5"></path></svg></span>
-                    <span class="product-card__button-text">{{ __('storefront.card.details') }}</span>
-                </span>
-            </div>
+            <x-storefront.card-action :label="__('storefront.card.details')" />
         @endif
     </div>
 </article>

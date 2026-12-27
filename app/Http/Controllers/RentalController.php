@@ -5,58 +5,116 @@ namespace App\Http\Controllers;
 use App\Enums\ServiceType;
 use App\Models\RentalCategory;
 use App\Models\Service;
-use App\Services\RentalAvailabilityService;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGrid\ServiceGridQuery;
-use App\Support\LocationContext;
 use App\Support\Rental\TileAvailability;
 use App\Support\Seo\MetaTagBuilder;
 use App\Support\Seo\ServiceBreadcrumbs;
+use App\Support\Settings\SettingsManager;
 use App\Support\Storefront\CategoryListing;
+use App\Support\Storefront\CategoryTiles;
+use App\Support\Storefront\RentalListingPage;
 use App\Support\TenantFeature;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class RentalController extends Controller
 {
-    public function __construct(
-        private readonly RentalAvailabilityService $availability,
-        private readonly LocationContext $locations,
-    ) {}
+    /** Most products without a category shown under the tiles. */
+    private const OTHER_PRODUCTS_LIMIT = 24;
 
-    public function index(): View
-    {
-        $categories = RentalCategory::active()->ordered()
-            ->withCount(['services' => fn ($q) => $q->active()])
-            ->get();
+    /**
+     * `/wypozyczalnia`: category tiles and a search over the whole catalogue. States: searching
+     * (results), `?all=1` (every product as a list), tiles (plus products without a category), and - for a
+     * tenant with no category to show - the product list itself.
+     */
+    public function index(
+        Request $request,
+        RentalListingPage $listingPage,
+        TileAvailability $availabilityTiles,
+        SettingsManager $settings,
+    ): View|RedirectResponse {
+        $organization = TenantFeature::currentTenant();
+        abort_unless($organization !== null, 404);
 
-        $featuredServices = Service::rentable()->active()
-            ->with('category')
-            ->ordered()
-            ->limit(6)
-            ->get();
+        $page = CategoryListing::page($request);
+        abort_if($page === null, 404);
+
+        $listing = CategoryListing::fromRequest($request, catalogue: true);
+        $layout = $settings->categoryTileLayout();
+        // Lists show no tiles (except a search that finds nothing), so they are not built up front.
+        $searching = $listing->isFiltered();
+        $asList = $searching || $listing->all;
+        $tiles = $asList ? collect() : CategoryTiles::forTenant($organization, $layout);
+        $url = route('rental.index');
+
+        $services = null;
+        $otherProducts = null;
+
+        if ($asList || $tiles->isEmpty()) {
+            $result = $listingPage->build($request, $listing, $organization, $page, $url);
+
+            if ($result instanceof RedirectResponse) {
+                return $result;
+            }
+
+            ['services' => $services, 'availability' => $availability, 'total' => $productTotal] = $result;
+
+            if ($searching && ! $listing->all && $services->total() === 0) {
+                $tiles = CategoryTiles::forTenant($organization, $layout);
+            }
+        } else {
+            abort_if($page > 1, 404);
+
+            $rentals = fn (Builder $query): Builder => $query->where('services.service_type', ServiceType::ItemRental->value);
+            $productTotal = $rentals(ServiceGridQuery::base($organization))->count();
+
+            $otherProducts = $rentals(ServiceGridQuery::builder(new ServiceGridCriteria, $organization))
+                ->whereNull('services.rental_category_id')
+                ->limit(self::OTHER_PRODUCTS_LIMIT)
+                ->get();
+            $otherProducts->each(fn (Service $service) => $service->setRelation('category', null));
+            $availability = $availabilityTiles->for($otherProducts);
+        }
+
+        $breadcrumbs = ServiceBreadcrumbs::forCatalogue();
+        $brand = $settings->brandName();
+        $metaTitle = __('rentals.title').' — '.$brand;
+
+        if ($page > 1) {
+            $metaTitle .= ' — '.__('rentals.category.page_suffix', ['page' => $page]);
+        }
 
         return view('rentals.index', [
-            'categories' => $categories,
-            'featuredServices' => $featuredServices,
-            'locationAvailability' => $this->locationAvailabilityFor($featuredServices),
+            'listing' => $listing,
+            'tiles' => $tiles,
+            'tileLayout' => $layout,
+            'services' => $services,
+            'otherProducts' => $otherProducts,
+            'availability' => $availability,
+            'productTotal' => $productTotal,
+            'categoryTotal' => $asList && $tiles->isEmpty() ? CategoryTiles::count($organization) : $tiles->count(),
+            'breadcrumbs' => $breadcrumbs,
+            'canonicalUrl' => $listing->canonicalUrl($url, $page),
+            'robots' => $listing->isFiltered() || $listing->all || $productTotal === 0 ? 'noindex, follow' : null,
+            'schemaBreadcrumbs' => $listing->isFiltered() || $listing->all ? null : $this->jsonLd([
+                '@type' => 'BreadcrumbList',
+                'itemListElement' => ServiceBreadcrumbs::listItems($breadcrumbs),
+            ]),
+            'schemaCollection' => null,
+            'metaTitle' => $metaTitle,
+            'metaDescription' => __('rentals.index.meta_description', ['name' => $brand]),
         ]);
     }
 
     /**
      * `/wypozyczalnia/{kategoria}`: search, sorting, "free today" and pagination over the visible
      * products of one category (app/docs/features/oferta-na-stronie/faza-4-kategorie.md, 4A).
-     * Visibility and ordering are ServiceGridQuery's; the category and type conditions are spelled
-     * out here because its own category step is skipped for a tenant without rentals.
      */
-    public function showCategory(Request $request, RentalCategory $category, TileAvailability $tiles): View|RedirectResponse
+    public function showCategory(Request $request, RentalCategory $category, RentalListingPage $listingPage): View|RedirectResponse
     {
         $organization = TenantFeature::currentTenant();
 
@@ -69,61 +127,16 @@ class RentalController extends Controller
         abort_if($page === null, 404);
 
         $listing = CategoryListing::fromRequest($request);
-        $criteria = new ServiceGridCriteria(sort: $listing->sort);
-
-        $inCategory = fn (Builder $query): Builder => $query
-            ->where('services.rental_category_id', $category->id)
-            ->where('services.service_type', ServiceType::ItemRental->value);
-
-        $categoryTotal = $inCategory(ServiceGridQuery::filtered($criteria, $organization))->count();
-
-        $query = $inCategory(ServiceGridQuery::builder($criteria, $organization));
-        $listing->applySearch($query);
-
-        if ($listing->onlyAvailable) {
-            // The filter is decided by the number on the tile, so every matching product is counted
-            // (one bulk call) before the page can be cut. Only the columns that count needs: the
-            // whole category may match, the full rows are loaded for one page below.
-            $candidates = $query->select(['services.id', 'services.service_type', 'services.quantity_total'])->get();
-            $availability = $tiles->for($candidates);
-            $matchingIds = $candidates->pluck('id')->filter(fn (int $id) => ($availability[$id] ?? 0) > 0)->values();
-            $total = $matchingIds->count();
-        } else {
-            $total = $listing->search === null ? $categoryTotal : $query->toBase()->getCountForPagination();
-        }
-
         $url = route('rental.category', $category->slug);
+        $result = $listingPage->build($request, $listing, $organization, $page, $url, $category);
 
-        // Page 1 always exists, also for an empty result.
-        if ($page > max(1, (int) ceil($total / CategoryListing::PER_PAGE))) {
-            abort_unless($listing->isFiltered(), 404);
-
-            // A filtered list can shrink between two clicks (stock, another branch chosen in the
-            // header, which returns to the same address): show it from the start instead of 404.
-            return redirect()->to($url.'?'.Arr::query(Arr::except($request->query(), 'page')));
+        if ($result instanceof RedirectResponse) {
+            return $result;
         }
 
-        if ($listing->onlyAvailable) {
-            $ids = $matchingIds->forPage($page, CategoryListing::PER_PAGE)->values();
-            $rows = $inCategory(ServiceGridQuery::base($organization))->whereIn('services.id', $ids)->get()->keyBy('id');
-            $items = $ids->map(fn (int $id) => $rows->get($id))->filter()->values();
-            $locationAvailability = array_intersect_key($availability, $ids->flip()->all());
-        } else {
-            $items = $query->forPage($page, CategoryListing::PER_PAGE)->get();
-            $locationAvailability = $tiles->for($items);
-        }
+        ['services' => $services, 'availability' => $locationAvailability, 'total' => $categoryTotal] = $result;
 
-        // Every tile links to /wypozyczalnia/{this category}/{product}: hand the already-loaded
-        // category to each one instead of letting Service::publicUrl() query it once per tile.
-        $items->each(fn (Service $service) => $service->setRelation('category', $category));
-
-        $services = (new LengthAwarePaginator($items, $total, CategoryListing::PER_PAGE, $page, [
-            'path' => Paginator::resolveCurrentPath(),
-        ]))->appends($listing->query());
-
-        // A sorted or filtered view is the same content as the clean address; page 2 is not.
-        $canonicalUrl = $page > 1 && ! $listing->isFiltered() && $listing->hasDefaultSort() ? $url.'?page='.$page : $url;
-
+        $canonicalUrl = $listing->canonicalUrl($url, $page);
         $breadcrumbs = ServiceBreadcrumbs::forCategory($category);
         $meta = MetaTagBuilder::forModel($category);
 
@@ -152,7 +165,7 @@ class RentalController extends Controller
                 '@type' => 'BreadcrumbList',
                 'itemListElement' => ServiceBreadcrumbs::listItems($breadcrumbs),
             ]),
-            'schemaCollection' => $listing->isFiltered() || $items->isEmpty()
+            'schemaCollection' => $listing->isFiltered() || $services->isEmpty()
                 ? null
                 : $this->collectionSchema($category, $services, $canonicalUrl, $meta['metaDescription']),
             ...$meta,
@@ -206,41 +219,5 @@ class RentalController extends Controller
             ['@context' => 'https://schema.org', ...$node],
             JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
         );
-    }
-
-    /**
-     * Faza 5.3 (86cbahqgb, plan-wdrozenia.md) — ONE
-     * `RentalAvailabilityService::availabilityForServices()` call per listing
-     * render, however many services are on the page (constant query count is
-     * the entire reason that method exists — see its own docblock and
-     * `RentalAvailabilityServiceBulkTest::
-     * test_query_count_is_constant_regardless_of_how_many_services_are_passed`),
-     * reduced to the single number each tile shows via
-     * `availableQuantityFor()` (kontrakt-dostepnosci.md's "missing key in
-     * `locations` means ZERO" rule lives there, not re-derived here).
-     *
-     * "Today" (a single-day window) is a deliberate choice, not the
-     * customer's actual rental dates — a catalog tile has no dates yet; it
-     * answers "is there anything to rent RIGHT NOW", the live equivalent of
-     * the static `quantity_total` badge this replaces.
-     *
-     * @return array<int, int> serviceId => quantity to display on that tile
-     */
-    private function locationAvailabilityFor(Collection $services): array
-    {
-        if ($services->isEmpty()) {
-            return [];
-        }
-
-        $today = Carbon::today();
-        $bulk = $this->availability->availabilityForServices($services, $today, $today);
-        $locationId = $this->locations->selectedId();
-
-        return $services->mapWithKeys(fn (Service $service) => [
-            $service->id => $this->availability->availableQuantityFor(
-                $bulk[$service->id] ?? ['total' => 0, 'locations' => []],
-                $locationId
-            ),
-        ])->all();
     }
 }

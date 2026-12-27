@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Settings;
 
+use App\Enums\CategoryTileLayout;
 use App\Enums\ProductCardStyle;
 use App\Models\Order;
 use App\Models\Organization;
@@ -944,6 +945,16 @@ class SettingsManager
         $value = $this->get('appearance.product_card_style');
 
         return ProductCardStyle::resolve(is_string($value) ? $value : null);
+    }
+
+    /**
+     * Site-wide layout of the rental category tiles; a missing or unknown value is photo above name.
+     */
+    public function categoryTileLayout(): CategoryTileLayout
+    {
+        $value = $this->get('appearance.category_tile_layout');
+
+        return CategoryTileLayout::resolve(is_string($value) ? $value : null);
     }
 
     /**
