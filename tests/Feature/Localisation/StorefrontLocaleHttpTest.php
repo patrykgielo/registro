@@ -32,8 +32,27 @@ class StorefrontLocaleHttpTest extends TestCase
         parent::setUp();
 
         $this->withoutMiddleware([ThrottleRequests::class]);
-        $this->org = Organization::factory()->equipmentRental()->create();
+        // assertShows() searches the whole page for strings that must be absent, and random data can contain
+        // them: Faker pl_PL has "Kozłowski"/"Kozłowska" (also inside company()) with "zł" in it, and a random
+        // CSRF token can contain "PLN". So everything these pages print besides translations is fixed here.
+        $this->withSession(['_token' => 'fixed-csrf-token']);
+        $this->org = Organization::factory()->equipmentRental()->create(['name' => 'Firma Testowa', 'slug' => 'firma-testowa']);
         $this->resolveTenantAs($this->org);
+    }
+
+    private function neutralUser(): User
+    {
+        return User::factory()->create([
+            'first_name' => 'Jan',
+            'last_name' => 'Nowak',
+            'email' => 'jan.nowak@example.test',
+            'phone_e164' => '+48500600700',
+            'street_name' => 'Testowa',
+            'street_number' => '1',
+            'city' => 'Warszawa',
+            'postal_code' => '00-001',
+            'access_notes' => null,
+        ]);
     }
 
     private function resolveTenantAs(Organization $org): void
@@ -81,14 +100,19 @@ class StorefrontLocaleHttpTest extends TestCase
      */
     private function userWithRentalItemInCart(int $quantity = 1): array
     {
-        $user = User::factory()->create();
+        $user = $this->neutralUser();
         $service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
             // No category: a tenant without categories gets the product list on the rental index.
             'rental_category_id' => null,
             'name' => 'Wiertarka udarowa',
+            'slug' => 'wiertarka-udarowa',
+            'description' => 'Opis testowy.',
             'quantity_total' => 5,
+            'price' => 120,
             'price_per_day' => 120,
+            'price_per_hour' => 30,
+            'price_per_week' => 600,
             'deposit_amount' => 200,
         ]);
         $cart = Cart::factory()->active()->create(['user_id' => $user->id, 'organization_id' => $this->org->id]);
@@ -135,7 +159,7 @@ class StorefrontLocaleHttpTest extends TestCase
 
     public function test_the_empty_cart_follows_the_app_locale(): void
     {
-        $user = User::factory()->create();
+        $user = $this->neutralUser();
 
         app()->setLocale('en');
         $this->actingAs($user)->get(route('cart.show'))->assertOk()
@@ -195,7 +219,7 @@ class StorefrontLocaleHttpTest extends TestCase
     {
         app()->setLocale($locale);
 
-        $html = $this->actingAs(User::factory()->create())->get(route('orders.index'))->assertOk()->getContent();
+        $html = $this->actingAs($this->neutralUser())->get(route('orders.index'))->assertOk()->getContent();
 
         $this->assertShows($html, $locale, [
             'pl' => ['Moje zamówienia', 'Brak zamówień', 'Nie masz jeszcze żadnych zamówień.'],
@@ -209,7 +233,7 @@ class StorefrontLocaleHttpTest extends TestCase
         app()->setLocale($locale);
         $this->resolveTenantAs(Organization::factory()->autoDetailing()->create());
 
-        $this->actingAs(User::factory()->create())->get(route('cart.show'))
+        $this->actingAs($this->neutralUser())->get(route('cart.show'))
             ->assertRedirect(route('home'))
             ->assertSessionHas('info', [
                 'pl' => 'Wypożyczalnia jest tymczasowo niedostępna. Skontaktuj się z nami telefonicznie.',
@@ -221,7 +245,7 @@ class StorefrontLocaleHttpTest extends TestCase
     public function test_flash_message_after_adding_to_the_cart_follows_the_app_locale(string $locale): void
     {
         app()->setLocale($locale);
-        $user = User::factory()->create();
+        $user = $this->neutralUser();
         $service = Service::factory()->itemRental()->create(['organization_id' => $this->org->id, 'quantity_total' => 5, 'price_per_day' => 100]);
 
         $this->actingAs($user)->post(route('cart.add'), [
