@@ -73,6 +73,7 @@ New extractions go to `lang/{pl,en}/<group>.php` with a dotted key (`__('cart.ch
 | `account.php` | login, register, forgot / reset / set-up password, token-expired, verify e-mail |
 | `cart.php`, `checkout.php`, `orders.php` | the three purchase screens (orders incl. status labels and the two protocol PDFs) |
 | `services.php`, `rentals.php` | product page, product list, rental shop and category pages, price / duration text from `Service` |
+| `terminology.php` | what the tenant calls what it sells, one entry per `product` / `service` / `offer` variant (`App\Support\Terminology`; every text needs all three) |
 | `storefront.php` | everything shared or CMS-like: header, footer, layout, portfolio, posts, CMS blocks, home fallback |
 | `profile.php` | the profile pages' text that was still hardcoded |
 | `errors.php` | the standalone error / maintenance pages |

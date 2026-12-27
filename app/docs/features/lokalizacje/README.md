@@ -155,7 +155,8 @@ teraz bezwarunkowo, osobno od `SeedOrganizationDefaults::execute()` (który zost
 dwa niemal-równoczesne pierwsze egzemplarze tej samej pary (usługa, oddział) mogły OBA uznać się
 za pierwsze i obie dopełnić kotwicę. Warunek wstępny zmierzony, nie założony: gołe
 `ServiceUnit::create()` (domyślne zachowanie panelu — żaden panel nie włącza
-`databaseTransactions()`) autocommituje INSERT egzemplarza ZANIM obserwator w ogóle otworzy
+`databaseTransactions()`; transakcje per strona z ADR-016 obejmują tylko zapis formularza
+produktu, nie akcje `UnitsRelationManager`) autocommituje INSERT egzemplarza ZANIM obserwator w ogóle otworzy
 własną transakcję, co czyni „dwa procesy jednocześnie nie widzą siebie nawzajem" matematycznie
 nieosiągalnym dla dwóch OSOBNYCH takich wywołań — realny wyścig wymaga wywołującego z już
 otwartą transakcją otaczającą (masowe tworzenie, przyszły panel z `databaseTransactions(true)`) —
@@ -187,6 +188,9 @@ Ożywiona została martwa zmienna `$quantityAvailable` w `service-card.blade.php
 i nigdzie nierenderowana od czasu powstania komponentu. **Oba** listingi zostały pokryte:
 wypożyczalnia przez wspólny komponent, katalog usług przez własny markup inline. Zgłoszenie
 ostrzegało przed tym wprost, bo zmiana w jednym miejscu wygląda na skończoną robotę.
+
+> **Od fazy 5 oferty (2026-12):** oba listingi i siatka CMS używają `x-product-grid`. Liczba sztuk jest na kafelku,
+> gdy klient ma wybór oddziału i jeden wybrał; „Obecnie niedostępne" zawsze przy zerze.
 
 Odczyt kontraktu `availabilityForServices()` („brak klucza znaczy pojemność zero, nie brak
 ograniczenia") jest scentralizowany w `RentalAvailabilityService::availableQuantityFor()` —

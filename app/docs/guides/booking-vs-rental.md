@@ -105,6 +105,13 @@ ServiceType::ItemRental   // Inventory-based rental item
 - **Stock:** `quantity_total` — total units available
 - **Pricing:** `price_per_day`, `price_per_hour`, `price_per_week`, `deposit_amount`
 - **Tiered pricing (long rentals):** `price_per_day_long` (reduced rate) + `price_threshold_days` (e.g., 7 days)
+- **Optional rates mean "above zero or absent":** `Service::longDailyRate()` and `Service::weeklyRate()` return a float
+  above 0 or `null`, and every reader (price calculation, product page, tile, `formatted_rental_price`) goes through them.
+  Never test the column itself for truthiness: the `decimal:2` cast turns a stored zero into the string `"0.00"`, which PHP
+  treats as true, so `if ($service->price_per_day_long)` once made every rental past the threshold free (fixed 2026-12).
+  The panel and the catalogue import accept these two fields only empty or at least 0.01. A product saved earlier with
+  0 is charged the normal daily rate; saving the whole product, or its "Cena i magazyn" tab, asks to
+  clear the field.
 - **Brand:** separate column for filtering
 - **Specifications:** stored in `metadata` JSON with `specs` key (e.g., `{'specs': {'power_w': 800}}`)
 - **Inherits all Service CMS fields:** `body`, `content`, `featured_image`, SEO fields, `published_at`

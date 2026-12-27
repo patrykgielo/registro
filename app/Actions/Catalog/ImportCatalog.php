@@ -157,7 +157,7 @@ class ImportCatalog
     /** Scratch dirs of killed runs: untouched for longer than a live run could possibly take. */
     private function removeStaleScratch(): void
     {
-        $root = storage_path('app/tmp/catalog-import');
+        $root = CatalogImportConfig::scratchRoot();
 
         if (! is_dir($root)) {
             return;
@@ -266,7 +266,7 @@ class ImportCatalog
         $fetchImages = $options->images !== 'skip' && (! $options->dryRun || $options->checkImagesInDryRun);
 
         if ($fetchImages) {
-            $scratch = storage_path('app/tmp/catalog-import/'.Str::uuid());
+            $scratch = CatalogImportConfig::scratchRoot().'/'.Str::uuid();
             File::ensureDirectoryExists($scratch);
             $fetched = $this->prefetchImages($normalized, dirname((string) realpath($file)), $scratch, $options, $report, fn (): bool => $this->heartbeat($lock));
 
@@ -566,7 +566,7 @@ class ImportCatalog
         $reused = [];
 
         foreach ($products as $p) {
-            $slug = $p['category']['slug'];
+            $slug = RentalCategory::storableSlug($p['category']['slug']);
             isset($existing[$slug]) ? $reused[$slug] = true : $created[$slug] = true;
             $result->counts['units'] += count($p['units'] ?? []);
         }
@@ -632,10 +632,13 @@ class ImportCatalog
             }
         }
 
+        // `highlight: true` (starred for the product tile) is kept; an un-starred row has NO key
+        // (same rule as NormalizesSpecsShape, which backs it up on save).
         $specs = array_map(fn (array $s) => [
             'label' => $s['label'],
             'value' => $s['value'],
             'unit' => filled($s['unit'] ?? null) ? $s['unit'] : null,
+            ...(($s['highlight'] ?? null) === true ? ['highlight' => true] : []),
         ], array_values($p['specs'] ?? []));
 
         $metadata = array_filter([
@@ -717,10 +720,14 @@ class ImportCatalog
      */
     private function resolveCategory(Organization $org, CatalogImportBatch $batch, array $data, array &$categories): RentalCategory
     {
-        $slug = $data['slug'];
+        // The pack's own slug is the memo key; the STORED slug differs only for the reserved one
+        // ("produkt" -> "produkt-kategoria", see RentalCategory::RESERVED_SLUG), and a re-import must
+        // find that category again by the stored slug.
+        $packSlug = $data['slug'];
+        $slug = RentalCategory::storableSlug($packSlug);
 
-        if (isset($categories[$slug])) {
-            return $categories[$slug];
+        if (isset($categories[$packSlug])) {
+            return $categories[$packSlug];
         }
 
         $existing = RentalCategory::withoutGlobalScope('organization')
@@ -736,7 +743,7 @@ class ImportCatalog
                 'slug' => $existing->slug,
             ]);
 
-            return $categories[$slug] = $existing;
+            return $categories[$packSlug] = $existing;
         }
 
         $category = RentalCategory::withoutGlobalScope('organization')->create([
@@ -758,7 +765,7 @@ class ImportCatalog
             'slug' => $category->slug,
         ]);
 
-        return $categories[$slug] = $category;
+        return $categories[$packSlug] = $category;
     }
 
     /**

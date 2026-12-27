@@ -200,6 +200,45 @@ See full details: `app/docs/features/checkout-legal-compliance.md`
 
 ---
 
+## What a customer can order (2026-12-23)
+
+The product page hides the cart button for a price-on-request product, but the page is not the guard: a signed-in
+customer can post any `service_id` to `/koszyk/dodaj`. The rule therefore lives in the model and the cart service.
+
+**One definition:** `Service::isOrderableOnline()` is true only for a product that is a rental item, active, not
+"price on request" and has `price_per_day` above zero.
+
+| Where | What happens when the rule is not met |
+|---|---|
+| `CartService::addItem()` | nothing is added |
+| `CartService::updateQuantity()` | the line keeps its old quantity |
+| `CartService::setLocation()` | the quantity may still be reduced to the new branch's stock, but no current price is written: the stored total is scaled |
+| `CartService::convertToOrder()` | no order is created; every such product is named in one attempt, next to any stock shortages |
+
+They check the `Service` row they have just locked, so a product withdrawn while it sits in a cart is caught at
+checkout. `convertToOrder()` also refuses a line whose stored `total_price` is not above zero (written by an older
+version or by a price that was 0 at the time). That line has its own message, with the dates: remove it and add the
+product again, which prices it afresh.
+
+They throw `RentalUnavailableException`, so the message reaches the customer through the `availability` bag described
+below. When a customer posts the id of an inactive product or of one that is not a rental item, the message does not
+contain its name and leads to the cart: an inactive product's page answers 404. Any new way into a cart must use the same
+method. Rental extensions do not use it yet.
+
+The product page shows "add to cart" only when the method is true, and no amounts at all for a price-on-request
+product. The cart page marks a line that can no longer be ordered, before the customer fills in the checkout form.
+
+**Prices are not recalculated at checkout.** The customer pays the amount shown in the cart. A silent recalculation
+would charge a different amount than the one accepted; showing a changed price and asking again belongs to the price
+promotions work (offer phase 8).
+
+**Entry of the data:** the panel and the catalogue import require `price_per_day` of at least 0.01. A price-on-request
+product may keep 0: the field is required, but the storefront hides the amount and the cart refuses the product. (A line
+added before the product became price-on-request keeps showing the amount it was added with.) `deposit_amount` and
+`price_per_hour` cannot be negative. A cart line holds at most 9999 units.
+
+---
+
 ## Availability messaging (feature/availability-messaging, 2026-08-16)
 
 Equipment being unavailable for the requested dates is a normal business situation — not a

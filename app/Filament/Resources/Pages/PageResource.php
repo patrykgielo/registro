@@ -6,11 +6,14 @@ namespace App\Filament\Resources\Pages;
 
 use App\Enums\MenuLocation;
 use App\Enums\PageLayout;
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Pages\Pages\CreatePage;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Page;
 use BackedEnum;
@@ -95,6 +98,8 @@ class PageResource extends BaseResource
                             ->options(PageLayout::optionsFor('page'))
                             ->default(PageLayout::DEFAULT->value)
                             ->required()
+                            // The section list marks what the chosen layout does not print.
+                            ->live()
                             ->helperText('Wybierz układ prezentacji treści'),
 
                         Forms\Components\DateTimePicker::make('published_at')
@@ -102,6 +107,41 @@ class PageResource extends BaseResource
                             ->helperText('Pozostaw puste dla wersji roboczej'),
                     ])
                     ->columns(2),
+
+                Section::make('Sekcje strony')
+                    ->key('page-blocks-section', isInheritable: false)
+                    ->description('Z sekcji składa się strona: baner, produkty, zachęta do kontaktu. Kolejność na liście to kolejność na stronie.')
+                    ->schema([
+                        LinkWarning::component(),
+
+                        SectionBuilder::make('content')
+                            ->editor(SectionEditor::Page)
+                            ->label('Sekcje')
+                            ->hiddenLabel()
+                            ->blocks(BuilderBlocks::allBlocks('pages'))
+                            ->columnSpanFull(),
+                    ])
+                    // A classic text page ("Regulamin"): text and no sections. Everything else opens with the sections.
+                    ->collapsed(fn (?Page $record): bool => $record !== null && blank($record->content) && filled($record->body)),
+
+                Section::make('Tekst strony')
+                    ->key('page-body-section', isInheritable: false)
+                    ->schema([
+                        Forms\Components\RichEditor::make('body')
+                            ->label('Treść strony')
+                            ->toolbarButtons([
+                                'bold', 'italic', 'underline', 'strike',
+                                'link', 'bulletList', 'orderedList',
+                                'h2', 'h3', 'blockquote',
+                                'table',
+                                'undo', 'redo',
+                            ])
+                            ->columnSpanFull()
+                            ->extraInputAttributes(['style' => 'min-height: 20rem;'])
+                            ->helperText('Opcjonalny tekst. Na stronie głównej i w układzie pełnej szerokości wyświetla się pod sekcjami, w pozostałych układach nad nimi. Strona złożona z sekcji nie potrzebuje go.'),
+                    ])
+                    // A page made of sections and no text: the editor would only be a big empty box.
+                    ->collapsed(fn (?Page $record): bool => $record !== null && filled($record->content) && blank($record->body)),
 
                 Section::make('Zdjęcie wyróżniające')
                     ->schema([
@@ -115,37 +155,6 @@ class PageResource extends BaseResource
                             ->extraAttributes(['class' => 'no-edit-icon'])
                             ->helperText('Maksymalny rozmiar: 6MB'),
                     ]),
-
-                Section::make('Główna treść')
-                    ->schema([
-                        Forms\Components\RichEditor::make('body')
-                            ->label('Treść strony')
-                            ->toolbarButtons([
-                                'bold', 'italic', 'underline', 'strike',
-                                'link', 'bulletList', 'orderedList',
-                                'h2', 'h3', 'blockquote',
-                                'table',
-                                'undo', 'redo',
-                            ])
-                            ->columnSpanFull()
-                            ->extraInputAttributes(['style' => 'min-height: 20rem;'])
-                            ->helperText('Opcjonalne. Dla landing pages z blokami Hero możesz zostawić puste.'),
-                    ]),
-
-                Section::make('Zaawansowane bloki (opcjonalnie)')
-                    ->schema([
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
-                            ->blocks(BuilderBlocks::allBlocks('pages'))
-                            ->collapsible()
-                            ->collapsed(false)
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj galerie, wideo, przyciski CTA'),
-                    ])
-                    ->collapsed(),
 
                 Section::make('SEO')
                     ->schema([
@@ -171,29 +180,21 @@ class PageResource extends BaseResource
                     ->schema([
                         Forms\Components\Toggle::make('show_in_menu')
                             ->label('Pokaż w menu')
-                            ->helperText('Strona pojawi się w nawigacji')
+                            ->helperText('Dodaje stronę na koniec menu. Kolejność i podmenu ustawisz w Treść › Menu; wyłączenie zdejmuje stronę z menu.')
                             ->live()
                             ->columnSpanFull(),
-
-                        Forms\Components\TextInput::make('menu_order')
-                            ->label('Kolejność')
-                            ->numeric()
-                            ->default(0)
-                            ->minValue(0)
-                            ->maxValue(999)
-                            ->helperText('Mniejsza liczba = wyżej w menu')
-                            ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\TextInput::make('menu_label')
                             ->label('Etykieta menu')
                             ->placeholder('Domyślnie: tytuł strony')
-                            ->helperText('Alternatywna nazwa w menu')
+                            ->helperText('Nazwa, pod jaką strona trafia do menu (później zmienisz ją w edytorze menu).')
                             ->visible(fn ($get) => $get('show_in_menu')),
 
                         Forms\Components\Select::make('menu_location')
                             ->label('Lokalizacja')
                             ->options(MenuLocation::options())
                             ->default(MenuLocation::HEADER->value)
+                            ->helperText('Do którego menu dodać stronę: nagłówka, stopki albo obu.')
                             ->visible(fn ($get) => $get('show_in_menu')),
                     ]),
             ]);

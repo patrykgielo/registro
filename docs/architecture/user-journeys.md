@@ -12,7 +12,7 @@ flowchart TD
     ENTRY --> REG_C[/customer/register]
 
     BROWSE_R --> CAT[Category page\n/wypozyczalnia/kategoria]
-    CAT --> DETAIL_R[Item detail\n/uslugi/slug]
+    CAT --> DETAIL_R[Item detail\n/wypozyczalnia/kategoria/slug]
     BROWSE_S --> DETAIL_S[Service detail\n/uslugi/slug]
 
     DETAIL_R --> |price_on_request| INQUIRY[Inquiry modal\nJourney 3]
@@ -56,7 +56,7 @@ The rental journey is split into a **public browse phase** (no auth) and a **pur
 |------|-------|------|-------|
 | Landing | `GET /wypozyczalnia` | No | Category grid + up to 6 featured items |
 | Category | `GET /wypozyczalnia/{category:slug}` | No | Sidebar nav (sticky desktop / pills mobile), item grid |
-| Item detail | `GET /uslugi/{service:slug}` | No | 3-column layout: gallery + specs + sticky pricing sidebar |
+| Item detail | `GET /wypozyczalnia/{category:slug}/{service:slug}` (no category: `/wypozyczalnia/produkt/{service:slug}`) | No | 3-column layout: gallery + specs + sticky pricing sidebar |
 | Availability calendar | `GET /api/rental/{service:slug}/kalendarz` | No | Alpine.js month-by-month; blocked dates returned as JSON |
 | Date-range check | `GET /api/rental/{service:slug}/dostepnosc` | No | Returns `available: bool` for selected start/end |
 
@@ -150,7 +150,7 @@ When `TenantFeature::active('mobile_service')` is on and the customer's location
 Applies to any `Service` with `price_on_request = true`.
 
 ```
-Service detail page (/uslugi/{service:slug})
+Product / service detail page (/wypozyczalnia/{category}/{service} or /uslugi/{service})
   → Price hidden; "Zapytaj o cenę" button shown
   → Click → Alpine.js modal opens
   → POST /uslugi/{service:slug}/zapytaj    (throttle: 5/min, ResolveTenant middleware)

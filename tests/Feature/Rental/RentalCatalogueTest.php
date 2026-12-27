@@ -58,25 +58,25 @@ class RentalCatalogueTest extends TestCase
 
     public function test_index_shows_active_categories(): void
     {
-        $active = RentalCategory::factory()->create([
-            'organization_id' => $this->org->id,
-            'is_active' => true,
-        ]);
-
-        $inactive = RentalCategory::factory()->create([
-            'organization_id' => $this->org->id,
-            'is_active' => false,
-        ]);
+        $active = RentalCategory::factory()->create(['organization_id' => $this->org->id, 'name' => 'Agregaty']);
+        $inactive = RentalCategory::factory()->inactive()->create(['organization_id' => $this->org->id, 'name' => 'Wycofane']);
+        $empty = RentalCategory::factory()->create(['organization_id' => $this->org->id, 'name' => 'Jeszcze puste']);
+        foreach ([$active, $inactive] as $category) {
+            Service::factory()->itemRental()->create(['organization_id' => $this->org->id, 'rental_category_id' => $category->id]);
+        }
 
         $response = $this->actingAsTenant($this->org)
             ->get('/wypozyczalnia')
             ->assertOk();
 
+        // A tile only for an active category that has something to show.
+        $this->assertSame([$active->name], $response->viewData('tiles')->pluck('name')->all());
         $response->assertSee($active->name);
         $response->assertDontSee($inactive->name);
+        $response->assertDontSee($empty->name);
     }
 
-    public function test_index_shows_featured_rental_services(): void
+    public function test_index_lists_categorised_products_as_a_tile_and_the_rest_below(): void
     {
         $category = RentalCategory::factory()->create([
             'organization_id' => $this->org->id,
@@ -90,7 +90,12 @@ class RentalCatalogueTest extends TestCase
         $this->actingAsTenant($this->org)
             ->get('/wypozyczalnia')
             ->assertOk()
-            ->assertSee($service->name);
+            ->assertSee($category->name)
+            ->assertDontSee($service->name);
+
+        $loose = Service::factory()->itemRental()->create(['organization_id' => $this->org->id, 'rental_category_id' => null]);
+        $response = $this->actingAsTenant($this->org)->get('/wypozyczalnia')->assertOk()->assertSee($loose->name);
+        $this->assertSame([$loose->id], $response->viewData('otherProducts')->pluck('id')->all());
     }
 
     public function test_index_is_empty_state_when_no_categories(): void

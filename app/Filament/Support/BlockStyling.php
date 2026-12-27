@@ -84,6 +84,7 @@ class BlockStyling
                 ->label('Obraz tła')
                 ->image()
                 ->directory($directory)
+                ->afterStateUpdated(self::keepNewestFile(...))
                 ->maxSize(6144)
                 ->imageEditor()
                 ->imageEditorAspectRatios([
@@ -121,6 +122,20 @@ class BlockStyling
                 ->selectablePlaceholder(false)
                 ->visible(fn ($get) => $get('background_type') === 'image' && $get('background_overlay')),
         ];
+    }
+
+    /**
+     * For every single-file upload of a block. Such a field saves the FIRST file in its state, and the copy of
+     * a section can hold a not-yet-saved file the browser does not show: without this, a photo picked for the
+     * copy would be dropped on save.
+     */
+    public static function keepNewestFile(Forms\Components\FileUpload $component): void
+    {
+        $files = $component->getRawState();
+
+        if (is_array($files) && count($files) > 1) {
+            $component->rawState(array_slice($files, -1, preserve_keys: true));
+        }
     }
 
     /**

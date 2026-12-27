@@ -11,7 +11,8 @@
         $duration = $service->duration_display ?? ($service->duration_minutes ? $service->duration_minutes . ' min' : null);
         $price = $service->price;
         $priceFrom = $service->price_from;
-        $areaServed = $service->area_served ?? __('storefront.details.default_area');
+        // The product's own area; else whatever the caller derived (e.g. branch cities); else none.
+        $areaServed = filled($service->area_served) ? $service->area_served : $areaServed;
     }
 
     // Format price display
@@ -48,7 +49,8 @@
             </div>
         </div>
 
-        {{-- Area Card --}}
+        {{-- Area Card (hidden when no area is known: we do not guess a city) --}}
+        @if(filled($areaServed))
         <div class="bg-white rounded-2xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-300 ios-spring border border-gray-100">
             <div class="flex items-center gap-4">
                 <div class="flex-shrink-0 w-12 h-12 rounded-xl bg-gradient-to-br from-purple-50 to-purple-100 flex items-center justify-center">
@@ -60,6 +62,7 @@
                 </div>
             </div>
         </div>
+        @endif
     </div>
 </div>
 

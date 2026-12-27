@@ -128,7 +128,7 @@ it('emails the customer for confirmed, handed over and returned, but still not f
         ->waitForEvent('load')
         ->assertDontSee('Zaloguj się');
 
-    $page->navigate("{$baseUrl}/uslugi/{$service->slug}");
+    $page->navigate($baseUrl.$service->publicUrl(false));
     $page->assertNoJavaScriptErrors();
 
     $page->click('[role="gridcell"][aria-current="date"]')

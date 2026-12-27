@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ServiceType;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Services\RentalAvailabilityService;
 use App\Support\LocationContext;
 use App\Support\Seo\MetaTagBuilder;
+use App\Support\Seo\ServiceBreadcrumbs;
+use App\Support\Settings\SettingsManager;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -15,6 +18,7 @@ class ServiceController extends Controller
     public function __construct(
         private readonly RentalAvailabilityService $availability,
         private readonly LocationContext $locations,
+        private readonly SettingsManager $settings,
     ) {}
 
     /**
@@ -22,7 +26,9 @@ class ServiceController extends Controller
      */
     public function index()
     {
+        // `category`: rental tiles link to /wypozyczalnia/{kategoria}/{produkt} (Service::publicUrl()).
         $services = Service::visibleOnSite()
+            ->with('category')
             ->ordered()
             ->paginate(24);
 
@@ -45,8 +51,8 @@ class ServiceController extends Controller
      * dimension at all, so only those go into the bulk call — passing
      * time_slot rows through would waste query time counting reservations
      * against `quantity_total = null` for services the tile never renders a
-     * quantity badge for anyway (`$isRental` gates that in
-     * service-card.blade.php AND in this view's own inline markup). Still
+     * quantity badge for anyway (x-product-card gates that on the rental
+     * type). Still
      * exactly ONE `availabilityForServices()` call regardless of how many
      * rentable services are on the paginated page.
      *
@@ -75,9 +81,42 @@ class ServiceController extends Controller
     }
 
     /**
-     * Display the specified service.
+     * `/uslugi/{slug}`: a time-slot service. A rental item has no page here - its address is
+     * /wypozyczalnia/... (offer phase 3, D3: no redirect, the old address answers 404).
      */
     public function show(Service $service)
+    {
+        abort_if($service->service_type === ServiceType::ItemRental, 404);
+
+        return $this->render($service);
+    }
+
+    /**
+     * `/wypozyczalnia/{kategoria}/{produkt}`. The route binds the product THROUGH the category
+     * (`RentalCategory::services()`, rental items only), so a product under another category or a
+     * time-slot service never gets here. The category is NOT required to be active: the product page
+     * stays reachable as before, only its breadcrumb stops linking to the category page (D7).
+     */
+    public function showRentalProduct(RentalCategory $category, Service $service)
+    {
+        abort_unless((int) $service->rental_category_id === (int) $category->id, 404);
+
+        $service->setRelation('category', $category);
+
+        return $this->render($service);
+    }
+
+    /** `/wypozyczalnia/produkt/{produkt}`: a rental item that has no category. */
+    public function showUncategorisedRentalProduct(Service $service)
+    {
+        // "No category" means: none, or one that does not resolve for this tenant - the same rule
+        // Service::publicUrl() uses to choose this address (publicCategory()).
+        abort_unless($service->service_type === ServiceType::ItemRental && $service->publicCategory() === null, 404);
+
+        return $this->render($service);
+    }
+
+    private function render(Service $service)
     {
         // time_slot: must be published. item_rental: only needs is_active.
         if ($service->service_type === ServiceType::TimeSlot) {
@@ -86,27 +125,34 @@ class ServiceController extends Controller
             abort_unless($service->is_active, 404);
         }
 
-        // Get related services (same type, active)
-        $relatedServices = Service::active()
+        // Related products: same type and visible on the site (one definition of
+        // visibility: active, and published for time_slot). Siblings from the same
+        // rental category come first, the rest of the catalogue fills up to three.
+        // A single query: the CASE only reorders, it adds no round trip.
+        $relatedServices = Service::visibleOnSite()
+            ->with('category')
             ->where('service_type', $service->service_type)
             ->where('id', '!=', $service->id)
             ->when(
-                $service->service_type === ServiceType::TimeSlot,
-                fn ($q) => $q->published()
+                $service->rental_category_id,
+                fn ($q, $categoryId) => $q->orderByRaw('CASE WHEN rental_category_id = ? THEN 0 ELSE 1 END', [$categoryId])
             )
             ->ordered()
+            ->orderBy('id')
             ->limit(3)
             ->get();
 
         // Prepare Schema.org structured data
         $schemaService = $this->buildServiceSchema($service);
-        $schemaBreadcrumbs = $this->buildBreadcrumbSchema($service);
+        $breadcrumbs = ServiceBreadcrumbs::for($service);
+        $schemaBreadcrumbs = $this->buildBreadcrumbSchema($breadcrumbs);
 
         return view('services.show', [
             'service' => $service,
             'relatedServices' => $relatedServices,
             'schemaService' => $schemaService,
             'schemaBreadcrumbs' => $schemaBreadcrumbs,
+            'breadcrumbs' => $breadcrumbs,
             'pageType' => 'service',
             ...$this->rentalAvailabilityFor($service),
             ...MetaTagBuilder::forModel($service),
@@ -208,6 +254,24 @@ class ServiceController extends Controller
     }
 
     /**
+     * @return array<int, string>
+     */
+    private function areaServedCities(Service $service): array
+    {
+        if (filled($service->area_served)) {
+            return [trim((string) $service->area_served)];
+        }
+
+        return $this->locations->activeLocations()
+            ->pluck('city')
+            ->filter(fn ($city) => filled($city))
+            ->map(fn ($city) => trim((string) $city))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Build Schema.org Service structured data.
      */
     private function buildServiceSchema(Service $service): string
@@ -221,25 +285,34 @@ class ServiceController extends Controller
             'description' => $service->excerpt ?? $service->name,
             'provider' => [
                 '@type' => 'LocalBusiness',
-                'name' => config('app.name'),
-                'areaServed' => [
-                    '@type' => 'City',
-                    'name' => $service->area_served ?? 'Poznań',
-                ],
+                'name' => $this->settings->brandName(),
             ],
-            'url' => route('service.show', $service),
+            'url' => $service->publicUrl(),
         ];
 
-        // Add offers if price exists
-        if ($service->price) {
+        // Service area: the product's own field, else the cities of the tenant's active
+        // branches, else no node at all (we do not guess a location).
+        $areas = $this->areaServedCities($service);
+
+        if ($areas !== []) {
+            $nodes = array_map(fn (string $city) => ['@type' => 'City', 'name' => $city], $areas);
+            $schema['provider']['areaServed'] = count($nodes) === 1 ? $nodes[0] : $nodes;
+        }
+
+        // Emit an Offer only for a POSITIVE price, and never for a "price on request" service. Owner decision
+        // (2026-11-22): a price of 0 means "no price", not "free" - Google reads a numeric Offer price literally
+        // ("0" = free), and an Offer without `price` is invalid (price is required). So the whole Offer is
+        // omitted; the Product/Service node stays valid schema.org, it just advertises no price. The explicit
+        // float cast matters: the `decimal:2` cast hands back the string '0.00', which is truthy in PHP.
+        if ((float) $service->price > 0 && ! $service->price_on_request) {
             $schema['offers'] = [
                 '@type' => 'Offer',
                 'price' => $service->price,
                 'priceCurrency' => 'PLN',
             ];
 
-            // Add price specification if price_from exists
-            if ($service->price_from) {
+            // Add price specification only for a positive price_from (0 = "no price"; '0.00' is a truthy string)
+            if ((float) $service->price_from > 0) {
                 $schema['offers']['priceSpecification'] = [
                     '@type' => 'UnitPriceSpecification',
                     'minPrice' => $service->price_from,
@@ -256,33 +329,16 @@ class ServiceController extends Controller
     }
 
     /**
-     * Build Schema.org BreadcrumbList structured data.
+     * Build Schema.org BreadcrumbList structured data from the trail the page already renders.
+     *
+     * @param  array<int, array{name: string, url: ?string}>  $breadcrumbs
      */
-    private function buildBreadcrumbSchema(Service $service): string
+    private function buildBreadcrumbSchema(array $breadcrumbs): string
     {
         $schema = [
             '@context' => 'https://schema.org',
             '@type' => 'BreadcrumbList',
-            'itemListElement' => [
-                [
-                    '@type' => 'ListItem',
-                    'position' => 1,
-                    'name' => __('common.home'),
-                    'item' => route('home'),
-                ],
-                [
-                    '@type' => 'ListItem',
-                    'position' => 2,
-                    'name' => __('services.show.breadcrumb_services'),
-                    'item' => route('services.index'),
-                ],
-                [
-                    '@type' => 'ListItem',
-                    'position' => 3,
-                    'name' => $service->name,
-                    'item' => route('service.show', $service),
-                ],
-            ],
+            'itemListElement' => ServiceBreadcrumbs::listItems($breadcrumbs),
         ];
 
         return json_encode($schema, JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);

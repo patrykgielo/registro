@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Cart;
 
+use App\Enums\ServiceType;
 use App\Models\Cart;
+use App\Models\CartItem;
 use App\Models\Organization;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AddToCartTest extends TestCase
@@ -328,5 +331,231 @@ class AddToCartTest extends TestCase
             ]);
 
         $response->assertNotFound();
+    }
+
+    // -------------------------------------------------------------------------
+    // What may enter a cart (Service::isOrderableOnline()) - the product page is not the guard
+    // -------------------------------------------------------------------------
+
+    private const NAMED_REFUSAL = '„Koparka”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.';
+
+    private const NAMELESS_REFUSAL = 'Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.';
+
+    /**
+     * `hidden` = the customer cannot see the product on the site: no name, and a redirect to the cart (its page is a 404).
+     *
+     * @return array<string, array{0: array<string, mixed>, 1: bool}>
+     */
+    public static function notOrderableProducts(): array
+    {
+        return [
+            'inactive' => [['is_active' => false], true],
+            'price on request' => [['price_on_request' => true], false],
+            'zero daily price' => [['price_per_day' => 0], false],
+            'negative daily price' => [['price_per_day' => -50], false],
+            // Keeps a positive price_per_day, so only the type can refuse it.
+            'time slot service' => [['service_type' => ServiceType::TimeSlot], true],
+        ];
+    }
+
+    private function koparka(array $attributes = []): Service
+    {
+        return Service::factory()->itemRental()->create(array_merge([
+            'organization_id' => $this->org->id,
+            'name' => 'Koparka',
+            'quantity_total' => 5,
+        ], $attributes));
+    }
+
+    /** @return array<string, mixed> */
+    private function addPayload(mixed $serviceId, mixed $quantity = 1): array
+    {
+        return [
+            'service_id' => $serviceId,
+            'start_date' => now()->addDay()->toDateString(),
+            'end_date' => now()->addDays(3)->toDateString(),
+            'quantity' => $quantity,
+        ];
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    #[DataProvider('notOrderableProducts')]
+    public function test_a_product_that_cannot_be_ordered_is_not_added(array $attributes, bool $hidden): void
+    {
+        $service = $this->koparka($attributes);
+
+        $response = $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->from('/strona-produktu')
+            ->post(route('cart.add'), $this->addPayload($service->id));
+
+        $response->assertRedirect($hidden ? route('cart.show') : url('/strona-produktu'));
+        $response->assertSessionMissing('success');
+        $this->assertSame(
+            [$hidden ? self::NAMELESS_REFUSAL : self::NAMED_REFUSAL],
+            session('errors')->getBag('availability')->all()
+        );
+        $this->assertDatabaseCount('cart_items', 0);
+    }
+
+    public function test_the_refusal_of_a_hidden_product_is_visible_on_the_page_the_customer_lands_on(): void
+    {
+        $service = $this->koparka(['is_active' => false]);
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->followingRedirects()
+            ->post(route('cart.add'), $this->addPayload($service->id))
+            ->assertOk()
+            ->assertSee(self::NAMELESS_REFUSAL)
+            ->assertDontSee('Koparka');
+    }
+
+    public function test_another_organizations_product_cannot_be_added(): void
+    {
+        $foreign = Service::factory()->itemRental()->create([
+            'organization_id' => Organization::factory()->equipmentRental()->create()->id,
+            'quantity_total' => 5,
+        ]);
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('cart.add'), [
+                'service_id' => $foreign->id,
+                'start_date' => now()->addDay()->toDateString(),
+                'end_date' => now()->addDays(3)->toDateString(),
+                'quantity' => 1,
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('cart_items', 0);
+    }
+
+    public function test_quantity_is_not_changed_once_the_product_became_price_on_request(): void
+    {
+        $service = Service::factory()->itemRental()->create([
+            'organization_id' => $this->org->id,
+            'name' => 'Koparka',
+            'quantity_total' => 5,
+        ]);
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('cart.add'), [
+                'service_id' => $service->id,
+                'start_date' => now()->addDay()->toDateString(),
+                'end_date' => now()->addDays(3)->toDateString(),
+                'quantity' => 1,
+            ])
+            ->assertSessionHas('success');
+
+        $item = CartItem::where('service_id', $service->id)->firstOrFail();
+        $totalBefore = $item->total_price;
+        $service->update(['price_on_request' => true]);
+
+        $response = $this->patch(route('cart.update', $item), ['quantity' => 2]);
+
+        $response->assertRedirect();
+        $this->assertSame(
+            ['„Koparka”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.'],
+            session('errors')->getBag('availability')->all()
+        );
+        $this->assertSame(1, $item->fresh()->quantity);
+        $this->assertSame($totalBefore, $item->fresh()->total_price);
+    }
+
+    public function test_changing_the_quantity_of_a_deactivated_product_still_names_it(): void
+    {
+        $service = $this->koparka();
+        $this->actingAs($this->user)->actingAsTenant($this->org)->post(route('cart.add'), $this->addPayload($service->id));
+        $item = CartItem::where('service_id', $service->id)->firstOrFail();
+        $service->update(['is_active' => false]);
+
+        $this->patch(route('cart.update', $item), ['quantity' => 2])->assertRedirect();
+
+        $this->assertSame([self::NAMED_REFUSAL], session('errors')->getBag('availability')->all());
+        $this->assertSame(1, $item->fresh()->quantity);
+    }
+
+    // -------------------------------------------------------------------------
+    // Notes on cart lines that checkout would refuse
+    // -------------------------------------------------------------------------
+
+    public function test_the_cart_page_marks_the_lines_checkout_would_refuse(): void
+    {
+        $notOrderable = 'Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.';
+        $stale = 'Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.';
+
+        $cart = Cart::factory()->active()->create(['user_id' => $this->user->id, 'organization_id' => $this->org->id]);
+        $line = fn (Service $service, float $total): CartItem => CartItem::factory()->create([
+            'cart_id' => $cart->id, 'service_id' => $service->id, 'quantity' => 1, 'total_price' => $total,
+        ]);
+        $line($this->koparka(), 300);
+
+        $page = fn () => $this->actingAs($this->user)->actingAsTenant($this->org)->get(route('cart.show'))->assertOk()->getContent();
+
+        $html = $page();
+        $this->assertStringNotContainsString($notOrderable, $html);
+        $this->assertStringNotContainsString($stale, $html);
+
+        $line($this->koparka(['name' => 'Agregat', 'slug' => 'agregat', 'is_active' => false]), 300);
+        $line($this->koparka(['name' => 'Betoniarka', 'slug' => 'betoniarka']), 0);
+
+        $html = $page();
+        $this->assertSame(1, substr_count($html, $notOrderable));
+        $this->assertSame(1, substr_count($html, $stale));
+    }
+
+    // -------------------------------------------------------------------------
+    // Request shapes that must be validation errors, never a 500
+    // -------------------------------------------------------------------------
+
+    /** @return array<string, array{0: string, 1: mixed}> */
+    public static function malformedInput(): array
+    {
+        return [
+            'array service_id' => ['service_id', [1]],
+            'nested array service_id' => ['service_id', [['a' => 1]]],
+            'text service_id' => ['service_id', 'abc'],
+            'quantity above the limit' => ['quantity', 10000],
+            'quantity beyond an integer' => ['quantity', '99999999999999999999'],
+            'array quantity' => ['quantity', [1]],
+        ];
+    }
+
+    #[DataProvider('malformedInput')]
+    public function test_malformed_input_is_a_validation_error(string $field, mixed $value): void
+    {
+        $service = $this->koparka();
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('cart.add'), array_merge($this->addPayload($service->id), [$field => $value]))
+            ->assertRedirect()
+            ->assertSessionHasErrors($field);
+
+        $this->assertDatabaseCount('cart_items', 0);
+    }
+
+    public function test_the_largest_quantity_passes_validation(): void
+    {
+        $service = $this->koparka();
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('cart.add'), $this->addPayload($service->id, 9999))
+            ->assertSessionDoesntHaveErrors('quantity')
+            ->assertSessionHasErrors([], null, 'availability'); // only the stock refuses it
+    }
+
+    public function test_the_quantity_change_has_the_same_upper_limit(): void
+    {
+        $service = $this->koparka();
+        $this->actingAs($this->user)->actingAsTenant($this->org)->post(route('cart.add'), $this->addPayload($service->id));
+        $item = CartItem::where('service_id', $service->id)->firstOrFail();
+
+        $this->patch(route('cart.update', $item), ['quantity' => 10000])->assertSessionHasErrors('quantity');
+
+        $this->assertSame(1, $item->fresh()->quantity);
     }
 }

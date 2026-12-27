@@ -312,7 +312,7 @@ Settings Pages NIE używają Eloquent modeli, więc Filament FileUpload:
 
 ```php
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use enshrined\svgSanitize\Sanitizer;  // composer require enshrined/svg-sanitize
+use App\Support\Media\LogoUploadStorer;
 
 FileUpload::make('appearance.header_logo')
     ->disk('public')
@@ -320,50 +320,20 @@ FileUpload::make('appearance.header_logo')
     ->visibility('public')
     ->image()
     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-    ->maxSize(1024)
-    ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-        $mimeType = $file->getMimeType();
-
-        // Magic bytes validation for raster images
-        if ($mimeType !== 'image/svg+xml') {
-            $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-            $validSignatures = [
-                "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                "RIFF",                      // WebP
-                "\xFF\xD8\xFF",              // JPEG
-            ];
-            $isValid = false;
-            foreach ($validSignatures as $signature) {
-                if (str_starts_with($magicBytes, $signature)) {
-                    $isValid = true;
-                    break;
-                }
-            }
-            if (!$isValid) {
-                throw new \Exception('Invalid image format');
-            }
-        }
-
-        // Store file
-        $path = $file->storePublicly('settings/logos', 'public');
-
-        // SVG Sanitization (XSS prevention)
-        if ($mimeType === 'image/svg+xml') {
-            $storage = Storage::disk('public');
-            $content = $storage->get($path);
-            $sanitizer = new Sanitizer();
-            $sanitizer->removeRemoteReferences(true);
-            $cleanSvg = $sanitizer->sanitize($content);
-            if ($cleanSvg === false) {
-                $storage->delete($path);
-                throw new \Exception('SVG contains dangerous content');
-            }
-            $storage->put($path, $cleanSvg);
-        }
-
-        return $path;
-    }),
+    ->maxSize(LogoUploadStorer::MAX_KILOBYTES) // ta sama liczba, którą sprawdza serwer
+    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
 ```
+
+`LogoUploadStorer` robi limit rozmiaru -> check sygnatury -> zapis -> `SvgLogoSanitizer` (jedno miejsce).
+`->maxSize()` na tych stronach to tylko podpowiedź dla przeglądarki — serwer pilnuje limitu w `assertAcceptable()`,
+więc w `->maxSize()` pola logo zawsze stała `LogoUploadStorer::MAX_KILOBYTES`, nigdy liczba; podpowiedź pod polem
+(`->helperText()`) też z `LogoUploadStorer::maxSizeLabel()`, nie „max 1MB" na sztywno. Reguły na `FileUpload`
+(`->rules()`) NIE biegną na tych stronach (nikt nie waliduje schematu) — nie dodawaj ich, to martwy kod. Strona woła
+`assertLogoUploadsAcceptable()` (`ValidatesLogoUploads`) PRZED `saveSettingsGroup()`. **Nowe pole logo trzeba dopisać
+do zahardkodowanej listy ścieżek w `ValidatesLogoUploads`** (celowo nie wyliczana dynamicznie). Szczegóły: `app/docs/features/svg-logo-sanitization.md`.
+
+Nowe pole z SVG = nowy przypadek w `tests/Feature/Filament/SystemSettingsLogoSvgSanitizationTest.php`
+(albo analogiczny test strony) — inaczej usunięcie wywołania przejdzie niezauważone.
 
 ### Bezpieczne pobieranie ścieżki (SettingsManager)
 

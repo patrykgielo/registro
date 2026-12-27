@@ -8,7 +8,8 @@ use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
- * Equipment being unavailable for a requested date range is a normal business
+ * Equipment being unavailable for a requested date range (or a product that
+ * cannot be ordered online at all, see Service::isOrderableOnline()) is a normal business
  * situation, not a system failure — see app/docs/features/cart-order-system.md
  * ("Availability messaging"). Callers that show this to the customer MUST use
  * messages()/items() and render it through the dedicated `availability` error
@@ -24,12 +25,72 @@ class RentalUnavailableException extends RuntimeException
 {
     /**
      * @param  array<int, array{service_name: string, requested: int, available: int, start_date: string, end_date: string}>  $items
+     * @param  array<int, string>  $lines  ready-made customer-facing lines that are not about stock
      */
     public function __construct(
         string $message = 'Wybrany sprzęt nie jest dostępny w podanym terminie.',
         private readonly array $items = [],
+        private readonly array $lines = [],
+        private readonly bool $hiddenProduct = false,
     ) {
         parent::__construct($message);
+    }
+
+    /**
+     * The product cannot be ordered through the site at all (addItem(), updateQuantity()).
+     */
+    public static function notOrderable(string $serviceName): self
+    {
+        $line = __('„:service”: tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.', ['service' => $serviceName]);
+
+        return new self($line, [], [$line]);
+    }
+
+    /**
+     * The same refusal for a product the customer cannot see on the site: its name is not handed out.
+     */
+    public static function hiddenProductNotOrderable(): self
+    {
+        $line = __('Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.');
+
+        return new self($line, [], [$line], hiddenProduct: true);
+    }
+
+    /** True when the product has no page the customer could be sent back to. */
+    public function concernsHiddenProduct(): bool
+    {
+        return $this->hiddenProduct;
+    }
+
+    /**
+     * Checkout: the cart holds lines that cannot be ordered. $unavailableItems carries the stock shortages
+     * among the OTHER lines, so one attempt still names everything (see CartService::convertToOrder()).
+     *
+     * @param  array<int, string>  $serviceNames  one per product that cannot be ordered
+     * @param  array<int, array{service_name: string, start_date: string, end_date: string}>  $staleLines  one per cart line whose stored total is not above zero
+     * @param  array<int, array{service_name: string, requested: int, available: int, start_date: string, end_date: string}>  $unavailableItems
+     */
+    public static function cartLinesNotOrderable(array $serviceNames, array $staleLines = [], array $unavailableItems = []): self
+    {
+        $lines = [
+            ...array_map(
+                fn (string $name): string => __('„:service”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.', ['service' => $name]),
+                array_values($serviceNames)
+            ),
+            ...array_map(
+                fn (array $line): string => __('„:service” (:period): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.', [
+                    'service' => $line['service_name'],
+                    'period' => self::formatPeriod($line['start_date'], $line['end_date']),
+                ]),
+                array_values($staleLines)
+            ),
+        ];
+
+        return new self(
+            implode(' ', [...$lines, ...array_map(self::friendlyMessage(...), $unavailableItems)]),
+            $unavailableItems,
+            $lines
+        );
     }
 
     /**
@@ -78,19 +139,19 @@ class RentalUnavailableException extends RuntimeException
     }
 
     /**
-     * One user-facing line per unavailable item, in the tone already used on
+     * One user-facing line per refused product or cart line and per unavailable item, in the tone already used on
      * the service page ("Dostępnych: X szt." / "Brak dostępności w wybranym
      * terminie" — services/show.blade.php), not the generic validation
      * "Wystąpiły błędy" wording. Falls back to getMessage() for the older,
-     * item-less call sites.
+     * plain-string call sites.
      *
      * @return array<int, string>
      */
     public function messages(): array
     {
-        return $this->items === []
-            ? [$this->getMessage()]
-            : array_map(self::friendlyMessage(...), $this->items);
+        $messages = [...$this->lines, ...array_map(self::friendlyMessage(...), $this->items)];
+
+        return $messages === [] ? [$this->getMessage()] : $messages;
     }
 
     /**

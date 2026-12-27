@@ -24,7 +24,6 @@ return [
         'col_actions' => 'Actions',
         'pagination_label' => 'Page navigation',
     ],
-    'browse' => 'Browse services',
     'details_aria' => 'Order details #:number',
     'details' => 'Details',
     'order_aria' => 'Order #:number',

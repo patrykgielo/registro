@@ -91,11 +91,17 @@ Page::published()->inMenu('footer')->get();
 
 ## Caching
 
-Menu items are cached for **30 minutes** per location (`navigation.pages.header`, `navigation.pages.footer`).
+Menu items are cached for **30 minutes** per tenant and location (`navigation.menu.v3.{location}.{tenantId|none}`; the
+cached entry is a tree `{label, href, children[{label, href}]}` with RELATIVE paths — "active" is computed per request). Since
+offer phase 2 (2.6) the menu is ONE tree in `menu_items`; "Pokaż w menu" on a page adds / removes the page's entry
+(`PageMenuSync`) — see `oferta-na-stronie/linki-i-menu.md`.
 
 Cache is automatically invalidated when:
 - A page is saved (created or updated)
 - A page is deleted
+- A menu item is saved or deleted
+- A category / product / promotion a menu item points at changes its slug, visibility or is deleted
+  (`App\Observers\LinkTargetObserver`)
 
 ### Manual Cache Clear
 

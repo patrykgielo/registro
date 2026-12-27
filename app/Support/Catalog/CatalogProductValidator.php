@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\Organization;
 use App\Models\Service;
 use App\Models\ServiceUnit;
+use App\Support\Heroicons;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -20,8 +21,8 @@ use Illuminate\Validation\Rule;
  * leave to the DB (services_org_name_unique has NO form rule, so the panel 500s on a
  * duplicate name — here it is a clean error).
  *
- * Intentional deviations: prices are stricter than the form (>= 0, <= 99999999.99, max 2
- * decimals — the form accepts negatives); unknown keys are errors (typo guard);
+ * Intentional deviations: prices are stricter than the form (<= 99999999.99, max 2
+ * decimals); unknown keys are errors (typo guard);
  * `icon` defaults to null (the form's 'sparkles' default is a Filament preselect);
  * `area_served` defaults to null (the form's 'Poznań' is wrong for other tenants).
  *
@@ -54,19 +55,13 @@ final class CatalogProductValidator
     private const IMAGE_KEYS = ['url', 'path', 'alt', 'caption', 'credit', 'license', 'source_page'];
 
     /**
-     * heroicon names the admin forms offer (BaseResource::getHeroiconOptions — `s-*.svg`).
+     * heroicon names the admin forms offer (BaseResource::getHeroiconOptions).
      *
      * @return array<int, string>
      */
     public static function heroiconNames(): array
     {
-        $files = glob(base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg').'/s-*.svg') ?: [];
-
-        if ($files === []) {
-            return ['sparkles', 'rectangle-stack', 'paint-brush', 'sun', 'squares-plus', 'swatch', 'beaker', 'shield-check'];
-        }
-
-        return array_map(fn (string $f) => substr(basename($f, '.svg'), 2), $files);
+        return Heroicons::names('s');
     }
 
     /**
@@ -193,6 +188,10 @@ final class CatalogProductValidator
      */
     private function validateShape(ValidationReport $report, int $i, ?string $ext, array $p, array $ctx): void
     {
+        // Only a "price on request" product may have a daily price of 0: the storefront never shows its price and
+        // the cart refuses to order it. The same truthy values the `boolean` rule below accepts.
+        $onRequest = in_array($p['price_on_request'] ?? null, [true, 1, '1'], true);
+
         $rules = [
             'external_id' => 'required|string|max:100',
             'name' => 'required|string|max:255',
@@ -208,10 +207,10 @@ final class CatalogProductValidator
             'description' => 'nullable|string',
             'body_html' => 'nullable|string',
             'icon' => ['nullable', 'string', Rule::in($ctx['icons'])],
-            'price_per_day' => 'required|'.self::PRICE,
+            'price_per_day' => 'required|'.self::PRICE.($onRequest ? '' : '|min:'.Service::MIN_RATE),
             'price_per_hour' => 'nullable|'.self::PRICE,
-            'price_per_week' => 'nullable|'.self::PRICE,
-            'price_per_day_long' => 'nullable|'.self::PRICE.'|required_with:price_threshold_days|lte:price_per_day',
+            'price_per_week' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_RATE,
+            'price_per_day_long' => 'nullable|'.self::PRICE.'|min:'.Service::MIN_RATE.'|required_with:price_threshold_days|lte:price_per_day',
             'price_threshold_days' => 'nullable|integer|min:1|max:365|required_with:price_per_day_long',
             'deposit_amount' => 'nullable|'.self::PRICE,
             'price_on_request' => 'nullable|boolean',
@@ -222,7 +221,9 @@ final class CatalogProductValidator
             'specs.*.label' => 'required|string|max:100',
             'specs.*.value' => 'required',
             'specs.*.unit' => 'nullable|string|max:20',
-            'features' => 'nullable|array|max:4',
+            // Optional "show on the product tile" star; only a real JSON true/false (null = not starred).
+            'specs.*.highlight' => 'nullable|boolean:strict',
+            'features' => 'nullable|array|max:'.Service::TILE_POINTS_LIMIT,
             'features.*' => 'required|string|max:100',
             'seo' => 'nullable|array',
             'seo.meta_title' => 'nullable|string|max:60',
@@ -270,6 +271,14 @@ final class CatalogProductValidator
                 }
             }
 
+            // The panel form refuses a fifth star, so the importer must too (the tile shows 4 points in all).
+            $starred = is_array($p['specs'] ?? null)
+                ? count(array_filter($p['specs'], fn ($spec): bool => is_array($spec) && ($spec['highlight'] ?? null) === true))
+                : 0;
+            if ($starred > Service::TILE_POINTS_LIMIT) {
+                $v->errors()->add('specs', 'najwyżej '.Service::TILE_POINTS_LIMIT.' parametry mogą mieć highlight: true (kafelek pokazuje razem maks. '.Service::TILE_POINTS_LIMIT." punkty), jest {$starred}");
+            }
+
             foreach (array_merge(isset($p['featured_image']) ? ['featured_image' => $p['featured_image']] : [], $this->galleryWithKeys($p)) as $field => $img) {
                 if (! is_array($img)) {
                     continue;
@@ -307,7 +316,7 @@ final class CatalogProductValidator
 
         foreach ($p['specs'] ?? [] as $n => $spec) {
             if (is_array($spec)) {
-                $this->checkKeys($report, $i, $ext, $spec, ['label', 'value', 'unit'], "specs.{$n}.");
+                $this->checkKeys($report, $i, $ext, $spec, ['label', 'value', 'unit', 'highlight'], "specs.{$n}.");
             }
         }
     }

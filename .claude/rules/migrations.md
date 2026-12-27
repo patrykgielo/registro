@@ -180,12 +180,20 @@ docker compose exec -T app php artisan migrate
 
 ---
 
+## Indeks, na którym wisi FK, nie da się skasować (MySQL 1553, 2026-12-21)
+
+`dropIndex()` indeksu zaczynającego się od kolumny z kluczem obcym (np. `organization_id`) przechodzi na SQLite, a na MySQL pada:
+„Cannot drop index … needed in a foreign key constraint". Najpierw dodaj nowy indeks z tą kolumną na początku, dopiero potem
+kasuj stary — i odwrotnie w `down()`. `renameColumn()` aktualizuje kolumny w istniejących indeksach, więc zmianę nazwy rób PRZED
+dodaniem indeksu na nowej nazwie. Zmiana schematu = przebieg `up()`/`down()` na jednorazowym `mysql:8.0` (SQLite tego nie wykryje);
+migracja danych z `down()` dla kolumn z samo-referencyjnym FK `cascadeOnDelete` musi najpierw odpiąć dzieci od kasowanych rodziców.
+
 ## Rollback Safety (CRITICAL — enforced automatically)
 
 ### Rules
 - **MANDATORY:** Every `down()` must have a non-empty body. Empty body = blocked by `pre-commit` hook.
 - **ALWAYS:** `Schema::dropIfExists()` not `Schema::drop()` — never fails on missing table.
-- **Data-only migrations:** Cannot be reversed → use `throw new \RuntimeException('...')` explicitly.
+- **Data-only migrations:** Cannot be reversed → use `throw new \RuntimeException('...')` explicitly. Sanctioned exception: an idempotent backfill of a derived value whose old values are unrecoverable and carry no information (e.g. `2026_09_10_090001_backfill_location_id_for_active_carts`, `2026_11_21_100000_backfill_rental_price_from_price_per_day`) may have a deliberate no-op `down()` that only calls `Log::info(...)` and documents why in its docblock — never a silently empty body.
 - `MigrationRollbackTest` catches violations in CI before they reach develop.
 - Manual audit: `php artisan migrations:check-rollback`
 - Auto-run on merge/checkout: `.githooks/post-merge` + `.githooks/post-checkout` (activated via `composer install`)

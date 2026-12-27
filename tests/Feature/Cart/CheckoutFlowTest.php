@@ -16,6 +16,7 @@ use App\Services\Payment\Przelewy24Service;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CheckoutFlowTest extends TestCase
@@ -597,5 +598,143 @@ class CheckoutFlowTest extends TestCase
             'cart_id' => $cart->id,
             'status' => 'pending_payment',
         ]);
+    }
+
+    // -------------------------------------------------------------------------
+    // Lines that cannot be ordered (Service::isOrderableOnline(), stored total not above zero)
+    // -------------------------------------------------------------------------
+
+    /** @return array<string, array{0: array<string, mixed>}> */
+    public static function productsThatCannotBeOrdered(): array
+    {
+        return [
+            'product deactivated' => [['is_active' => false]],
+            'product became price on request' => [['price_on_request' => true]],
+            'daily price dropped to 0' => [['price_per_day' => 0]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $lineAttributes */
+    private function addLine(Cart $cart, Service $service, int $startInDays, array $lineAttributes = []): CartItem
+    {
+        return CartItem::factory()->create(array_merge([
+            'cart_id' => $cart->id,
+            'service_id' => $service->id,
+            'start_date' => now()->addDays($startInDays)->toDateString(),
+            'end_date' => now()->addDays($startInDays + 2)->toDateString(),
+            'quantity' => 1,
+            'rental_days' => 3,
+            'unit_price' => 100.00,
+            'total_price' => 300.00,
+        ], $lineAttributes));
+    }
+
+    private function namedProduct(string $name, int $stock = 5): Service
+    {
+        return Service::factory()->itemRental()->create([
+            'organization_id' => $this->org->id,
+            'name' => $name,
+            'quantity_total' => $stock,
+        ]);
+    }
+
+    /** @param  array<string, mixed>  $serviceChanges */
+    #[DataProvider('productsThatCannotBeOrdered')]
+    public function test_checkout_names_every_product_that_cannot_be_ordered_and_creates_no_order(array $serviceChanges): void
+    {
+        $this->mock(Przelewy24Service::class, function ($mock) {
+            $mock->shouldReceive('registerTransaction')->never();
+        });
+
+        $first = $this->namedProduct('Agregat');
+        $second = $this->namedProduct('Betoniarka');
+        $fine = $this->namedProduct('Cyrkularka');
+
+        $cart = Cart::factory()->active()->create(['user_id' => $this->user->id, 'organization_id' => $this->org->id]);
+        $this->addLine($cart, $first, 1);
+        // Also stale: the product reason wins, the product is still named once.
+        $this->addLine($cart, $first, 10, ['total_price' => 0]);
+        $this->addLine($cart, $second, 1);
+        $this->addLine($cart, $fine, 1);
+
+        $first->update($serviceChanges);
+        $second->update($serviceChanges);
+
+        $response = $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('checkout.submit'), $this->validCheckoutPayload());
+
+        $response->assertRedirect();
+        $this->assertSame([
+            '„Agregat”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.',
+            '„Betoniarka”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.',
+        ], session('errors')->getBag('availability')->all());
+        $this->assertFalse(session('errors')->getBag('default')->any());
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_items', 0);
+        $this->assertSame('active', $cart->fresh()->status);
+        $this->assertSame(4, $cart->items()->count());
+    }
+
+    /** @return array<string, array{0: int}> */
+    public static function staleTotals(): array
+    {
+        return ['stored total of 0' => [0], 'stored negative total' => [-300]];
+    }
+
+    #[DataProvider('staleTotals')]
+    public function test_checkout_names_each_line_with_an_outdated_price_by_its_dates(int $total): void
+    {
+        $this->mock(Przelewy24Service::class, function ($mock) {
+            $mock->shouldReceive('registerTransaction')->never();
+        });
+
+        $first = $this->namedProduct('Agregat');
+        $second = $this->namedProduct('Betoniarka');
+
+        $cart = Cart::factory()->active()->create(['user_id' => $this->user->id, 'organization_id' => $this->org->id]);
+        $stale = $this->addLine($cart, $first, 1, ['total_price' => $total]);
+        $this->addLine($cart, $first, 10);
+        $other = $this->addLine($cart, $second, 5, ['total_price' => $total]);
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('checkout.submit'), $this->validCheckoutPayload())
+            ->assertRedirect();
+
+        $period = fn (CartItem $line): string => $line->start_date->format('d.m.Y').'–'.$line->end_date->format('d.m.Y');
+
+        $this->assertSame([
+            '„Agregat” ('.$period($stale).'): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.',
+            '„Betoniarka” ('.$period($other).'): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.',
+        ], session('errors')->getBag('availability')->all());
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame('active', $cart->fresh()->status);
+    }
+
+    public function test_checkout_names_unorderable_and_out_of_stock_products_in_one_attempt(): void
+    {
+        $this->mock(Przelewy24Service::class, function ($mock) {
+            $mock->shouldReceive('registerTransaction')->never();
+        });
+
+        $withdrawn = $this->namedProduct('Agregat');
+        $soldOut = $this->namedProduct('Betoniarka', stock: 1);
+
+        $cart = Cart::factory()->active()->create(['user_id' => $this->user->id, 'organization_id' => $this->org->id]);
+        $this->addLine($cart, $withdrawn, 1);
+        $this->addLine($cart, $soldOut, 1, ['quantity' => 2, 'total_price' => 600.00]);
+        $withdrawn->update(['is_active' => false]);
+
+        $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('checkout.submit'), $this->validCheckoutPayload())
+            ->assertRedirect();
+
+        $messages = session('errors')->getBag('availability')->all();
+        $this->assertCount(2, $messages);
+        $this->assertStringContainsString('„Agregat”: tej pozycji nie można teraz zamówić.', $messages[0]);
+        $this->assertStringContainsString('„Betoniarka”: dostępnych 1 szt.', $messages[1]);
+        $this->assertDatabaseCount('orders', 0);
     }
 }

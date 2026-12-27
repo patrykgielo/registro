@@ -266,6 +266,8 @@ if (location.pathname === '/koszyk' && document.referrer.includes('/uslugi/')) {
     });
 }
 ```
+> Offer phase 3: a rental product page is now `/wypozyczalnia/{category}/{slug}` or `/wypozyczalnia/produkt/{slug}`, so the
+> shipped tracker reads the referrer with `productSlugFromReferrer()` (three shapes), not the `/uslugi/` split above.
 
 **4. `form_field_focused`** — fires on checkout form field focus
 ```js

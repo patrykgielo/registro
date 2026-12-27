@@ -96,6 +96,18 @@
                                     </div>
                                 </div>
 
+                                {{-- Why this line would be refused at checkout (CartService::convertToOrder()) --}}
+                                @php
+                                    $lineProblem = match (true) {
+                                        ! $item->service->isOrderableOnline() => __('Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.'),
+                                        $item->hasStalePrice() => __('Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.'),
+                                        default => null,
+                                    };
+                                @endphp
+                                @if($lineProblem)
+                                    <x-ui.alert variant="warning" class="mt-3">{{ $lineProblem }}</x-ui.alert>
+                                @endif
+
                                 {{-- Quantity + Remove row --}}
                                 <div class="mt-4 flex items-center justify-between gap-3">
 
@@ -261,7 +273,7 @@
 
                     <div class="mt-3 text-center">
                         <a
-                            href="{{ route('services.index') }}"
+                            href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}"
                             class="text-sm text-text-muted hover:text-brand transition-colors duration-200
                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 rounded"
                         >
@@ -284,10 +296,10 @@
                 {{ __('cart.empty_title') }}
             </h2>
             <p class="text-text-secondary mb-8">
-                {{ __('cart.empty_text') }}
+                {{ \App\Support\Terminology::forCurrentTenant()->cartEmptyText() }}
             </p>
-            <x-ui.button href="{{ route('services.index') }}" icon="arrow-left">
-                {{ __('cart.browse') }}
+            <x-ui.button href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}" icon="arrow-left">
+                {{ \App\Support\Terminology::forCurrentTenant()->browseLabel() }}
             </x-ui.button>
         </div>
 

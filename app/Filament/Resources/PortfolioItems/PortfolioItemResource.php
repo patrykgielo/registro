@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PortfolioItems;
 
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\PortfolioItems\Pages\CreatePortfolioItem;
 use App\Filament\Resources\PortfolioItems\Pages\EditPortfolioItem;
 use App\Filament\Resources\PortfolioItems\Pages\ListPortfolioItems;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Category;
 use App\Models\PortfolioItem;
@@ -143,18 +146,16 @@ class PortfolioItemResource extends BaseResource
                             ->helperText('Opisz szczegóły projektu, przebieg prac, użyte materiały'),
                     ]),
 
-                Section::make('Dodatkowe bloki (opcjonalnie)')
+                Section::make('Dodatkowe sekcje (opcjonalnie)')
                     ->schema([
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
+                        LinkWarning::component(),
+
+                        SectionBuilder::make('content')
+                            ->editor(SectionEditor::Portfolio)
+                            ->label('Dodatkowe sekcje')
+                            ->hiddenLabel()
                             ->blocks(BuilderBlocks::allBlocks('portfolio'))
-                            ->collapsible()
-                            ->collapsed()
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj cytaty klientów, galerie, wideo, hero sections i więcej'),
+                            ->columnSpanFull(),
                     ])
                     ->collapsed(),
 

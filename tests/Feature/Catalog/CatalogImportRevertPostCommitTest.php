@@ -271,6 +271,24 @@ class CatalogImportRevertPostCommitTest extends TestCase
         $this->assertDatabaseHas('services', ['id' => $oldId, 'name' => 'Nowy lokator']);
     }
 
+    public function test_a_revert_also_forgets_the_cached_menu_of_the_organization(): void
+    {
+        $batch = $this->batch(1);
+        $other = Organization::factory()->create();
+        foreach ([$this->org->id, $other->id] as $id) {
+            Cache::put("navigation.menu.v3.header.{$id}", collect(['stale']), 600);
+            Cache::put("navigation.menu.v3.footer.{$id}", collect(['stale']), 600);
+        }
+
+        [$code, $out] = $this->cli(['batch' => (string) $batch->id, '--force' => true, '--no-interaction' => true]);
+
+        $this->assertSame(0, $code, $out);
+        // the revert deletes through the query builder: no model event would have cleared these
+        $this->assertFalse(Cache::has("navigation.menu.v3.header.{$this->org->id}"));
+        $this->assertFalse(Cache::has("navigation.menu.v3.footer.{$this->org->id}"));
+        $this->assertTrue(Cache::has("navigation.menu.v3.header.{$other->id}"), 'another tenant\'s menu is not touched');
+    }
+
     public function test_the_retry_can_run_the_auto_increment_step_and_forgets_the_sitemap(): void
     {
         $batch = $this->batch(1);

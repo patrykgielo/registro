@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Posts;
 
 use App\Enums\PageLayout;
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Posts\Pages\CreatePost;
 use App\Filament\Resources\Posts\Pages\EditPost;
 use App\Filament\Resources\Posts\Pages\ListPosts;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
+use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Category;
 use App\Models\Post;
@@ -135,21 +138,19 @@ class PostResource extends BaseResource
                             ])
                             ->columnSpanFull()
                             ->extraInputAttributes(['style' => 'min-height: 30rem;'])
-                            ->helperText('Główna treść wpisu. Obrazki dodaj przez bloki poniżej.'),
+                            ->helperText('Główna treść wpisu. Zdjęcia dodaj jako sekcje poniżej.'),
                     ]),
 
-                Section::make('Zaawansowane bloki (opcjonalnie)')
+                Section::make('Dodatkowe sekcje (opcjonalnie)')
                     ->schema([
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
+                        LinkWarning::component(),
+
+                        SectionBuilder::make('content')
+                            ->editor(SectionEditor::Post)
+                            ->label('Dodatkowe sekcje')
+                            ->hiddenLabel()
                             ->blocks(BuilderBlocks::allBlocks('posts'))
-                            ->collapsible()
-                            ->collapsed()
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj galerie, wideo, przyciski CTA, cytaty, hero sections i więcej'),
+                            ->columnSpanFull(),
                     ])
                     ->collapsed(),
 

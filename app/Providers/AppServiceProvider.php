@@ -123,6 +123,15 @@ class AppServiceProvider extends ServiceProvider
         // ad-hoc "one instance per request" anyway, since the whole
         // container dies with the request regardless of binding type.
         $this->app->scoped(LocationContext::class);
+
+        // The editor's diagnostics memoise per request (Filament evaluates a closure several times
+        // per Livewire request); scoped = the memo is dropped with the request, never shared.
+        $this->app->scoped(\App\Support\ContentGrid\ContentGridDiagnostics::class);
+        $this->app->scoped(\App\Support\ContentGrid\GridCategoryOptions::class);
+        $this->app->scoped(\App\Filament\Support\CategoryBlockDiagnostics::class);
+
+        // Resolved link targets are tenant data memoised for the request: scoped, never a singleton.
+        $this->app->scoped(\App\Support\Cms\LinkResolver::class);
     }
 
     /**
@@ -139,7 +148,14 @@ class AppServiceProvider extends ServiceProvider
         PageModel::observe(SitemapCacheObserver::class);
         Post::observe(SitemapCacheObserver::class);
         PortfolioItem::observe(SitemapCacheObserver::class);
+        // A rental product's sitemap URL contains its category's slug (offer phase 3).
+        \App\Models\Service::observe(SitemapCacheObserver::class);
+        \App\Models\RentalCategory::observe(SitemapCacheObserver::class);
         User::observe(UserObserver::class);
+        // A menu entry can point at these: their address / visibility changes clear the cached menu.
+        \App\Models\RentalCategory::observe(\App\Observers\LinkTargetObserver::class);
+        \App\Models\Service::observe(\App\Observers\LinkTargetObserver::class);
+        \App\Models\Promotion::observe(\App\Observers\LinkTargetObserver::class);
 
         // Override mail configuration with database settings
         $this->configureMailFromDatabase();

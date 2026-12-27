@@ -88,6 +88,19 @@ Incydenty 2026-03-31:
 
 ---
 
+## Kafelek produktu — jeden komponent
+
+Lista produktów (katalog, `/uslugi`, siatka CMS, krok 1 rezerwacji) = `<x-product-grid :services="$services"
+:availability="$ids">`. Nie pisz własnego kafelka w widoku (do 2026-12 były dwa i pokazywały różne rzeczy).
+**Wyjątek:** „podobne produkty” w `services/show.blade.php` (dwa bloki) mają jeszcze własny markup.
+
+- Dane tylko z `ProductCardData::fromService()`; w Blade ani w karcie **żadnych zapytań** (karta renderuje się raz na
+  produkt = N+1). Kategorię dociągnij `with()`, dostępność policz zbiorczo.
+- **Slot renderuje się PRZED widokiem komponentu, który go otacza**: wartość policzona w siatce nie dotrze przez
+  `@aware` do kart w slocie, tylko atrybuty podane wprost. Dlatego siatka sama renderuje karty z `:services`.
+- Nowy styl = case w `ProductCardStyle` + modyfikator w `product-card.css`; nazwę klasy bierz z enuma, nigdy z danych bloku.
+- Zdjęcia na białym tle rozpoznaje `CutoutDetector` przy zapisie; nie czytaj plików podczas renderowania.
+
 ## price_on_request — WSZYSTKIE miejsca wyświetlania cen
 
 **Flaga `price_on_request=true` musi być obsługiwana w KAŻDYM szablonie wyświetlającym cenę.**
@@ -96,14 +109,13 @@ Gdy `$service->price_on_request === true`:
 - ❌ NIE wyświetlaj ceny
 - ✅ Pokaż "Cena do potwierdzenia" (lub odpowiednik)
 
-Szablony do zaktualizowania przy każdej nowej lokalizacji cen:
+Miejsca do sprawdzenia przy każdej nowej lokalizacji cen:
 
 | Plik | Co sprawdzić |
 |------|-------------|
-| `services/show.blade.php` | Kafelki cenowe + widget koszyka |
-| `services/index.blade.php` | Cena w karcie produktu |
-| `components/ios/service-card.blade.php` | Badge cenowy w tilesach |
-| `cart/show.blade.php` | (koszyk nie wyświetla produktów price_on_request) |
+| `services/show.blade.php` | Kafelki cenowe + widget koszyka + **dwa bloki podobnych produktów** (własny markup) |
+| `App\Support\Storefront\ProductCardData` | Cena na kafelku `x-product-card` |
+| `cart/show.blade.php` | (nowy nie wejdzie: `Service::isOrderableOnline()`; przełączony później zostaje z notką „usuń z koszyka") |
 
 **Wzorzec:**
 ```blade
@@ -166,3 +178,10 @@ already enforces — never `whereIn('id', $ids)` alone. Single definition: `Cont
 Nothing visible → the block renders **nothing** (no heading, no warning box). Never blanket `is_active`: Post / Portfolio
 use `published_at`, Promotion adds a date window, Service depends on `service_type`. A new content type = new arm in
 `visibleQuery()` + a case in `ContentGridVisibilityTest`.
+
+### `<x-dynamic-component>`: the name is validated (since Laravel 12.73)
+
+`:component=` must match `/^[\w\-:.]+$/`, otherwise Blade throws `InvalidArgumentException` — a **500 on a public
+page**, not a missing icon. We build names from stored data (`'heroicon-o-' . strtolower($feature['icon'])`, rentals,
+`components/ios/*`), so any field that feeds an icon name must be a `Select`/`Rule::in()` over Heroicon slugs, never free
+text. An empty/unknown slug still fails as before with `SvgNotFound`. Background: `app/docs/features/package-upgrades.md`.

@@ -4,20 +4,25 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Enums\CategoryTileLayout;
 use App\Enums\OrganizationLifecycleState;
+use App\Enums\ProductCardStyle;
 use App\Filament\Traits\HasGroupedSettings;
+use App\Filament\Traits\ValidatesLogoUploads;
 use App\Models\Organization;
 use App\Models\OrganizationLifecycleLog;
 use App\Models\Page as PageModel;
 use App\Notifications\OrganizationClosureRequestedNotification;
 use App\Notifications\OrganizationClosureWithdrawnNotification;
 use App\Services\Sms\SmsService;
+use App\Support\Heroicons;
+use App\Support\Media\LogoUploadStorer;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
-use enshrined\svgSanitize\Sanitizer;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -35,7 +40,6 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
@@ -50,6 +54,7 @@ class SystemSettings extends Page implements HasForms
 {
     use HasGroupedSettings;
     use InteractsWithForms;
+    use ValidatesLogoUploads;
 
     /**
      * Per-request memo for the current tenant's Organization, used by the
@@ -241,6 +246,8 @@ class SystemSettings extends Page implements HasForms
                     'header_logo' => ['nullable'],
                     'footer_logo' => ['nullable'],
                     'logo_alt' => ['nullable', 'string', 'max:100'],
+                    'product_card_style' => ['nullable', 'string', 'in:'.implode(',', array_keys(ProductCardStyle::options()))],
+                    'category_tile_layout' => ['nullable', 'string', 'in:'.implode(',', array_keys(CategoryTileLayout::options()))],
                 ],
             ],
             'marketing' => [
@@ -525,6 +532,7 @@ class SystemSettings extends Page implements HasForms
                                 Select::make('icon')
                                     ->label('Ikona Heroicon')
                                     ->options(fn () => self::getHeroiconOptions())
+                                    ->afterStateHydrated(fn (Select $component, mixed $state) => $component->state(Heroicons::repair($state, 'o')))
                                     ->getSearchResultsUsing(function (string $search): array {
                                         $allOptions = self::getHeroiconOptions();
                                         $search = strtolower($search);
@@ -701,56 +709,10 @@ class SystemSettings extends Page implements HasForms
                             ->visibility('public')
                             ->image()
                             ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                            ->maxSize(1024)
+                            ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                             ->imagePreviewHeight('80')
-                            ->helperText('Logo dla nagłówka. SVG, PNG, WebP lub JPEG, max 1MB.')
-                            ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-                                $mimeType = $file->getMimeType();
-
-                                // Validate magic bytes for raster images
-                                if ($mimeType !== 'image/svg+xml') {
-                                    $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-                                    $validSignatures = [
-                                        "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                                        'RIFF',                      // WebP
-                                        "\xFF\xD8\xFF",              // JPEG
-                                    ];
-
-                                    $isValid = false;
-                                    foreach ($validSignatures as $signature) {
-                                        if (str_starts_with($magicBytes, $signature)) {
-                                            $isValid = true;
-                                            break;
-                                        }
-                                    }
-
-                                    if (! $isValid) {
-                                        throw new \Exception('Invalid image format');
-                                    }
-                                }
-
-                                // Store file
-                                $path = $file->storePublicly('settings/logos', 'public');
-
-                                // Sanitize SVG to prevent XSS
-                                if ($mimeType === 'image/svg+xml') {
-                                    $storage = Storage::disk('public');
-                                    $content = $storage->get($path);
-
-                                    $sanitizer = new Sanitizer;
-                                    $sanitizer->removeRemoteReferences(true);
-                                    $cleanSvg = $sanitizer->sanitize($content);
-
-                                    if ($cleanSvg === false) {
-                                        $storage->delete($path);
-                                        throw new \Exception('SVG contains dangerous content');
-                                    }
-
-                                    $storage->put($path, $cleanSvg);
-                                }
-
-                                return $path;
-                            }),
+                            ->helperText('Logo dla nagłówka. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
                     ]),
 
                 Section::make('Footer')
@@ -763,56 +725,10 @@ class SystemSettings extends Page implements HasForms
                             ->visibility('public')
                             ->image()
                             ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                            ->maxSize(1024)
+                            ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                             ->imagePreviewHeight('80')
-                            ->helperText('Logo dla stopki. SVG, PNG, WebP lub JPEG, max 1MB.')
-                            ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-                                $mimeType = $file->getMimeType();
-
-                                // Validate magic bytes for raster images
-                                if ($mimeType !== 'image/svg+xml') {
-                                    $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-                                    $validSignatures = [
-                                        "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-                                        'RIFF',                      // WebP
-                                        "\xFF\xD8\xFF",              // JPEG
-                                    ];
-
-                                    $isValid = false;
-                                    foreach ($validSignatures as $signature) {
-                                        if (str_starts_with($magicBytes, $signature)) {
-                                            $isValid = true;
-                                            break;
-                                        }
-                                    }
-
-                                    if (! $isValid) {
-                                        throw new \Exception('Invalid image format');
-                                    }
-                                }
-
-                                // Store file
-                                $path = $file->storePublicly('settings/logos', 'public');
-
-                                // Sanitize SVG to prevent XSS
-                                if ($mimeType === 'image/svg+xml') {
-                                    $storage = Storage::disk('public');
-                                    $content = $storage->get($path);
-
-                                    $sanitizer = new Sanitizer;
-                                    $sanitizer->removeRemoteReferences(true);
-                                    $cleanSvg = $sanitizer->sanitize($content);
-
-                                    if ($cleanSvg === false) {
-                                        $storage->delete($path);
-                                        throw new \Exception('SVG contains dangerous content');
-                                    }
-
-                                    $storage->put($path, $cleanSvg);
-                                }
-
-                                return $path;
-                            }),
+                            ->helperText('Logo dla stopki. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
+                            ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => app(LogoUploadStorer::class)->store($file, $component->getStatePath())),
                     ]),
 
                 Section::make('Tekst alternatywny')
@@ -821,6 +737,34 @@ class SystemSettings extends Page implements HasForms
                             ->label('Alt text logo')
                             ->maxLength(100)
                             ->helperText('Dla dostępności. Domyślnie: nazwa aplikacji.'),
+                    ]),
+
+                Section::make('Kafelki produktów')
+                    ->description('Wygląd kafelków na listach produktów i w blokach „Siatka treści”. Blok może wybrać własny styl.')
+                    ->schema([
+                        Radio::make('appearance.product_card_style')
+                            ->label('Styl kafelków produktów')
+                            ->options(ProductCardStyle::options())
+                            ->descriptions(ProductCardStyle::descriptions())
+                            // `->default()` is not consulted on this page: show what a missing row means.
+                            ->afterStateHydrated(fn (Radio $component, mixed $state) => $component->state(
+                                ProductCardStyle::resolve(is_string($state) ? $state : null)->value,
+                            )),
+                    ]),
+
+                Section::make('Kafle kategorii')
+                    ->description('Kategorie na stronie wypożyczalni.')
+                    // Hidden fields are still saved with their loaded value, so the choice survives.
+                    ->visible(fn (): bool => app(SettingsManager::class)->isRentalEnabled())
+                    ->schema([
+                        Radio::make('appearance.category_tile_layout')
+                            ->label('Układ kafli kategorii')
+                            ->options(CategoryTileLayout::options())
+                            ->descriptions(CategoryTileLayout::descriptions())
+                            // `->default()` is not consulted on this page: show what a missing row means.
+                            ->afterStateHydrated(fn (Radio $component, mixed $state) => $component->state(
+                                CategoryTileLayout::resolve(is_string($state) ? $state : null)->value,
+                            )),
                     ]),
 
                 \Filament\Schemas\Components\Actions::make([
@@ -1355,6 +1299,8 @@ class SystemSettings extends Page implements HasForms
      */
     public function saveAppearanceSettings(): void
     {
+        // Before saveSettingsGroup() stores any pending upload: a bad logo must not leave the other one stored.
+        $this->assertLogoUploadsAcceptable();
         $this->saveSettingsGroup('appearance');
     }
 
@@ -2087,43 +2033,12 @@ class SystemSettings extends Page implements HasForms
     }
 
     /**
-     * Generate icon options from Heroicons package (outline icons).
-     *
-     * Dynamically scans blade-heroicons package for o-* (outline) icons.
-     * Auto-updates when package is updated.
+     * Heroicon outline icons for selection.
      *
      * @return array<string, string> Icon name => Human-readable label
      */
     protected static function getHeroiconOptions(): array
     {
-        $iconPath = base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg');
-        $files = glob($iconPath.'/o-*.svg');
-
-        if (empty($files)) {
-            // Fallback to common icons for location types
-            return [
-                'map-pin' => 'Map Pin',
-                'building-office' => 'Building Office',
-                'sun' => 'Sun',
-                'shield-check' => 'Shield Check',
-                'home' => 'Home',
-                'squares-plus' => 'Squares Plus',
-                'building-library' => 'Building Library',
-                'square-3-stack-3d' => 'Square 3 Stack 3D',
-            ];
-        }
-
-        $icons = [];
-        foreach ($files as $file) {
-            $name = str_replace('.svg', '', basename($file));
-            $name = str_replace('o-', '', $name);
-
-            // Format: "arrow-down" => "Arrow Down"
-            $icons[$name] = ucwords(str_replace('-', ' ', $name));
-        }
-
-        asort($icons);
-
-        return $icons;
+        return Heroicons::options('o');
     }
 }

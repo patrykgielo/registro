@@ -27,7 +27,12 @@
         @csrf
 
         {{-- Service Cards Grid --}}
-        <div class="service-selection__grid grid grid-cols-1 md:grid-cols-2 gap-6">
+        <x-product-grid
+            :style="app(\App\Support\Settings\SettingsManager::class)->productCardStyle()"
+            theme="dark"
+            :columns="2"
+            class="service-selection__grid"
+        >
             @foreach($services as $service)
                 <label
                     class="service-selection__card-wrapper cursor-pointer"
@@ -44,15 +49,11 @@
                         onchange="this.form.requestSubmit()"
                     >
 
-                    {{-- Service Card (using existing ios/service-card component with BEM) --}}
-                    <x-ios.service-card
-                        :service="$service"
-                        :show-cta="false"
-                        variant="dark"
-                    />
+                    {{-- Not a link: the tile is the radio's label (selected/focus look in product-card.css) --}}
+                    <x-product-card :service="$service" :linked="false" />
                 </label>
             @endforeach
-        </div>
+        </x-product-grid>
 
         {{-- Validation Error (Dark Theme) --}}
         @error('service_id')
@@ -118,27 +119,6 @@ document.querySelectorAll('.service-selection__card-wrapper').forEach(card => {
     });
 });
 
-// Visual feedback on selected card (using CTA blue for dark theme)
-document.querySelectorAll('.service-selection__radio').forEach(radio => {
-    radio.addEventListener('change', function() {
-        // Remove selection from all cards
-        document.querySelectorAll('.service-card').forEach(card => {
-            card.classList.remove('ring-4', 'ring-[#0AB1EA]', 'border-[#0AB1EA]');
-        });
-
-        // Add selection to current card
-        if (this.checked) {
-            const card = this.closest('.service-selection__card-wrapper').querySelector('.service-card');
-            card.classList.add('ring-4', 'ring-[#0AB1EA]', 'border-[#0AB1EA]');
-        }
-    });
-
-    // Trigger on page load for pre-selected service
-    if (radio.checked) {
-        radio.dispatchEvent(new Event('change'));
-    }
-});
-
 // Save progress to session
 const serviceRadios = document.querySelectorAll('input[name="service_id"]');
 serviceRadios.forEach(radio => {
@@ -169,19 +149,6 @@ serviceRadios.forEach(radio => {
     }
 }
 
-/* Service card selection state */
-.service-card {
-    transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-
-.service-selection__card-wrapper:hover .service-card {
-    transform: translateY(-4px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-}
-
-.service-selection__card-wrapper:active .service-card {
-    transform: scale(0.98);
-}
 </style>
 @endpush
 @endsection

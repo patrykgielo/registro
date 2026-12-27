@@ -590,126 +590,46 @@
       ]
     },
 
-    "ios-service-card": {
-      "path": "resources/views/components/ios/service-card.blade.php",
-      "purpose": "iOS-style service card with BEM Methodology, conversion optimization patterns (social proof, urgency, features), and App Icon-style icon container",
+    "product-grid": {
+      "path": "resources/views/components/product-grid.blade.php",
+      "purpose": "Storefront grid of product tiles: column count follows the grid's own width, rows aligned with subgrid, list semantics when given services",
       "category": "marketing",
       "props": {
-        "service": {
-          "type": "Service|null",
-          "default": null,
-          "description": "Service model instance (auto-extracts all fields including conversion data)"
-        },
-        "icon": {
-          "type": "string",
-          "default": "sparkles",
-          "description": "Heroicon name without prefix (e.g., 'sparkles', 'paint-brush')"
-        },
-        "title": {
-          "type": "string",
-          "default": "",
-          "description": "Service name (overrides model)"
-        },
-        "description": {
-          "type": "string",
-          "default": "",
-          "description": "Service description (overrides model, max 100 chars)"
-        },
-        "price": {
-          "type": "decimal|null",
-          "default": null,
-          "description": "Service price in PLN (overrides model)"
-        },
-        "duration": {
-          "type": "integer|null",
-          "default": null,
-          "description": "Duration in minutes"
-        },
-        "url": {
-          "type": "string",
-          "default": "#",
-          "description": "Link to service page"
-        },
-        "showCta": {
-          "type": "boolean",
-          "default": true,
-          "description": "Show orange CTA button"
-        }
+        "style": { "type": "ProductCardStyle|null", "default": null, "description": "soft | technical | catalog | industrial; null = site setting" },
+        "theme": { "type": "string", "default": "light", "options": ["light", "dark"] },
+        "columns": { "type": "int", "default": 3, "options": [2, 3, 4], "description": "Maximum number of columns" },
+        "services": { "type": "iterable<Service>|null", "default": null, "description": "Renders one x-product-card per service; without it the slot is the content" },
+        "availability": { "type": "array<int,int>", "default": [], "description": "serviceId => quantity available today" },
+        "headingLevel": { "type": "string", "default": "h3" },
+        "linked": { "type": "boolean", "default": true },
+        "animate": { "type": "int|null", "default": null, "description": "Scroll-reveal stagger in ms" },
+        "surface": { "type": "boolean", "default": false, "description": "Own background for the frameless catalog style when its theme differs from the section" }
       },
-      "livewire_directives": [],
+      "slots": { "default": "Custom cells (e.g. a <label> wrapping x-product-card)" },
+      "examples": ["<x-product-grid :services='$services' :availability='$locationAvailability' heading-level='h2' />"],
+      "related": ["product-card"],
+      "version": "1.0.0",
+      "status": "stable"
+    },
+
+    "product-card": {
+      "path": "resources/views/components/product-card.blade.php",
+      "purpose": "One product tile; content from ProductCardData, look in resources/css/product-card.css. The whole tile is one link",
+      "category": "marketing",
+      "props": {
+        "service": { "type": "Service", "description": "Loaded model (category relation eager-loaded for rentals)" },
+        "availableQuantity": { "type": "int|null", "default": null, "description": "0 prints 'unavailable'; null = unknown" },
+        "showQuantity": { "type": "boolean", "default": false, "description": "A branch is selected: print the count" },
+        "linked": { "type": "boolean", "default": true, "description": "false: no link, no button (tile used as a form label)" },
+        "headingLevel": { "type": "string", "default": "h3", "options": ["h2", "h3", "h4"] },
+        "style": { "type": "ProductCardStyle|null", "default": null, "description": "Inherited from x-product-grid" },
+        "theme": { "type": "string", "default": "light", "description": "Inherited from x-product-grid" }
+      },
       "slots": {},
-      "examples": [
-        "<x-ios.service-card :service='$service' />",
-        "<x-ios.service-card icon='paint-brush' title='Korekta lakieru' description='Usuwanie zarysowań' :price='350' :duration='180' url='/services/korekta' />"
-      ],
-      "related": ["ios-card", "ios-hero-banner", "ios-star-rating"],
-      "dependencies": ["blade-heroicons", "Alpine.js", "ios-star-rating (optional)"],
-      "accessibility": {
-        "aria_support": false,
-        "keyboard_navigation": true,
-        "screen_reader": true,
-        "touch_targets": true,
-        "reduced_motion": true
-      },
-      "bem_structure": {
-        "block": ".service-card",
-        "modifiers": [
-          ".service-card--popular (when isPopular=true)"
-        ],
-        "elements": [
-          ".service-card__badge (popularity badge)",
-          ".service-card__badge-icon",
-          ".service-card__badge-text",
-          ".service-card__icon (icon container)",
-          ".service-card__icon-svg",
-          ".service-card__rating (star rating wrapper, commented out)",
-          ".service-card__title",
-          ".service-card__description",
-          ".service-card__duration",
-          ".service-card__duration-icon",
-          ".service-card__duration-text",
-          ".service-card__features (list container, hidden on mobile)",
-          ".service-card__feature (single feature item)",
-          ".service-card__feature-icon",
-          ".service-card__feature-text",
-          ".service-card__price",
-          ".service-card__price-label",
-          ".service-card__price-value",
-          ".service-card__price-currency",
-          ".service-card__cta (CTA button)",
-          ".service-card__cta-text",
-          ".service-card__cta-icon",
-          ".service-card__urgency (urgency footer)",
-          ".service-card__urgency-icon",
-          ".service-card__urgency-text",
-          ".service-card__urgency-count"
-        ],
-        "notes": "BEM classes provide semantic structure, Tailwind utilities handle all visual styling. No custom CSS required except for state logic."
-      },
-      "version": "3.0.0",
-      "status": "stable",
-      "last_updated": "2025-12-09",
-      "ios_features": [
-        "BEM Methodology for semantic HTML structure",
-        "App Icon-style rounded square icon container (16px radius)",
-        "Icon rotation (3deg) and scale (1.1x) on hover",
-        "8 gradient color variants for icons",
-        "iOS spring animation (cubic-bezier)",
-        "Active state: card scale down (0.98x) on tap",
-        "Line-clamp description (2 lines)",
-        "Touch targets ≥44px minimum",
-        "Reduced motion support"
-      ],
-      "conversion_features": [
-        "Popularity badge (orange gradient, top-right) - +34% conversion",
-        "Star rating component (extracted, hidden by default) - social proof",
-        "Features list with checkmarks (hidden on mobile) - perceived value",
-        "Orange CTA button (gradient) - +21% conversion vs blue",
-        "Urgency footer (booking count) - +27% conversion",
-        "Price anchoring ('Od X zł' format) - +22% conversion",
-        "Enhanced hover effect (lift -8px, shadow increase)",
-        "Mobile-first responsive (features hidden <768px)"
-      ]
+      "examples": ["<x-product-card :service='$service' />"],
+      "related": ["product-grid"],
+      "version": "1.0.0",
+      "status": "stable"
     },
 
     "ios-star-rating": {
@@ -741,7 +661,7 @@
         "<x-ios.star-rating :rating='$service->average_rating' :total-reviews='$service->total_reviews' />",
         "<x-ios.star-rating :rating='3.5' :total-reviews='42' size='lg' />"
       ],
-      "related": ["ios-service-card"],
+      "related": ["product-card"],
       "dependencies": ["blade-heroicons"],
       "accessibility": {
         "aria_support": false,
@@ -994,7 +914,7 @@
     },
     "marketing": {
       "description": "Marketing and promotional components",
-      "components": ["ios-hero-banner", "ios-service-card", "ios-footer", "ios-service-hero", "ios-service-details"]
+      "components": ["ios-hero-banner", "product-grid", "product-card", "ios-footer", "ios-service-hero", "ios-service-details"]
     }
   },
   

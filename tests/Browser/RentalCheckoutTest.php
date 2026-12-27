@@ -151,7 +151,7 @@ it('lets a logged-in customer rent equipment and creates a paid order', function
         ->assertDontSee('Zaloguj się');
 
     // --- Step 2: service page — select a rental date via the real calendar, add to cart ---
-    $page->navigate("{$baseUrl}/uslugi/{$service->slug}");
+    $page->navigate($baseUrl.$service->publicUrl(false));
 
     // Guards against a real regression found on this exact page: a dead,
     // unconditionally-rendered duplicate CTA block used to bind

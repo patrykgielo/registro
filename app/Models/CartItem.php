@@ -76,4 +76,13 @@ class CartItem extends Model
             ->whereDate('start_date', '<=', $end)
             ->whereDate('end_date', '>=', $start);
     }
+
+    /**
+     * The stored line total is not above zero (written by an older version, or while the price was 0). Checkout
+     * refuses such a line: prices are not recalculated there, so the customer removes it and adds it again.
+     */
+    public function hasStalePrice(): bool
+    {
+        return (float) $this->total_price <= 0;
+    }
 }

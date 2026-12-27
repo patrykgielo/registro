@@ -379,14 +379,31 @@ if (document.body?.dataset.pageType === 'service') {
     });
 }
 
+// Slug of the product page the visitor came from, or null when the referrer is not one. The product
+// page itself exposes its slug as body.dataset.serviceSlug, but the cart page is a different document,
+// so the previous page's address is all it has. Three shapes (Service::publicUrl()):
+//   /uslugi/{slug}                          time-slot service
+//   /wypozyczalnia/{category}/{slug}        rental item with a category
+//   /wypozyczalnia/produkt/{slug}           rental item without one (matches the line above)
+const PRODUCT_PATH = /^\/(?:uslugi\/([^/]+)|wypozyczalnia\/[^/]+\/([^/]+))\/?$/;
+
+function productSlugFromReferrer() {
+    try {
+        const match = new URL(document.referrer).pathname.match(PRODUCT_PATH);
+        const slug = match ? (match[1] ?? match[2]) : null;
+        return slug ? decodeURIComponent(slug) : null;
+    } catch {
+        return null; // empty or malformed referrer
+    }
+}
+
 // add_to_cart then cart_viewed (funnel order: item added before cart is viewed)
 if (
     location.pathname.includes('/koszyk') &&
     !location.pathname.includes('/koszyk/zamowienie') &&
-    document.referrer.includes('/uslugi/')
+    productSlugFromReferrer() !== null
 ) {
-    const slug = document.referrer.split('/uslugi/')[1]?.split('?')[0] ?? null;
-    push('add_to_cart', { referrer_service: slug });
+    push('add_to_cart', { referrer_service: productSlugFromReferrer() });
 }
 
 if (location.pathname.replace(/\/$/, '') === '/koszyk') {

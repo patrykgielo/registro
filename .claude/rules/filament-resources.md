@@ -5,6 +5,150 @@ paths:
 
 # Filament Resources - Save Behavior
 
+## ServiceResource (formularz produktu) — siatka bezpieczeństwa (2026-11-21)
+
+Każda zmiana `ServiceResource::form()`, `CreateService`, `EditService` lub ich relation managerów
+musi zostawić zielone `tests/Feature/Filament/ServiceForm{Edit,Create}CharacterizationTest.php`.
+Testy `*_known_gap_*` pinują ZNANE wady — świadoma poprawka zmienia dokładnie jeden z nich (i wtedy
+się go zmienia, nie osłabia innych). Guard pól czyta formularz (`getFlatFields`), więc nowe pole
+bez fixture'a i klasyfikacji w E7 = czerwono.
+
+**Etap 2 (2026-11-21) — zakładki.** Formularz to jeden `Tabs` (Podstawowe · Cena i magazyn · Specyfikacja · Treść ·
+SEO i konwersja), `persistTabInQueryString()`; układ przypięty w `ServiceFormTabsTest`. Zakładki „Cena i magazyn" i
+„Specyfikacja" mają to samo `visible()` co ich sekcje (`isRentalType`) — ukryta zakładka jest ukryta jak ukryta sekcja:
+jej pola nie są walidowane ani zapisywane (Filament je pomija, NIE zeruje), więc zapis time_slotu jest bajt w bajt ten sam
+co przed zakładkami (E2/E7). Nowe pole = do istniejącej zakładki; warunek zakładki musi zostać równy warunkowi jej sekcji
+(test „hides exactly what its sections hide"). Błąd walidacji w nieaktywnej zakładce przełącza ją sam Filament (zweryfikowane na 4.11.5 i 4.17.0)
+(`form-validation-error` → `expand` na rodzicach pola → `x-on:expand` panelu) — nie dodawaj własnego mechanizmu.
+
+**Etap 3 (2026-11-21) — Specyfikacja i Treść, tylko prezentacja** (`ServiceFormContentAndSpecLayoutTest`). `metadata.specs` to
+`Repeater->table([TableColumn…])->compact()` (kolumny: Parametr · Wartość · Jednostka, bez `collapsible()`/`itemLabel()`; drag zostaje).
+Sekcja „Zaawansowane bloki (N)" NIE jest zwinięta, a nagłówek liczy bloki z `$get('content')` — Section wylicza domyślny klucz KOMPONENTU
+(ten od `wire:key` i renderu częściowego) Z NAGŁÓWKA, więc z licznikiem klucz zmieniałby się z każdym dodanym blokiem — dlatego
+`->key('advanced-blocks-section', isInheritable: false)`. Ścieżka stanu zostaje `data.content` tak czy tak; `isInheritable: false`
+chroni co innego: bez niego klucz sekcji wchodzi w klucze pól potomnych (`getFlatFields()` zwraca `advanced-blocks-section.content`
+zamiast `content`, a guard pól i testy czytają właśnie to). Builder: `reorderableWithButtons()` obok dragu, `blockPickerColumns()`,
+`partiallyRenderAfterActionsCalled(false)` (inaczej licznik w nagłówku sekcji nie odświeża się po dodaniu/usunięciu bloku).
+Etykiety „typ — streszczenie" dokłada `App\Filament\Support\BuilderBlockSummary::apply()` (tylko ServiceResource; `BuilderBlocks`
+bez zmian, Pages/Posts zostają przy samych nazwach typów); picker pyta o etykietę bez stanu i dostaje samą nazwę typu.
+
+**Etap A (2026-11-21) — przenosiny pól.** Nowa zakładka „Cena i czas trwania" (tylko time_slot; `! isRentalType`, ten sam warunek na zakładce, sekcji i polach) trzyma `price`, `price_from` i wejścia czasu. `Hidden::make('duration_minutes')` MUSI zostać w „Podstawowe": dehydruje się dla KAŻDEGO typu (rental create zapisuje 60, `c3_known_gap`), a pole w ukrytej zakładce jest pomijane — przeniesienie zmieniłoby dane wypożyczeń; `$set('duration_minutes')` z zakładki czasu trafia w ten sam `data.duration_minutes`. `price` jest ukryte dla rentala (formularz go nie czyta ani nie nadpisuje; od etapu B ustawia go model — patrz niżej); `excerpt` i `features` mieszkają w „Treść" (obie zawsze widoczne = dehydracja bez zmian). Licznik „N / 500" to `Text::make('…')->js()` w `belowContent()` czytający `$wire.$get('data.excerpt')` — bez `->live()`, zero round-tripów (Filament 4.17.0 nadal nie ma wbudowanego licznika dla Textarea — zweryfikowane grepem po `packages/forms`). Przed przeniesieniem pola do warunkowej zakładki sprawdź, czy dziś dehydruje się dla obu typów (`getState()` rentala/time_slotu przed i po).
+
+**Etap B (2026-11-21) — cena wypożyczenia i c8.** `price` rentala = `price_per_day` na KAŻDYM zapisie: hook `saving` w traicie
+`SyncsRentalPriceWithDailyRate` na modelu `Service` (nie w `CreateService`/`EditService`), bo obejmuje wszystkie ścieżki zapisu
+(panel, import, seedery, konsola); `price_per_day` null → `price` nietknięte (stała wartość na edycji, `0.00` na create);
+time_slot nigdy; typ ocenia po ZAPISANYM `service_type` (jest niezmienny, a `saving` odpala przed `updating`, który go cofa).
+Konsekwencja dla testów: stale `price` nie powstanie przez fabrykę/`create()`/`save()` — trzeba zapisu z pominięciem zdarzeń
+modelu (`DB::table()`, `Service::query()->update()`, `saveQuietly()`; tych ścieżek hook nie obejmuje). Istniejące
+wiersze naprawia migracja `2026_11_21_100000_backfill_rental_price_from_price_per_day` (`down()` = świadomy no-op z `Log::info`,
+bo `MigrationRollbackTest` odrzuca pusty body). `price` time_slota jest `->required()` (warunek: nie-rental), więc opróżnione pole
+to błąd walidacji zamiast `QueryException` (c8 przemianowane z `known_gap`). JSON-LD: `price_on_request` LUB `price` = 0 → brak całego węzła
+`offers` (Google czyta `price: 0` jako „za darmo", a Offer bez `price` jest nieprawidłowy; decyzja właściciela 2026-11-22:
+0 = „brak ceny", nie „za darmo", oba typy). Warunek to `(float) $service->price > 0` — `decimal:2` zwraca string `'0.00'`,
+który jest truthy, więc goły `if ($service->price)` przepuszczał zero. Tracker `data-service-price`
+(`$service->price ?? $service->price_per_day ?? 0`) zostaje — po synchronizacji czyta już poprawną wartość.
+
+**Etap C (2026-11-22) — gwiazdki na kafelku.** Wiersz `metadata.specs` ma opcjonalne `highlight`: `{label, value, unit, highlight: true}`.
+Wiersz NIEwyróżniony **nie ma klucza w ogóle** (nie `false`, nie `null`) — inaczej pierwszy zapis nietkniętego produktu dopisałby
+`highlight: false` do każdego wiersza i żaden zapis nie byłby no-opem (`ServiceResourceSpecsUnitNoopSaveTest`). Toggle w wierszu odsyła
+`false` dla każdego niewłączonego wiersza, więc klucz zdejmuje **model**, nie formularz: `NormalizesSpecsShape` (hook `saving`,
+`normalizeSpecHighlights()`) — wszystko, co `filter_var(FILTER_VALIDATE_BOOLEAN)` czyta jako prawdę (`true`/`1`/`"1"`/`"true"`/`"on"`/`"yes"`) → prawdziwe `true`, wszystko inne → klucz znika. Warstwa modelu, bo obejmuje też
+import (`ImportCatalog` i tak pomija klucz), seedery i konsolę; formularz nie ma jak usunąć klucza z jednego pola wiersza. Czytnik
+(`ProductCardData`) może więc ufać „klucz = gwiazdka" (`=== true`). Limit: `Service::TILE_POINTS_LIMIT` (4) — jedna liczba dla
+kafelka, `features`, kapu gwiazdek i walidatora importu; egzekwuje go WYŁĄCZNIE `->rules([fn (): Closure => …])` na repeaterze
+(zdisablowane toggle'e to UI, `live()` + `->disabled()` liczące wiersze z `$get('../')` = stan samego repeatera; `isAbsolute: true` to pełna ścieżka Livewire `data.metadata.specs`, nie `metadata.specs`). Licznik „Na kafelku: N z 4”
+to `Text::make(js)->js()` w `Section::afterHeader()` czytający `$wire.$get('data.metadata.specs')` — zero round-tripów, jak „N / 500”.
+Gwiazdka to `Toggle` z `onIcon(Heroicon::Star)`/`offIcon(OutlinedStar)` (Filament nie ma pojedynczej kontrolki-gwiazdki); `TableColumn` nie ma
+tooltipa, więc objaśnienie siedzi na `hintIcon(..., tooltip:)` repeatera. `features` (ta sama kolumna) mieszka teraz w DWÓCH miejscach
+zależnie od typu: rental → „Specyfikacja” / „Dodatkowe punkty na kafelku”, time_slot → „Treść” / „Co zawiera usługa”; dwie sekcje z jednym
+`featuresRepeater()`, wzajemnie wykluczające się `visible()` (dokładnie jedna dehydratuje). **Pułapka dwóch komponentów z jednym
+`statePath`:** hydratują się OBA (także ukryty), a hook Repeatera opakowuje każdy zapisany string w wiersz — drugi opakowałby wiersze pierwszego
+(`[['feature' => ['feature' => 'x']]]`) i nietknięty zapis wpisałby do bazy wiersze zamiast stringów. Dlatego `featuresRepeater()` nadpisuje
+`afterStateHydrated`: stan niepusty, którego KAŻDA wartość jest tablicą (wiersze), to stan już zahydratowany, więc pomija `hydrateItems()` (NIE „nie-lista”: zapisany słownik z dziurami `{"0":"a","2":"b"}` też nie jest listą, a jest jeszcze nieopakowany). Test, który tylko ustawia
+`features` przez `fillForm()`, tego NIE wykryje — trzeba zapisu bez zmian i porównania z bazą (`test_features_round_trip_unchanged_for_both_types`). Kafelek (`x-product-card`) bierze
+gwiazdki i punkty z `ProductCardData` (`tests/Unit/Support/Storefront/ProductCardDataTest.php`); strona produktu (tabela specyfikacji) ignoruje gwiazdki. Importer tylko tworzy (nigdy nie aktualizuje istniejącego
+produktu — `catalog-json-importer.md`), więc ponowny import nie zetrze gwiazdek ustawionych w panelu.
+
+**Etap 1 (2026-11-21) naprawił trzy luki** (testy przemianowane z `known_gap`): **e1 — `metadata`**,
+**c6 — slug** i **etykiety typu**.
+- `metadata`: `EditService::mutateFormDataBeforeSave()` scala klucze formularza NA zapisane
+  (`array_replace` na najwyższym poziomie, nie rekurencyjnie — `specs` to lista, rekurencja
+  wskrzeszałaby usunięte wiersze). Klucze formularza wygrywają, więc `specs => []` nadal czyści.
+  Stan czytany z DB (`$record->fresh()`), nie ze starej kopii formularza; kopia z pamięci tylko gdy
+  wiersza już nie ma — NULL w DB jest realną wartością i nie wskrzesza starych kluczy. Brak `metadata` w `$data`
+  (time_slot) → bez zmian, NULL zostaje NULL. Dotyczy tylko edycji; NULL→`{"specs": []}` (e11/c3) bez zmian.
+- Slug: `name->afterStateUpdated()` przepisuje slug tylko gdy `$record === null` (create); na edycji
+  slug zmienia się wyłącznie ręcznie (helper text rozróżnia oba tryby).
+- Etykiety: `ServiceType implements Filament\Support\Contracts\HasLabel` (`getLabel()` → `label()`),
+  więc `->options(ServiceType::class)` w formularzu i filtrze tabeli pokazuje polskie nazwy.
+
+**Etap 5a (2026-11-24) — silnik zapisu per zakładka** (`App\Filament\Traits\SavesFormPerTab`, użyty w `EditService`; testy
+`ServiceFormPerTabSave{Ownership,AccessAndFeedback,DataIntegrity}Test`, fixtury w `ServiceFormPerTabSaveTestCase`; bez UI — pasek to 5b). `saveTab('<klucz>')` woła `EditRecord::saveFormComponentOnly($tab)`: walidowane i
+zapisywane są TYLKO pola tej zakładki, reszta wierszy/kluczy JSON zostaje bajt w bajt (dla wierszy już znormalizowanych — patrz „Hooki
+`saving`" niżej), a niezapisane edycje innych zakładek zostają w `$this->data` (nie w bazie). Pełne `save()` bez zmian poza przypięciem
+`service_type` (testy charakterystyczne bez zmian).
+- **Klucz zakładki** = ten z `?tab=`: względny `cena-i-magazyn::data::tab` (klucze `getTabSaveMap()`; UI 5b ma słać ten), też pełny
+  `form.cena-i-magazyn::data::tab` i sam slug `cena-i-magazyn`. Nieznany lub aktualnie UKRYTY klucz = `abort(403)` przed zapisem. Zakładki
+  bierze `getFormTabs()`, które NIE schodzi w pola: Builder ma własne `Tab`y w blokach (`tresc::data.content.<uuid>.data::tab`), a
+  `getFlatComponents()` je wylicza — slug `tresc` pasowałby do bloku, a pełny klucz z uuid (znany klientowi) do zakładki bloku.
+- **Dostęp z przeglądarki**: `saveTab()` ma `#[Exposed]`, `saveFormComponentOnly()` zostaje `#[Unexposed]` (403), `getTabSaveMap()` też.
+  W teście Livewire po przerwanym żądaniu (403) komponent nie ma już ważnego snapshotu — KOLEJNE `call()` na nim da 404, nie 403; jeden
+  komponent na jedno wywołanie.
+- **Pułapki `saveFormComponentOnly()`**: kolejność hooków `afterValidate` → `mutateFormDataBeforeSave` → `beforeSave` (inna niż w `save()`);
+  brak `RecordUpdated/RecordSaved` i brak powiadomienia (trait wysyła własne „Zapisano: {zakładka}” i zdarzenie przeglądarki
+  `service-form-tab-saved` z `{tab, savedAt}`); `Halt` to CICHE wyjście — sukces wykrywa flaga z hooka `afterSave` (`afterSaveSavesFormPerTab`,
+  nazwa = `after`+hook+nazwa traita, woła ją `callHook`); relacje (`saveRelationships`) zapisują się PRZED odwodnieniem stanu; wyjątek
+  nie odtwarza kontenera zakładki (trait robi to w `finally`); `rememberData()` hashuje CAŁY `$this->data`, więc `savedDataHash`
+  nie mówi nic o tym, która zakładka jest zapisana — **etap 6 (kropki, ostrzeżenie przy wyjściu) NIE może się na nim opierać**;
+  udana walidacja robi `resetErrorBag()` dla całej strony, więc czerwone pole innej, niezapisanej zakładki gaśnie (wartość nadal zła i
+  niezapisana: brak znacznika błędu ≠ poprawne; przypięte testem `test_known_behaviour_...`).
+- **Własność ścieżek** (`tabPathOwnershipOverrides()`): ścieżka zapisywana przez INNĄ zakładkę niż ta, w której leży jej pole. Naprawa 1
+  (`duration_minutes`): Hidden mieszka w „Podstawowe” (musi dehydrować dla każdego typu), a wejścia godz./min w „Cena i czas trwania” są
+  `dehydrated(false)`. Override `['duration_minutes' => 'cena-i-czas-trwania']`: zapis tej zakładki wstrzykuje wartość ze stanu
+  formularza, zapis każdej innej ją wycina (rental: duration nie zapisuje żadna zakładka — nie jest edytowalna). Pełne `save()` bez
+  override'u. Zmiana etykiety zakładki zmienia jej slug i cicho wyłącza override — pilnuje tego
+  `test_the_duration_is_saved_with_cena_i_czas_trwania_and_not_with_podstawowe`. `getTabSaveMap()` uwzględnia override'y (nie wylicza wierszy
+  repeatera/buildera, tylko ścieżkę pola).
+- **Naprawa 2 (stan magazynowy)**: `EditService::afterSave()` routuje `quantity_total` do wiersza stanu (reaktywuje go, tworzy brakujący)
+  przy KAŻDYM zapisie; zapis pojedynczej zakładki robi to tylko gdy zakładka wysłała `quantity_total` (`tabSaveSentKey()` czyta finalne `$data`
+  z `handleRecordUpdate`, po override'ach i scaleniu metadanych). Bez tego zapis „Treść” zmieniałby `is_active` nieaktywnego wiersza stanu.
+- **Naprawa 3 (wyjątek po zapisie)**: po `Throwable` innym niż `ValidationException` trait przeładowuje rekord z bazy (`refresh()`,
+  fallback: surowe oryginały + `unsetRelations()`). Zasada: po KAŻDEJ awarii prawdą jest baza, niezależnie od tego, czy `UPDATE` już
+  poszedł. Livewire i tak pobiera model od nowa w każdym żądaniu (`ModelSynth::hydrate`), więc rozjazd pamięci z bazą istnieje tylko
+  WEWNĄTRZ jednego żądania (dwa zapisy z rzędu na tym samym obiekcie strony) — dlatego testy wołają `$component->instance()->saveTab()` dwa
+  razy, a nie dwa `call()`. Dwa testy: wyjątek PRZED `UPDATE` (`updating`: pamięć brudna) i PO `UPDATE` (`saved`: wiersz już zapisany,
+  `original` jeszcze niezsynchronizowany) — drugi wymaga pamięci równej bazie, czego sam reset do surowych oryginałów nie da.
+- **Transakcje (2026-11-25, ADR-016):** `EditService`/`CreateService` mają `$hasDatabaseTransactions = true` — awaria PO `UPDATE` (hook
+  `afterSave`, routing stanu, `saved` modelu) cofa cały zapis, pełny i zakładki. Panel NADAL bez flagi — patrz `filament.md` „Transakcje zapisu”.
+- **Hooki `saving` modelu działają na CAŁYM modelu** (`NormalizesEmptyJsonToNull`, `SyncsRentalPriceWithDailyRate`, `NormalizesSpecsShape`),
+  tak samo przy zapisie zakładki i pełnym: „bajt w bajt" dotyczy wierszy już znormalizowanych. Wiersz historyczny (`features='[]'`,
+  `body='<p></p>'`, rental z `price != price_per_day`) zostanie znormalizowany przez KAŻDY zapis, także cudzej zakładki
+  (`test_a_tab_save_normalises_a_legacy_row_exactly_like_a_full_save`).
+- **Spoof `data.service_type`**: widoczność zakładek czyta zapisywalny przez klienta `data.service_type`. `EditService` przypina go do
+  `$this->record->service_type` na początku `saveTab()` (hook `beforeSavingTab()`) i `save()`; bez tego rental z `time_slot` w stanie
+  zapisywał pola zakładki czasu. Create bez zmian.
+- **Napis „Zapisano: …"** jest po polsku na sztywno (jak `StaysOnPageAfterSave`) — nie przechodzi przez `lang/`.
+- Trait zakłada, że strona NIE nadpisuje `handleRecordUpdate()` (trait go opakowuje: override'y, zapis kluczy). Nieistniejący slug
+  właściciela w `tabPathOwnershipOverrides()` rzuca `LogicException` (przy `saveTab()` i `getTabSaveMap()`).
+- Bezpieczne (przypięte testami): `metadata` (scalenie z bazą działa dla samego `metadata.specs`; zakładka bez `metadata` go nie rusza, nawet NULL),
+  `features` (dwie kopie, dokładnie jedna dehydruje), slug/`service_type`, upload (plik zapisuje dopiero zakładka „Podstawowe”), Builder
+  (zapis przez zakładkę = zapis pełny), kategoria (zmiana i czyszczenie; cudzy tenant = błąd walidacji pola, nic nie zapisane, następna
+  zakładka nie dopisuje kategorii), cena rentala (`price` = zapisane `price_per_day`; edycja stawki w formularzu przesuwa `price` dopiero
+  przy zapisie „Cena i magazyn”).
+- `services.name` ma w bazie `UNIQUE(organization_id, name)` bez żadnej reguły w formularzu — bliźniacze fixtury testowe muszą mieć różne nazwy.
+- Nowy zasób z zakładkami: `use SavesFormPerTab` + (opcjonalnie) `tabPathOwnershipOverrides()` / `tabSavedEventName()`; zakładki MUSZĄ mieć
+  unikalne etykiety (slug etykiety jest ich krótkim kluczem).
+
+Co ta siatka pokazała o zapisie w Filament 4 (dotyczy KAŻDEGO formularza):
+- `getState()` zwraca tylko ścieżki powiązane z polami → kolumna JSON z polem na `metadata.specs`
+  traci pozostałe klucze `metadata` przy każdym zapisie (naprawione na `ServiceResource` — patrz wyżej;
+  każdy inny formularz z polem na podścieżkę JSON potrzebuje własnego scalenia).
+- FileUpload z hydratowaną ścieżką, której nie ma na dysku: `featured_image` → NULL, galeria gubi
+  element po cichu, pojedynczy blok `image` blokuje zapis całej strony.
+- Zapisana wartość spoza opcji Selecta (`in`) blokuje zapis CAŁEGO rekordu.
+- Formularz otwarty dawno nadpisuje wartości zmienione w międzyczasie (stan magazynu z relation
+  managera, liczniki) — zapis wysyła wszystko, co ma w `$data`.
+
 ## ZASADA: Pozostań na stronie po zapisie (Content Resources)
 
 Resources z kategorii Content Management (Pages, Posts, Promotions, Portfolio) powinny używać traitów:
@@ -496,3 +640,18 @@ porównanie atrybutów **przed i po zapisie bez zmian** (`fresh()` diff) — pat
 leży w bazie (`JSON_TYPE(JSON_EXTRACT(kolumna,'$.klucz'))`), a nie ten, który zakładasz.
 Jeśli mogą występować oba, znormalizuj na modelu (`NormalizesSpecsShape` na `Service`),
 nie w komponencie — model chroni też API, konsolę i seedery.
+
+## `Select::relationship()->multiple()` przepuszcza cudze identyfikatory — dodaj własną regułę (2026-12-20)
+
+`PromotionResource` „Produkty objęte promocją": po usunięciu własnej reguły `ownProductsRule()` test z cudzym
+`service_id` **przeszedł walidację** i dotarł do zapisu pivotu — w przeciwieństwie do pojedynczego Selecta
+(sekcja wyżej) relacja `BelongsToMany` nie broni się sama. Pole wielokrotne wskazujące na zasób tenanta zawsze
+dostaje regułę liczącą identyfikatory przez model ze scope'em (`count(whereIn) === count(ids)`) i test z cudzym id.
+
+## Nowe pole `mode` w istniejących blokach Buildera (2026-12-20)
+
+Blok zapisany przed dodaniem pola nie ma klucza. `required()`/`visible()` zależne od niego (`$get('mode')`) bez
+`afterStateHydrated` → domyślna wartość, dają stronę, której nie da się zapisać. Zasada: brak klucza = tryb
+dotychczasowy, hydratacja ustawia go jawnie, test otwiera i zapisuje STARY blok bez klucza
+(`ContentGridModeEditorTest`). `->default()` nie działa przy hydratacji zapisanych danych. Ta sama klasa błędu co
+`ContentGridHiddenItemSaveTest`.

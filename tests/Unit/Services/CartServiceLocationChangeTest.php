@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Cart\CartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -405,5 +406,36 @@ class CartServiceLocationChangeTest extends TestCase
         // the clamp from 3 → 1 survived into the actual reservation, not
         // just the preview.
         $this->assertSame(1, $order->items()->count());
+    }
+
+    // -------------------------------------------------------------------------
+    // A product that cannot be ordered is never given a current price
+    // -------------------------------------------------------------------------
+
+    /** @return array<string, array{0: array<string, mixed>}> */
+    public static function withdrawnProducts(): array
+    {
+        return [
+            'deactivated and repriced' => [['is_active' => false, 'price_per_day' => 500]],
+            'price on request' => [['price_on_request' => true, 'price_per_day' => 0]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $changes */
+    #[DataProvider('withdrawnProducts')]
+    public function test_set_location_scales_the_stored_total_of_a_product_that_cannot_be_ordered(array $changes): void
+    {
+        $this->setStock($this->newLocation, 2);
+        $cart = $this->cartWithItem(quantity: 3); // stored: unit 100.00, total 300.00
+        $item = $cart->items()->first();
+        $this->service->update($changes);
+
+        $this->cartService->setLocation($cart, $this->newLocation);
+
+        $fresh = $item->fresh();
+        $this->assertSame(2, $fresh->quantity);
+        $this->assertSame('100.00', (string) $fresh->unit_price);
+        $this->assertSame('200.00', (string) $fresh->total_price);
+        $this->assertEquals(200, $fresh->price_snapshot['total']);
     }
 }

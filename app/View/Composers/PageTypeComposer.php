@@ -12,6 +12,8 @@ class PageTypeComposer
         'home' => 'homepage',
         'page.*' => 'homepage',
         'service.show' => 'service',
+        'rental.product' => 'service',
+        'rental.product.uncategorised' => 'service',
         'services.index' => 'catalogue',
         'rental.index' => 'catalogue',
         'rental.category' => 'catalogue',

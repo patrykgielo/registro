@@ -13,6 +13,7 @@ use App\Support\Catalog\CatalogProductValidator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -24,9 +25,12 @@ use Tests\TestCase;
  * a case here turns red.
  *
  * Deliberately NOT compared: rules that exist only on one side by design (see the
- * validator's class docblock — negative prices, unknown keys, name uniqueness the form
- * leaves to the DB).
+ * validator's class docblock — price range and decimals, unknown keys, name uniqueness the
+ * form leaves to the DB).
+ *
+ * Slow tier: skipped by the post-agent hook's fast scope; CI runs it. List: Tests\Unit\SlowGroupIsDeclaredTest.
  */
+#[Group('slow')]
 class CatalogImportFormParityTest extends TestCase
 {
     use CatalogTestHelpers, RefreshDatabase;
@@ -74,6 +78,7 @@ class CatalogImportFormParityTest extends TestCase
             'price_per_day_long' => $p['price_per_day_long'] ?? null,
             'price_threshold_days' => $p['price_threshold_days'] ?? null,
             'deposit_amount' => $p['deposit_amount'] ?? null,
+            'price_on_request' => $p['price_on_request'] ?? null,
             'quantity_total' => $p['stock']['quantity'] ?? null,
             'meta_title' => $p['seo']['meta_title'] ?? null,
             'meta_description' => $p['seo']['meta_description'] ?? null,
@@ -116,11 +121,20 @@ class CatalogImportFormParityTest extends TestCase
             'meta_description over 160' => [['seo' => ['meta_description' => str_repeat('a', 161)]], 'data.meta_description'],
             'price_per_day missing' => [['price_per_day' => null], 'data.price_per_day'],
             'price_per_day not numeric' => [['price_per_day' => 'abc'], 'data.price_per_day'],
+            'daily price of 0' => [['price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative daily price' => [['price_per_day' => -1, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative daily price on request' => [['price_on_request' => true, 'price_per_day' => -1, 'price_per_day_long' => null, 'price_threshold_days' => null], 'data.price_per_day'],
+            'negative hourly rate' => [['price_per_hour' => -1], 'data.price_per_hour'],
+            'negative deposit' => [['deposit_amount' => -1], 'data.deposit_amount'],
             'long rate above the daily rate' => [['price_per_day' => 100, 'price_per_day_long' => 120, 'price_threshold_days' => 3], 'data.price_per_day_long'],
             'long rate without a threshold' => [['price_per_day_long' => 80, 'price_threshold_days' => null], 'data.price_'],
             'threshold without a long rate' => [['price_per_day_long' => null, 'price_threshold_days' => 3], 'data.price_per_day_long'],
             'threshold of 0' => [['price_threshold_days' => 0], 'data.price_threshold_days'],
             'threshold over 365' => [['price_threshold_days' => 366], 'data.price_threshold_days'],
+            'long rate of 0' => [['price_per_day_long' => 0], 'data.price_per_day_long'],
+            'negative long rate' => [['price_per_day_long' => -5], 'data.price_per_day_long'],
+            'weekly rate of 0' => [['price_per_week' => 0], 'data.price_per_week'],
+            'negative weekly rate' => [['price_per_week' => -5], 'data.price_per_week'],
             'more than 4 features' => [['features' => ['a', 'b', 'c', 'd', 'e']], 'data.features'],
             'a feature over 100' => [['features' => [str_repeat('a', 101)]], 'data.features'],
             'spec label over 100' => [['specs' => [['label' => str_repeat('a', 101), 'value' => '1', 'unit' => null]]], 'data.metadata.specs'],
@@ -138,6 +152,10 @@ class CatalogImportFormParityTest extends TestCase
             'boundary lengths' => [['seo' => ['meta_title' => str_repeat('a', 60), 'meta_description' => str_repeat('a', 160)], 'excerpt' => str_repeat('a', 500)]],
             'exactly 4 features' => [['features' => ['a', 'b', 'c', 'd']]],
             'threshold at the bounds' => [['price_per_day_long' => 100, 'price_per_day' => 100, 'price_threshold_days' => 365]],
+            'the smallest optional rates' => [['price_per_week' => 0.01, 'price_per_day_long' => 0.01]],
+            'daily price of 0 on request' => [['price_on_request' => true, 'price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null]],
+            'daily price of 0 on request given as "1"' => [['price_on_request' => '1', 'price_per_day' => 0, 'price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null]],
+            'zero hourly rate and deposit' => [['price_per_hour' => 0, 'deposit_amount' => 0]],
             'no optional prices' => [['price_per_week' => null, 'price_per_day_long' => null, 'price_threshold_days' => null, 'deposit_amount' => null]],
             'no specs and no features' => [['specs' => [], 'features' => []]],
         ];
@@ -196,26 +214,15 @@ class CatalogImportFormParityTest extends TestCase
 
         $importerIcons = CatalogProductValidator::heroiconNames();
 
-        // BaseResource::getHeroiconOptions() strips the "s-" file prefix with str_replace(),
-        // which also eats every INNER "s-" ('arrows-pointing-in' becomes 'arrowpointing-in'
-        // — a name that renders a broken icon). The importer uses the real names (the public
-        // site renders heroicon-m-<name>), so the two lists differ EXACTLY by that mangling,
-        // and nothing else.
+        $this->assertEqualsCanonicalizing($importerIcons, $formIcons);
         $this->assertContains('wrench', $formIcons);
-        $this->assertContains('wrench', $importerIcons);
-        $this->assertEqualsCanonicalizing(
-            array_map(fn (string $real) => str_replace('s-', '', 's-'.$real), $importerIcons),
-            $formIcons
-        );
-        $this->assertNotContains('arrowpointing-in', $importerIcons);
-        $this->assertContains('arrows-pointing-in', $importerIcons);
+        $this->assertContains('arrows-pointing-in', $formIcons);
+        $this->assertNotContains('arrowpointing-in', $formIcons);
     }
 
     public function test_the_intentional_deviations_are_exactly_these(): void
     {
-        // negative prices: the form allows them, the importer must not
-        $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => -1])));
-        $this->assertFalse($this->importerAccepts($this->build(['deposit_amount' => -1])));
+        // range and decimals: the form allows them, the importer must not
         $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => 100000000])));
         $this->assertFalse($this->importerAccepts($this->build(['price_per_day' => 10.123])));
         // a typo'd key is an error here, silently ignored by the form

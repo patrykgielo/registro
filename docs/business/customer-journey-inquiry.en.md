@@ -14,7 +14,7 @@ on create/update for any service where `service_type !== ItemRental`.
 
 ```mermaid
 flowchart TD
-    A["Product page /uslugi/{service:slug}"] --> B{price_on_request?}
+    A["Product page\n/wypozyczalnia/{category}/{product} or /uslugi/{slug}"] --> B{price_on_request?}
     B -- No --> C["Normal flow — see\nCustomer Journey: Rental"]
     B -- Yes --> D["Price hidden, calendar hidden\n'Zapytaj o cenę' button shown"]
     D --> E["Click → Alpine.js modal opens"]
@@ -31,8 +31,15 @@ Route name: `service.inquiry`. Controller: `ServiceInquiryController::store`.
 notifiable), queue `emails`, standard `mail` channel (not the tenant's
 `EmailService` channel used elsewhere).
 
-In the catalogue, `<x-ios.service-card>` shows a "Zapytaj o cenę" badge
+In the catalogue, the product tile shows "Price on request" ("Cena na zapytanie")
 instead of a price for any inquiry-only item.
+
+Such a product cannot be ordered through the cart. If the owner turns on "Cena do
+potwierdzenia" (price to be confirmed), or deactivates the product, while a customer already
+has it in the cart, the cart marks that item as one to remove before ordering. The same
+request, with the product's name, appears when the customer tries to place the order. The
+other items stay. The "Cena za dzień" (price per day) field is required in the panel with
+this option too; 0 is fine, because the customer never sees that amount.
 
 **No follow-up automation exists.** There is no confirmation email to the
 customer, no CRM ticket, no SLA tracking — the tenant owner receives one

@@ -1,0 +1,129 @@
+/*
+ * "Produkty w zakładkach". Without JavaScript the bar is not shown and every category is a titled list.
+ * --pending is set by the block while the script loads, --ready by resources/js/product-tabs.js.
+ * The tabs carry their own surface, so they read on any section background. --dark = dark background.
+ */
+
+/* The section's padding, which the slider and the bar give back to reach the screen edge */
+.product-tabs { --pg-bleed: 16px; }
+
+/* A full-width section has no side padding of its own */
+.product-tabs--flush { --pg-bleed: 0px; }
+
+.product-tabs__panel { position: relative; }
+
+.product-tabs:not(.product-tabs--ready) .product-tabs__panel + .product-tabs__panel { margin-top: 64px; }
+
+.product-tabs__heading {
+    margin: 0 0 24px;
+    text-align: center;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    overflow-wrap: break-word;
+}
+
+/* On a background neither text colour reads on */
+.product-tabs__heading--surface {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    padding: 4px 16px;
+    border-radius: 8px;
+    background: #fff;
+}
+
+/* The tab names the panel; the heading stays for heading navigation */
+:is(.product-tabs--pending, .product-tabs--ready) .product-tabs__heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.product-tabs--pending .product-tabs__panel ~ .product-tabs__panel { display: none; }
+
+/* ── Tab bar ──────────────────────────────────────────────────────────────── */
+
+.product-tabs__bar {
+    display: none;
+    gap: 8px;
+    /* the padding keeps the focus ring inside the scroller */
+    margin: -6px calc(-1 * var(--pg-bleed)) 18px;
+    padding: 6px 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+}
+
+:is(.product-tabs--pending, .product-tabs--ready) .product-tabs__bar { display: flex; }
+
+/* Centres a short bar without cutting off the start of a long one */
+.product-tabs__tab:first-child { margin-left: auto; }
+.product-tabs__tab:last-child { margin-right: auto; }
+
+@media (min-width: 640px) {
+    .product-tabs__bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        margin: 0 0 32px;
+        padding: 0;
+        overflow: visible;
+    }
+
+    .product-tabs__tab:first-child { margin-left: 0; }
+    .product-tabs__tab:last-child { margin-right: 0; }
+}
+
+/* #14171c on white and white on #14171c are 18:1, white on #1b1f25 16.5:1 */
+.product-tabs__tab {
+    --pt-ink: #14171c;
+    --pt-surface: #fff;
+    --pt-line: #dfe3e8;
+    flex: 0 0 auto;
+    max-width: 260px;
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--pt-line);
+    border-radius: 99px;
+    background: var(--pt-surface);
+    color: var(--pt-ink);
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.product-tabs--dark .product-tabs__tab {
+    --pt-ink: #fff;
+    --pt-surface: #1b1f25;
+    --pt-line: #4a525e;
+}
+
+.product-tabs__tab:hover { border-color: var(--pt-ink); }
+
+.product-tabs__tab[aria-selected="true"] {
+    border-color: var(--pt-ink);
+    background: var(--pt-ink);
+    color: var(--pt-surface);
+}
+
+.product-tabs__tab:focus-visible {
+    outline: 2px solid var(--pt-ink);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.product-tabs--technical .product-tabs__tab { border-radius: 0; }
+.product-tabs--catalog .product-tabs__tab { border-radius: 8px; }
+.product-tabs--industrial .product-tabs__tab { border-radius: 4px; font-weight: 600; }
+
+@media (forced-colors: active) {
+    .product-tabs__tab[aria-selected="true"] { background: Highlight; color: HighlightText; }
+}

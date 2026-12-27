@@ -18,13 +18,18 @@
     $address = collect([$contact['address_line'] ?? null, $cityLine ?: null])->filter()->implode(', ') ?: null;
     $hasContact = (bool) ($phone || $email || $address);
 
-    $footerMenuItems = $navigation->getMenuItems('footer');
-    $hasFooterNav = $footerMenuItems->isNotEmpty();
+    // The footer menu is a tree: a top-level entry with children is a column of its own, links without
+    // children share one (see NavigationService::footerColumns()).
+    $footerColumns = $navigation->footerColumns($navigation->getMenuTree('footer'), __('storefront.footer.navigation'));
+    $hasFooterNav = $footerColumns !== [];
+    $multiColumnNav = count($footerColumns) > 1;
 
     // A column with an empty body under a heading reads as broken, not
     // minimal — render only the columns that have content, and resize the
     // grid so the remaining ones don't leave a lopsided gap.
-    $extraColumns = ($hasFooterNav ? 1 : 0) + ($hasContact ? 1 : 0);
+    // Several navigation columns do not fit in one grid cell: they get a full-width row of their own
+    // below the brand and contact cells (further down), so only a single column counts here.
+    $extraColumns = ($hasFooterNav && ! $multiColumnNav ? 1 : 0) + ($hasContact ? 1 : 0);
     $gridColsClass = match ($extraColumns) {
         2 => 'md:grid-cols-4',
         1 => 'md:grid-cols-2',
@@ -48,13 +53,10 @@
                     @endunless
                 </div>
 
-                {{-- Navigation --}}
-                @if($hasFooterNav)
+                {{-- Navigation: one column --}}
+                @if($hasFooterNav && ! $multiColumnNav)
                 <div>
-                    <h4 class="text-sm font-semibold uppercase tracking-wider text-dark-text-muted mb-4">{{ __('storefront.footer.navigation') }}</h4>
-                    <nav class="space-y-3">
-                        <x-navigation.menu-items location="footer" />
-                    </nav>
+                    <x-navigation.footer-columns :columns="$footerColumns" />
                 </div>
                 @endif
 
@@ -82,6 +84,13 @@
                             </p>
                         @endif
                     </div>
+                </div>
+                @endif
+
+                {{-- Navigation: several columns, one full-width row --}}
+                @if($multiColumnNav)
+                <div class="md:col-span-full">
+                    <x-navigation.footer-columns :columns="$footerColumns" />
                 </div>
                 @endif
             </div>

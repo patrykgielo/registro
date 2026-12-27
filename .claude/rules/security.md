@@ -77,26 +77,20 @@ SVG files can contain embedded JavaScript (`<script>` tags).
 FileUpload::make('logo')
     ->acceptedFileTypes(['image/svg+xml'])  // XSS vector!
 
-// ✅ BEZPIECZNE - SVG z sanityzacją
-use enshrined\svgSanitize\Sanitizer;
-
+// ✅ BEZPIECZNE - jedna implementacja: App\Support\Media\SvgLogoSanitizer
 ->saveUploadedFileUsing(function (TemporaryUploadedFile $file) {
-    $path = $file->storePublicly('logos', 'public');
+    $path = $file->storePublicly('settings/logos', 'public');
 
     if ($file->getMimeType() === 'image/svg+xml') {
-        $storage = Storage::disk('public');
-        $sanitizer = new Sanitizer();
-        $sanitizer->removeRemoteReferences(true);
-        $cleanSvg = $sanitizer->sanitize($storage->get($path));
-        if ($cleanSvg === false) {
-            $storage->delete($path);
-            throw new \Exception('SVG contains dangerous content');
-        }
-        $storage->put($path, $cleanSvg);
+        // fail closed: odrzucony/pusty SVG -> plik usunięty + \Exception('SVG contains dangerous content')
+        app(SvgLogoSanitizer::class)->sanitizeStoredFile($path);
     }
     return $path;
 })
 ```
+
+Nigdy `new Sanitizer` w wywołującym: przez kontener, żeby test strony mógł podmienić klasę i
+udowodnić, że pole przez nią przechodzi. Szczegóły: `app/docs/features/svg-logo-sanitization.md`.
 
 ### Path Traversal Prevention
 
@@ -117,14 +111,10 @@ private function validateFilePath(string $path): ?string
 
 ### Magic Bytes Validation
 
-```php
-$magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-$validSignatures = [
-    "\x89PNG\x0D\x0A\x1A\x0A",  // PNG
-    "RIFF",                      // WebP
-    "\xFF\xD8\xFF",              // JPEG
-];
-```
+Logo uploads: `App\Support\Media\RasterImageSignature::detect()` (PNG / JPEG / strict WebP) via
+`LogoUploadStorer::store()` — never copy a signature list into a new caller. A bare `RIFF` prefix is NOT WebP
+(WAV and AVI also start with `RIFF`); WebP is `RIFF` + 4 size bytes + `WEBP` at offset 8. Rejection is a
+`ValidationException` keyed to the field, not `\Exception`. See `app/docs/features/svg-logo-sanitization.md`.
 
 ## OWASP Top 10 Checklist
 

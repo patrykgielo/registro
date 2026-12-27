@@ -18,7 +18,7 @@
 
         {{-- Main Content Area (8 columns) --}}
         <main id="main-content" class="lg:col-span-8">
-            <article class="p-8">
+            <article class="p-8 [--page-gutter:48px]">
                 {{-- Header --}}
                 <x-cms.partials.content-header :model="$model" :type="$type" />
 

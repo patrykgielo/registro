@@ -4,24 +4,37 @@ namespace App\Filament\Resources;
 
 use App\Actions\Inventory\RouteQuantityFieldToPrimaryLocationStock;
 use App\Enums\ServiceType;
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\ServiceResource\Pages;
 use App\Filament\Resources\ServiceResource\RelationManagers\LocationStocksRelationManager;
 use App\Filament\Resources\ServiceResource\RelationManagers\UnitsRelationManager;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Service;
+use App\Support\Heroicons;
 use App\Support\TenantFeature;
+use App\Support\Terminology;
 use BackedEnum;
+use Closure;
 use Filament\Actions;
 use Filament\Forms;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\TextSize;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use UnitEnum;
 
 class ServiceResource extends BaseResource
@@ -32,55 +45,42 @@ class ServiceResource extends BaseResource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWrenchScrewdriver;
 
-    protected static string|UnitEnum|null $navigationGroup = 'content';
-
-    protected static ?int $navigationSort = 1;
-
-    protected static ?string $modelLabel = 'Usługa';
-
-    protected static ?string $pluralModelLabel = 'Usługi';
+    /** `excerpt` limit: the field's maxLength and the "N / 500" counter below it read the same number. */
+    private const EXCERPT_MAX_LENGTH = 500;
 
     /**
-     * Pure rental tenants (booking_type === 'item_rental') never store
-     * time-slot services, so this resource presents as their product
-     * catalogue ("Produkty") grouped under Wypożyczenia. Mixed tenants
-     * (booking_type === 'both') still use this resource for actual
-     * time-slot services alongside RentalResource for rental items —
-     * they must keep the default "Usługi"/content label, otherwise their
-     * time-slot services would be mislabeled as rental products.
+     * Every item the tenant sells lives in this ONE resource, whatever its type - rental products
+     * included, for a pure rental tenant and for a mixed one alike (RentalResource is the list of
+     * rental ORDERS/hires, not of products). What the resource is CALLED therefore follows the
+     * tenant's `booking_type` through {@see Terminology}:
      *
-     * Known narrow gap: a tenant with booking_type = 'item_rental' but
-     * industry left null (reachable only via a manual super-admin edit in
-     * /platform, never through normal onboarding — Industry::EquipmentRental's
-     * defaultModules() always includes 'services') has the 'services' module
-     * disabled by Organization::MODULE_DEFAULTS['item_rental'], so this
-     * resource — while correctly labeled "Produkt" if visited directly —
-     * never registers in the sidebar for that tenant shape. Not fixed here;
-     * out of scope for this label/grouping change.
+     *  - item_rental -> "Produkty", grouped under "Wypożyczenia" (second entry),
+     *  - time_slot   -> "Usługi", under "Treść" (first entry) - no tenant behaves the same,
+     *  - both        -> "Oferta" / "Pozycja oferty", under "Treść": one word that is true for a
+     *                   rental item and a time-slot service sitting in the same list.
+     *
+     * The same word is used for every label that names the item (form fields, the table's name column,
+     * the "what is included" block) - see the `form.*` keys of `lang/{pl,en}/terminology.php`. A label
+     * that is only shown for ONE type (time-slot price / duration, rental units) names that type.
      */
-    private static function isPureRentalTenant(): bool
-    {
-        return TenantFeature::currentTenant()?->booking_type === 'item_rental';
-    }
-
     public static function getModelLabel(): string
     {
-        return static::isPureRentalTenant() ? 'Produkt' : static::$modelLabel;
+        return Terminology::forCurrentTenant()->panelSingular();
     }
 
     public static function getPluralModelLabel(): string
     {
-        return static::isPureRentalTenant() ? 'Produkty' : static::$pluralModelLabel;
+        return Terminology::forCurrentTenant()->panelPlural();
     }
 
     public static function getNavigationGroup(): string|UnitEnum|null
     {
-        return static::isPureRentalTenant() ? 'rentals' : static::$navigationGroup;
+        return Terminology::forCurrentTenant()->navigationGroup();
     }
 
     public static function getNavigationSort(): ?int
     {
-        return static::isPureRentalTenant() ? 2 : static::$navigationSort;
+        return Terminology::forCurrentTenant()->navigationSort();
     }
 
     public static function form(Schema $schema): Schema
@@ -88,473 +88,597 @@ class ServiceResource extends BaseResource
         return $schema
             ->columns(1)
             ->components([
-                // Sekcja 1: Podstawowe Informacje
-                Section::make('Podstawowe informacje')
-                    ->schema([
-                        Forms\Components\Select::make('service_type')
-                            ->label('Typ usługi')
-                            ->options(ServiceType::class)
-                            ->required()
-                            ->default(ServiceType::TimeSlot)
-                            ->live()
-                            ->disabled(fn (?Model $record): bool => $record !== null)
-                            ->dehydrated()
-                            ->helperText('Typ usługi nie może być zmieniony po utworzeniu')
-                            ->columnSpanFull(),
-
-                        Forms\Components\TextInput::make('name')
-                            ->label('Nazwa usługi')
-                            ->required()
-                            ->maxLength(255)
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(function (string $state, callable $set) {
-                                $set('slug', Str::slug($state));
-                            })
-                            ->columnSpanFull(),
-
-                        Forms\Components\TextInput::make('slug')
-                            ->label('Slug (URL)')
-                            ->required()
-                            ->maxLength(255)
-                            ->unique(
-                                ignoreRecord: true,
-                                modifyRuleUsing: TenantScopedUniqueRule::forCurrentTenant(),
-                            )
-                            ->helperText('Automatycznie generowany z nazwy'),
-
-                        Forms\Components\Select::make('icon')
-                            ->label('Ikona usługi')
-                            ->options(fn () => self::getHeroiconOptions())
-                            ->searchable()
-                            ->default('sparkles')
-                            ->helperText('Ikona wyświetlana na karcie usługi'),
-
-                        Forms\Components\Textarea::make('excerpt')
-                            ->label('Krótki opis (excerpt)')
-                            ->maxLength(500)
-                            ->rows(3)
-                            ->helperText('Wyświetlany na liście usług (max 500 znaków)')
-                            ->columnSpanFull(),
-
-                        // Duration fields (time_slot only)
-                        Grid::make(3)
+                Tabs::make('Formularz produktu')
+                    ->persistTabInQueryString()
+                    ->columnSpanFull()
+                    ->tabs([
+                        Tab::make('Podstawowe')
                             ->schema([
-                                Forms\Components\TextInput::make('duration_days')
-                                    ->label('Dni')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(0)
-                                    ->default(0)
-                                    ->suffix('dni')
-                                    ->helperText('Usługi wielodniowe nie są obsługiwane')
-                                    ->disabled()
-                                    ->dehydrated(false),
-                                Forms\Components\TextInput::make('duration_hours')
-                                    ->label('Godziny')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(23)
-                                    ->suffix('godz')
-                                    ->live(onBlur: true)
-                                    ->afterStateHydrated(function ($state, $set, $get, $record) {
-                                        if ($record && $record->duration_minutes) {
-                                            $set('duration_hours', floor($record->duration_minutes / 60));
-                                        }
-                                    })
-                                    ->afterStateUpdated(function ($state, $set, $get) {
-                                        $hours = (int) ($state ?? 0);
-                                        $minutes = (int) ($get('duration_mins') ?? 0);
-                                        $set('duration_minutes', ($hours * 60) + $minutes);
-                                    })
-                                    ->dehydrated(false),
-                                Forms\Components\TextInput::make('duration_mins')
-                                    ->label('Minuty')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(59)
-                                    ->step(15)
-                                    ->suffix('min')
-                                    ->live(onBlur: true)
-                                    ->afterStateHydrated(function ($state, $set, $get, $record) {
-                                        if ($record && $record->duration_minutes) {
-                                            $set('duration_mins', $record->duration_minutes % 60);
-                                        }
-                                    })
-                                    ->afterStateUpdated(function ($state, $set, $get) {
-                                        $hours = (int) ($get('duration_hours') ?? 0);
-                                        $minutes = (int) ($state ?? 0);
-                                        $set('duration_minutes', ($hours * 60) + $minutes);
-                                    })
-                                    ->dehydrated(false),
-                            ])
-                            ->columnSpanFull()
-                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
-
-                        Forms\Components\Hidden::make('duration_minutes')
-                            ->default(60),
-
-                        Forms\Components\TextInput::make('price')
-                            ->label('Cena bazowa')
-                            ->numeric()
-                            ->default(0.00)
-                            ->prefix('PLN')
-                            ->helperText('Podstawowa cena usługi'),
-
-                        Forms\Components\TextInput::make('price_from')
-                            ->label('Cena "od" (opcjonalnie)')
-                            ->numeric()
-                            ->prefix('PLN')
-                            ->helperText('Jeśli cena jest zmienna, podaj cenę minimalną (np. od 150 PLN)')
-                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
-
-                        Forms\Components\Toggle::make('is_active')
-                            ->label('Aktywna')
-                            ->default(true)
-                            ->required(),
-
-                        Forms\Components\TextInput::make('sort_order')
-                            ->label('Kolejność sortowania')
-                            ->required()
-                            ->numeric()
-                            ->default(0)
-                            ->helperText('Niższe wartości = wyżej na liście'),
-                    ])
-                    ->columns(2),
-
-                // Sekcja: Cennik wypożyczenia (item_rental only)
-                Section::make('Cennik wypożyczenia')
-                    ->schema([
-                        Forms\Components\TextInput::make('price_per_day')
-                            ->label('Cena za dzień')
-                            ->required()
-                            ->numeric()
-                            ->prefix('PLN'),
-
-                        Forms\Components\TextInput::make('price_per_hour')
-                            ->label('Cena za godzinę')
-                            ->numeric()
-                            ->prefix('PLN'),
-
-                        Forms\Components\TextInput::make('price_per_week')
-                            ->label('Cena za tydzień')
-                            ->numeric()
-                            ->prefix('PLN'),
-
-                        Forms\Components\TextInput::make('price_per_day_long')
-                            ->label('Cena po przekroczeniu progu')
-                            ->numeric()
-                            ->prefix('PLN')
-                            ->requiredWith('price_threshold_days')
-                            ->lte('price_per_day')
-                            ->helperText('Niższa stawka dzienna po przekroczeniu progu dni (wymagane razem z progiem)'),
-
-                        Forms\Components\TextInput::make('price_threshold_days')
-                            ->label('Próg dni')
-                            ->numeric()
-                            ->minValue(1)
-                            ->maxValue(365)
-                            ->suffix('dni')
-                            ->requiredWith('price_per_day_long')
-                            ->helperText('Po ilu dniach obowiązuje niższa stawka (wymagane razem z ceną)'),
-
-                        Forms\Components\TextInput::make('deposit_amount')
-                            ->label('Kaucja')
-                            ->numeric()
-                            ->prefix('PLN'),
-
-                        Forms\Components\Toggle::make('price_on_request')
-                            ->label('Cena do potwierdzenia')
-                            ->helperText('Ukrywa cenę i wyświetla przycisk "Zapytaj o cenę" zamiast koszyka')
-                            ->default(false)
-                            ->columnSpanFull(),
-                    ])
-                    ->columns(3)
-                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
-
-                // Sekcja: Magazyn (item_rental only)
-                Section::make('Magazyn i identyfikacja')
-                    ->schema([
-                        Forms\Components\TextInput::make('quantity_total')
-                            ->label('Ilość w magazynie')
-                            ->required(fn (?Model $record): bool => self::tenantEligibleForDirectQuantityField($record))
-                            ->numeric()
-                            ->minValue(1)
-                            ->default(1)
-                            // plan-wdrozenia.md Krok 2.5: stays editable — and the
-                            // ONLY writer of stock — for a tenant with exactly one
-                            // active location (afterCreate()/afterSave() on the
-                            // Create/Edit pages route the value into that location's
-                            // service_location_stocks row via
-                            // RouteQuantityFieldToPrimaryLocationStock). For any
-                            // other tenant shape — including THIS record having a
-                            // stock row orphaned outside the primary location
-                            // (code-reviewer BLOKER 1: happens when a tenant that
-                            // used to have two active locations deactivates one,
-                            // "looking" single-location again while the old split
-                            // still exists in the DB) — it is disabled AND
-                            // un-dehydrated (Filament dehydrates disabled fields by
-                            // DEFAULT unless told not to — the second call is not
-                            // redundant), so a save can never silently overwrite a
-                            // deliberately per-location split with the stale
-                            // aggregate this field would otherwise submit, NOR let
-                            // quantity_total drift away from
-                            // SUM(service_location_stocks.quantity) when handle()
-                            // refuses to route it. Those tenants edit exclusively
-                            // through LocationStocksRelationManager below.
-                            ->disabled(fn (?Model $record): bool => ! self::tenantEligibleForDirectQuantityField($record))
-                            ->dehydrated(fn (?Model $record): bool => self::tenantEligibleForDirectQuantityField($record))
-                            ->helperText(fn (?Model $record): ?string => self::quantityFieldHelperText($record)),
-
-                        Forms\Components\Select::make('rental_category_id')
-                            ->label('Kategoria')
-                            ->relationship('category', 'name')
-                            ->searchable()
-                            ->preload(),
-
-                        Forms\Components\TextInput::make('brand')
-                            ->label('Marka / producent')
-                            ->maxLength(255),
-                    ])
-                    ->columns(3)
-                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
-
-                // Sekcja: Specyfikacja techniczna (item_rental only)
-                Section::make('Specyfikacja techniczna')
-                    ->schema([
-                        Forms\Components\Repeater::make('metadata.specs')
-                            ->label('Parametry techniczne')
-                            ->schema([
-                                Forms\Components\TextInput::make('label')
-                                    ->label('Parametr')
-                                    ->placeholder('np. Moc')
-                                    ->maxLength(100),
-                                Forms\Components\TextInput::make('value')
-                                    ->label('Wartość')
-                                    ->placeholder('np. 800')
-                                    ->maxLength(100),
-                                Forms\Components\TextInput::make('unit')
-                                    ->label('Jednostka')
-                                    ->placeholder('np. W')
-                                    ->maxLength(20),
-                            ])
-                            ->columns(3)
-                            ->reorderable()
-                            ->collapsible()
-                            ->itemLabel(fn (array $state): ?string => isset($state['label']) ? "{$state['label']}: {$state['value']} {$state['unit']}" : null)
-                            ->addActionLabel('Dodaj parametr')
-                            ->columnSpanFull()
-                            ->defaultItems(0)
-                            ->helperText('Wyświetlane na stronie produktowej jako tabela specyfikacji'),
-                    ])
-                    ->headerActions([
-                        Actions\Action::make('loadSpecTemplate')
-                            ->label('Wstaw z szablonu branżowego')
-                            ->icon('heroicon-o-clipboard-document-list')
-                            ->color('gray')
-                            ->action(function (callable $set) {
-                                $tenant = \App\Support\TenantFeature::currentTenant();
-                                $industry = $tenant?->industry;
-                                if (! $industry) {
-                                    return;
-                                }
-                                $template = $industry->defaultSpecDefinitions();
-                                $specs = array_map(fn ($def) => [
-                                    'label' => $def['label'],
-                                    'value' => '',
-                                    'unit' => $def['unit'],
-                                ], $template);
-                                $set('metadata.specs', $specs);
-                            })
-                            ->requiresConfirmation()
-                            ->modalHeading('Wstawić szablon specyfikacji?')
-                            ->modalDescription('Obecne parametry zostaną zastąpione szablonem branżowym. Uzupełnij wartości po wstawieniu.'),
-                    ])
-                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
-
-                // Sekcja 2: Zdjęcie wyróżniające
-                Section::make('Zdjęcie wyróżniające')
-                    ->schema([
-                        Forms\Components\FileUpload::make('featured_image')
-                            ->label('Zdjęcie wyróżniające')
-                            ->disk('public')
-                            ->directory('services/featured')
-                            ->visibility('public')
-                            ->image()
-                            ->imageEditor()
-                            ->imageEditorAspectRatios(['16:9'])
-                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-                            ->maxSize(6144)
-                            ->imageResizeMode('cover')
-                            ->imageResizeTargetWidth('1920')
-                            ->imageResizeTargetHeight('1080')
-                            ->imagePreviewHeight('200')
-                            ->extraAttributes(['class' => 'no-edit-icon'])
-                            ->helperText('Zalecany format: 16:9, max 6MB'),
-
-                        Forms\Components\ColorPicker::make('hero_overlay_color')
-                            ->label('Kolor nakładki hero')
-                            ->default('#000000'),
-
-                        Forms\Components\Select::make('hero_overlay_opacity')
-                            ->label('Przezroczystość nakładki')
-                            ->options([
-                                '10' => '10%',
-                                '20' => '20%',
-                                '30' => '30%',
-                                '40' => '40%',
-                                '50' => '50%',
-                                '60' => '60%',
-                                '70' => '70%',
-                                '80' => '80%',
-                                '85' => '85%',
-                                '90' => '90%',
-                                '95' => '95%',
-                            ])
-                            ->default('85')
-                            ->selectablePlaceholder(false),
-                    ]),
-
-                // Sekcja 3: Główna treść
-                Section::make('Główna treść')
-                    ->schema([
-                        Forms\Components\RichEditor::make('body')
-                            ->label('Opis usługi')
-                            ->toolbarButtons([
-                                'bold', 'italic', 'underline',
-                                'link', 'bulletList', 'orderedList',
-                                'h2', 'h3', 'blockquote',
-                            ])
-                            ->columnSpanFull()
-                            ->extraInputAttributes(['style' => 'min-height: 30rem;'])
-                            ->helperText('Szczegółowy opis usługi. Obrazki dodaj przez bloki poniżej.'),
-                    ]),
-
-                // Sekcja 4: Zaawansowane Bloki (collapsed)
-                Section::make('Zaawansowane bloki (opcjonalnie)')
-                    ->schema([
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
-                            ->blocks([
-                                ...BuilderBlocks::allBlocks('services'),
-                                Forms\Components\Builder\Block::make('service_features')
-                                    ->label('Cechy usługi (automatyczne)')
-                                    ->icon('heroicon-o-check-badge')
+                                // Sekcja 1: Podstawowe Informacje
+                                Section::make('Podstawowe informacje')
                                     ->schema([
-                                        Forms\Components\Placeholder::make('info')
-                                            ->content('Automatycznie wyświetla listę "Co zawiera usługa" z danych tej usługi.'),
+                                        Forms\Components\Select::make('service_type')
+                                            ->label(Terminology::forCurrentTenant()->typeLabel())
+                                            ->options(ServiceType::class)
+                                            ->required()
+                                            ->default(ServiceType::TimeSlot)
+                                            ->live()
+                                            ->disabled(fn (?Model $record): bool => $record !== null)
+                                            ->dehydrated()
+                                            ->helperText(Terminology::forCurrentTenant()->typeLockedHint())
+                                            ->columnSpanFull(),
 
-                                        Forms\Components\TextInput::make('heading')
-                                            ->label('Nagłówek')
-                                            ->default('Co zawiera usługa'),
+                                        Forms\Components\TextInput::make('name')
+                                            ->label(Terminology::forCurrentTenant()->nameLabel())
+                                            ->required()
+                                            ->maxLength(255)
+                                            ->live(onBlur: true)
+                                            // Slug follows the name only on CREATE: on edit a typo fix in the
+                                            // name must not silently change the public URL.
+                                            ->afterStateUpdated(function (string $state, callable $set, ?Model $record) {
+                                                if ($record === null) {
+                                                    $set('slug', Str::slug($state));
+                                                }
+                                            })
+                                            ->columnSpanFull(),
 
-                                        Forms\Components\Select::make('layout')
-                                            ->label('Układ')
+                                        Forms\Components\TextInput::make('slug')
+                                            ->label('Slug (URL)')
+                                            ->required()
+                                            ->maxLength(255)
+                                            ->unique(
+                                                ignoreRecord: true,
+                                                modifyRuleUsing: TenantScopedUniqueRule::forCurrentTenant(),
+                                            )
+                                            ->helperText(fn (?Model $record): string => $record === null
+                                                ? 'Automatycznie generowany z nazwy'
+                                                : 'Adres strony. Zmiana nazwy nie zmienia adresu — zmień go tutaj ręcznie, jeśli chcesz.'),
+
+                                        Forms\Components\Select::make('icon')
+                                            ->label(Terminology::forCurrentTenant()->iconLabel())
+                                            ->options(fn () => self::getHeroiconOptions())
+                                            ->afterStateHydrated(fn (Forms\Components\Select $component, mixed $state) => $component->state(Heroicons::repair($state, 's')))
+                                            ->searchable()
+                                            ->default('sparkles')
+                                            ->helperText(Terminology::forCurrentTenant()->iconHint()),
+
+                                        // MUST stay here (always visible): it dehydrates for EVERY type (a rental create writes the
+                                        // default 60 - pinned by test_c3_known_gap_a_rental_create_writes_duration_minutes_60) and Filament
+                                        // skips fields inside a hidden Tab/Section. The hours/minutes inputs on the time_slot-only
+                                        // "Cena i czas trwania" tab write into it via $set('duration_minutes') (same state path).
+                                        Forms\Components\Hidden::make('duration_minutes')
+                                            ->default(60),
+
+                                        Forms\Components\Toggle::make('is_active')
+                                            ->label('Aktywna')
+                                            ->default(true)
+                                            ->required(),
+
+                                        Forms\Components\TextInput::make('sort_order')
+                                            ->label('Kolejność sortowania')
+                                            ->required()
+                                            ->numeric()
+                                            ->default(0)
+                                            ->helperText('Niższe wartości = wyżej na liście'),
+                                    ])
+                                    ->columns(2),
+
+                                // Sekcja 2: Zdjęcie wyróżniające
+                                Section::make('Zdjęcie wyróżniające')
+                                    ->schema([
+                                        Forms\Components\FileUpload::make('featured_image')
+                                            ->label('Zdjęcie wyróżniające')
+                                            ->disk('public')
+                                            ->directory('services/featured')
+                                            ->visibility('public')
+                                            ->image()
+                                            ->imageEditor()
+                                            ->imageEditorAspectRatios(['16:9'])
+                                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                                            ->maxSize(6144)
+                                            ->imageResizeMode('cover')
+                                            ->imageResizeTargetWidth('1920')
+                                            ->imageResizeTargetHeight('1080')
+                                            ->imagePreviewHeight('200')
+                                            ->extraAttributes(['class' => 'no-edit-icon'])
+                                            ->helperText('Zalecany format: 16:9, max 6MB'),
+
+                                        Forms\Components\ColorPicker::make('hero_overlay_color')
+                                            ->label('Kolor nakładki hero')
+                                            ->default('#000000'),
+
+                                        Forms\Components\Select::make('hero_overlay_opacity')
+                                            ->label('Przezroczystość nakładki')
                                             ->options([
-                                                'simple' => 'Lista',
-                                                'grid' => 'Siatka 2 kolumny',
+                                                '10' => '10%',
+                                                '20' => '20%',
+                                                '30' => '30%',
+                                                '40' => '40%',
+                                                '50' => '50%',
+                                                '60' => '60%',
+                                                '70' => '70%',
+                                                '80' => '80%',
+                                                '85' => '85%',
+                                                '90' => '90%',
+                                                '95' => '95%',
                                             ])
-                                            ->default('simple'),
+                                            ->default('85')
+                                            ->selectablePlaceholder(false),
                                     ]),
-                            ])
-                            ->collapsible()
-                            ->collapsed()
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj galerie, wideo, przyciski CTA, hero sections i więcej'),
-                    ])
-                    ->collapsed(),
-
-                // Sekcja 5: SEO i Publikacja (collapsed)
-                Section::make('SEO i publikacja')
-                    ->schema([
-                        Forms\Components\TextInput::make('meta_title')
-                            ->label('Meta tytuł')
-                            ->maxLength(60)
-                            ->helperText('Zalecane: do 60 znaków'),
-
-                        Forms\Components\Textarea::make('meta_description')
-                            ->label('Meta opis')
-                            ->rows(3)
-                            ->maxLength(160)
-                            ->helperText('Zalecane: do 160 znaków'),
-
-                        Forms\Components\TextInput::make('area_served')
-                            ->label('Obszar obsługi (Local SEO)')
-                            ->default('Poznań')
-                            ->maxLength(255)
-                            ->helperText('Miasto/region obsługi usługi'),
-
-                        Forms\Components\DateTimePicker::make('published_at')
-                            ->label('Data publikacji')
-                            ->default(now())
-                            ->helperText('Pozostaw puste dla wersji roboczej'),
-                    ])
-                    ->columns(2)
-                    ->collapsed(),
-
-                // Sekcja 6: Conversion Optimization
-                Section::make('Optymalizacja konwersji')
-                    ->description('Social proof, popularność i wskaźniki pilności dla zwiększenia konwersji')
-                    ->schema([
-                        Grid::make(3)
-                            ->schema([
-                                Forms\Components\TextInput::make('average_rating')
-                                    ->label('Średnia ocena')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(5)
-                                    ->step(0.1)
-                                    ->suffix('★')
-                                    ->default(0)
-                                    ->helperText('Ocena 0-5 gwiazdek'),
-
-                                Forms\Components\TextInput::make('total_reviews')
-                                    ->label('Liczba opinii')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->default(0)
-                                    ->helperText('Całkowita liczba opinii'),
-
-                                Forms\Components\Toggle::make('is_popular')
-                                    ->label('Usługa popularna')
-                                    ->helperText('Pokaż badge "Najpopularniejsze"')
-                                    ->default(false),
                             ]),
 
-                        Forms\Components\TextInput::make('booking_count_week')
-                            ->label('Rezerwacje w tym tygodniu')
-                            ->numeric()
-                            ->minValue(0)
-                            ->helperText('Dla wiadomości pilności: "Zarezerwowano X razy w tym tygodniu"')
-                            ->default(0),
+                        // time_slot only (the mirror of the rental tabs below): same condition as its one section, so a
+                        // hidden tab is hidden like a hidden section - its fields are neither validated nor saved.
+                        // A rental's `price` is not editable: the model copies `price_per_day` into it on every save
+                        // (SyncsRentalPriceWithDailyRate). A time_slot's `price` is NOT NULL in the DB, so it is required
+                        // here (stage B) - an emptied field is a validation error, not a QueryException.
+                        Tab::make('Cena i czas trwania')
+                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type')))
+                            ->schema([
+                                Section::make('Cena i czas trwania')
+                                    ->schema([
+                                        Forms\Components\TextInput::make('price')
+                                            ->label('Cena')
+                                            ->required(fn (callable $get): bool => ! self::isRentalType($get('service_type')))
+                                            ->numeric()
+                                            ->default(0.00)
+                                            ->prefix('PLN')
+                                            ->helperText('Podstawowa cena usługi')
+                                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
 
-                        Forms\Components\Repeater::make('features')
-                            ->label('Co zawiera usługa')
-                            ->simple(
-                                Forms\Components\TextInput::make('feature')
-                                    ->label('Cecha')
-                                    ->required()
-                                    ->maxLength(100)
-                            )
-                            ->minItems(0)
-                            ->maxItems(4)
-                            ->helperText('3-4 punkty wyświetlane na karcie usługi z ikonami checkmark')
-                            ->columnSpanFull()
-                            ->defaultItems(0),
-                    ])
-                    ->columns(2)
-                    ->collapsed(),
+                                        Forms\Components\TextInput::make('price_from')
+                                            ->label('Cena "od" (opcjonalnie)')
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->helperText('Jeśli cena jest zmienna, podaj cenę minimalną (np. od 150 PLN)')
+                                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
+
+                                        // Duration inputs (display-only, never dehydrated): they write the Hidden `duration_minutes`
+                                        // that lives in "Podstawowe" (see the note there).
+                                        Grid::make(3)
+                                            ->schema([
+                                                Forms\Components\TextInput::make('duration_days')
+                                                    ->label('Dni')
+                                                    ->numeric()
+                                                    ->minValue(0)
+                                                    ->maxValue(0)
+                                                    ->default(0)
+                                                    ->suffix('dni')
+                                                    ->helperText('Usługi wielodniowe nie są obsługiwane')
+                                                    ->disabled()
+                                                    ->dehydrated(false),
+                                                Forms\Components\TextInput::make('duration_hours')
+                                                    ->label('Godziny')
+                                                    ->numeric()
+                                                    ->minValue(0)
+                                                    ->maxValue(23)
+                                                    ->suffix('godz')
+                                                    ->live(onBlur: true)
+                                                    ->afterStateHydrated(function ($state, $set, $get, $record) {
+                                                        if ($record && $record->duration_minutes) {
+                                                            $set('duration_hours', floor($record->duration_minutes / 60));
+                                                        }
+                                                    })
+                                                    ->afterStateUpdated(function ($state, $set, $get) {
+                                                        $hours = (int) ($state ?? 0);
+                                                        $minutes = (int) ($get('duration_mins') ?? 0);
+                                                        $set('duration_minutes', ($hours * 60) + $minutes);
+                                                    })
+                                                    ->dehydrated(false),
+                                                Forms\Components\TextInput::make('duration_mins')
+                                                    ->label('Minuty')
+                                                    ->numeric()
+                                                    ->minValue(0)
+                                                    ->maxValue(59)
+                                                    ->step(15)
+                                                    ->suffix('min')
+                                                    ->live(onBlur: true)
+                                                    ->afterStateHydrated(function ($state, $set, $get, $record) {
+                                                        if ($record && $record->duration_minutes) {
+                                                            $set('duration_mins', $record->duration_minutes % 60);
+                                                        }
+                                                    })
+                                                    ->afterStateUpdated(function ($state, $set, $get) {
+                                                        $hours = (int) ($get('duration_hours') ?? 0);
+                                                        $minutes = (int) ($state ?? 0);
+                                                        $set('duration_minutes', ($hours * 60) + $minutes);
+                                                    })
+                                                    ->dehydrated(false),
+                                            ])
+                                            ->columnSpanFull()
+                                            ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
+                                    ])
+                                    ->columns(2)
+                                    ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
+                            ]),
+
+                        // Both sections are item_rental only: a tab with no visible section must not render empty.
+                        Tab::make('Cena i magazyn')
+                            ->visible(fn (callable $get): bool => self::isRentalType($get('service_type')))
+                            ->schema([
+                                // Sekcja: Cennik wypożyczenia (item_rental only)
+                                Section::make('Cennik wypożyczenia')
+                                    ->schema([
+                                        // rule(), not minValue(): a native `min` attribute would make the browser block
+                                        // the submit with its own message before the Polish one below is ever shown.
+                                        // "Price on request" may keep 0: the field stays required, the storefront never
+                                        // shows the price and the cart refuses to order the product.
+                                        Forms\Components\TextInput::make('price_per_day')
+                                            ->label('Cena za dzień')
+                                            ->required()
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->rule(fn (callable $get): string => 'min:'.($get('price_on_request') ? 0 : Service::MIN_RATE))
+                                            ->validationMessages([
+                                                'min' => fn (callable $get): string => $get('price_on_request')
+                                                    ? 'Kwota nie może być ujemna.'
+                                                    : 'Wpisz kwotę większą od zera.',
+                                            ]),
+
+                                        Forms\Components\TextInput::make('price_per_hour')
+                                            ->label('Cena za godzinę')
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->rule('min:0')
+                                            ->validationMessages([
+                                                'min' => 'Kwota nie może być ujemna.',
+                                            ]),
+
+                                        Forms\Components\TextInput::make('price_per_week')
+                                            ->label('Cena za tydzień')
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->rule('min:'.Service::MIN_RATE)
+                                            ->validationMessages([
+                                                'min' => 'Wpisz kwotę większą od zera albo zostaw pole puste.',
+                                            ]),
+
+                                        Forms\Components\TextInput::make('price_per_day_long')
+                                            ->label('Cena po przekroczeniu progu')
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->requiredWith('price_threshold_days')
+                                            ->lte('price_per_day')
+                                            ->rule('min:'.Service::MIN_RATE)
+                                            ->validationMessages([
+                                                'min' => 'Wpisz kwotę większą od zera albo wyczyść to pole razem z progiem dni.',
+                                            ])
+                                            ->helperText('Niższa stawka dzienna po przekroczeniu progu dni (wymagane razem z progiem)'),
+
+                                        Forms\Components\TextInput::make('price_threshold_days')
+                                            ->label('Próg dni')
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->maxValue(365)
+                                            ->suffix('dni')
+                                            ->requiredWith('price_per_day_long')
+                                            ->helperText('Po ilu dniach obowiązuje niższa stawka (wymagane razem z ceną)'),
+
+                                        Forms\Components\TextInput::make('deposit_amount')
+                                            ->label('Kaucja')
+                                            ->numeric()
+                                            ->prefix('PLN')
+                                            ->rule('min:0')
+                                            ->validationMessages([
+                                                'min' => 'Kwota nie może być ujemna.',
+                                            ]),
+
+                                        Forms\Components\Toggle::make('price_on_request')
+                                            ->label('Cena do potwierdzenia')
+                                            ->helperText('Ukrywa cenę i wyświetla przycisk "Zapytaj o cenę" zamiast koszyka')
+                                            ->default(false)
+                                            ->columnSpanFull(),
+                                    ])
+                                    ->columns(3)
+                                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
+
+                                // Sekcja: Magazyn (item_rental only)
+                                Section::make('Magazyn i identyfikacja')
+                                    ->schema([
+                                        Forms\Components\TextInput::make('quantity_total')
+                                            ->label('Ilość w magazynie')
+                                            ->required(fn (?Model $record): bool => self::tenantEligibleForDirectQuantityField($record))
+                                            ->numeric()
+                                            ->minValue(1)
+                                            ->default(1)
+                                            // plan-wdrozenia.md Krok 2.5: stays editable — and the
+                                            // ONLY writer of stock — for a tenant with exactly one
+                                            // active location (afterCreate()/afterSave() on the
+                                            // Create/Edit pages route the value into that location's
+                                            // service_location_stocks row via
+                                            // RouteQuantityFieldToPrimaryLocationStock). For any
+                                            // other tenant shape — including THIS record having a
+                                            // stock row orphaned outside the primary location
+                                            // (code-reviewer BLOKER 1: happens when a tenant that
+                                            // used to have two active locations deactivates one,
+                                            // "looking" single-location again while the old split
+                                            // still exists in the DB) — it is disabled AND
+                                            // un-dehydrated (Filament's disabled() already implies
+                                            // saved(false) — 4.11 and 4.17 — so the explicit
+                                            // dehydrated() states the intent in the same condition
+                                            // rather than relying on that implication), so a save can never silently overwrite a
+                                            // deliberately per-location split with the stale
+                                            // aggregate this field would otherwise submit, NOR let
+                                            // quantity_total drift away from
+                                            // SUM(service_location_stocks.quantity) when handle()
+                                            // refuses to route it. Those tenants edit exclusively
+                                            // through LocationStocksRelationManager below.
+                                            ->disabled(fn (?Model $record): bool => ! self::tenantEligibleForDirectQuantityField($record))
+                                            ->dehydrated(fn (?Model $record): bool => self::tenantEligibleForDirectQuantityField($record))
+                                            ->helperText(fn (?Model $record): ?string => self::quantityFieldHelperText($record)),
+
+                                        Forms\Components\Select::make('rental_category_id')
+                                            ->label('Kategoria')
+                                            ->relationship('category', 'name')
+                                            ->searchable()
+                                            ->preload()
+                                            // Another organization's category would put ITS slug into this tenant's public address,
+                                            // and Livewire state can be tampered with. Filament's own `in` check against the
+                                            // (tenant-scoped) options already rejects such an id today; this rule pins the check to the
+                                            // organization explicitly, independent of the ambient scope. No tenant -> -1 -> nothing is valid.
+                                            ->rules([
+                                                fn (): Exists => Rule::exists('rental_categories', 'id')
+                                                    ->where('organization_id', TenantFeature::currentTenant()?->id ?? -1),
+                                            ]),
+
+                                        Forms\Components\TextInput::make('brand')
+                                            ->label('Marka / producent')
+                                            ->maxLength(255),
+                                    ])
+                                    ->columns(3)
+                                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
+                            ]),
+
+                        // The only section is item_rental only (same condition as the section itself).
+                        Tab::make('Specyfikacja')
+                            ->visible(fn (callable $get): bool => self::isRentalType($get('service_type')))
+                            ->schema([
+                                // Sekcja: Specyfikacja techniczna (item_rental only)
+                                Section::make('Specyfikacja techniczna')
+                                    ->schema([
+                                        Forms\Components\Repeater::make('metadata.specs')
+                                            ->label('Parametry techniczne')
+                                            ->schema([
+                                                Forms\Components\TextInput::make('label')
+                                                    ->label('Parametr')
+                                                    ->placeholder('np. Moc')
+                                                    ->maxLength(100),
+                                                Forms\Components\TextInput::make('value')
+                                                    ->label('Wartość')
+                                                    ->placeholder('np. 800')
+                                                    ->maxLength(100),
+                                                Forms\Components\TextInput::make('unit')
+                                                    ->label('Jednostka')
+                                                    ->placeholder('np. W')
+                                                    ->maxLength(20),
+                                                // Stage C: a star per row = "show this parameter with a tick on the product tile".
+                                                // Filament has no star-shaped control: a Toggle whose knob carries a star is the
+                                                // closest native one. The key is stored ONLY when on (`highlight: true`): the toggle
+                                                // submits `false` for every other row, and NormalizesSpecsShape (model, `saving`)
+                                                // drops it, so an untouched product saves byte-identical. Live so that once four are
+                                                // on the others disable; the counter in the section header is client-side.
+                                                Forms\Components\Toggle::make('highlight')
+                                                    ->label(fn (Get $get): string => filled($get('label'))
+                                                        ? 'Pokaż „'.trim((string) $get('label')).'” na kafelku'
+                                                        : 'Pokaż parametr na kafelku')
+                                                    ->onIcon(Heroicon::Star)
+                                                    ->offIcon(Heroicon::OutlinedStar)
+                                                    ->onColor('warning')
+                                                    ->live()
+                                                    ->disabled(fn (Get $get): bool => ! $get('highlight')
+                                                        // `../` = the container one level up = the repeater's own state (all rows)
+                                                        && self::countHighlightedSpecs($get('../')) >= Service::TILE_POINTS_LIMIT),
+                                            ])
+                                            // Stage 3: one compact row per parameter. Column headings sit once above the rows;
+                                            // below Filament's container breakpoint a row stacks and shows per-field labels.
+                                            ->table([
+                                                Forms\Components\Repeater\TableColumn::make('Parametr'),
+                                                Forms\Components\Repeater\TableColumn::make('Wartość'),
+                                                Forms\Components\Repeater\TableColumn::make('Jednostka')->width('9rem'),
+                                                Forms\Components\Repeater\TableColumn::make('Na kafelku')->width('6rem')->alignment(Alignment::Center),
+                                            ])
+                                            ->compact()
+                                            ->reorderable()
+                                            ->addActionLabel('Dodaj parametr')
+                                            ->columnSpanFull()
+                                            ->defaultItems(0)
+                                            ->helperText('Wyświetlane na stronie produktowej jako tabela specyfikacji')
+                                            // A TableColumn has no tooltip, so the explanation sits on the repeater's own hint.
+                                            ->hintIcon(Heroicon::InformationCircle, tooltip: 'Zaznaczone parametry (maks. '.Service::TILE_POINTS_LIMIT.') pokazują się na kafelku produktu: na liście wypożyczalni, w kategoriach i w blokach „Siatka treści”. Gdy nic nie zaznaczysz i nie dodasz punktów, kafelek pokaże pierwsze parametry z tabeli. Tabela na stronie produktu pokazuje zawsze wszystkie parametry.')
+                                            // The ONLY server-side guard for the cap: the disabled toggles are UI.
+                                            ->rules([
+                                                fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                                    if (self::countHighlightedSpecs($value) > Service::TILE_POINTS_LIMIT) {
+                                                        $fail('Na kafelku mogą być maks. '.Service::TILE_POINTS_LIMIT.' parametry. Odznacz jeden, żeby wybrać inny.');
+                                                    }
+                                                },
+                                            ]),
+                                    ])
+                                    // Live counter, no round-trip: `$wire.$get()` reads the already-entangled state (same trick
+                                    // as the "N / 500" counter under `excerpt`). `headerActions()` is itself an `afterHeader()`
+                                    // (Section::setUp), so a bare `afterHeader()` would drop the template action: re-add it.
+                                    ->afterHeader(fn (Section $component): array => [
+                                        Text::make('\'Na kafelku: \' + Object.values($wire.$get(\'data.metadata.specs\') ?? {}).filter((row) => row?.highlight === true).length + \' z '.Service::TILE_POINTS_LIMIT.'\'')
+                                            ->js()
+                                            ->badge(),
+                                        ...$component->getHeaderActions(),
+                                    ])
+                                    ->headerActions([
+                                        Actions\Action::make('loadSpecTemplate')
+                                            ->label('Wstaw z szablonu branżowego')
+                                            ->icon('heroicon-o-clipboard-document-list')
+                                            ->color('gray')
+                                            ->action(function (callable $set) {
+                                                $tenant = \App\Support\TenantFeature::currentTenant();
+                                                $industry = $tenant?->industry;
+                                                if (! $industry) {
+                                                    return;
+                                                }
+                                                $template = $industry->defaultSpecDefinitions();
+                                                $specs = array_map(fn ($def) => [
+                                                    'label' => $def['label'],
+                                                    'value' => '',
+                                                    'unit' => $def['unit'],
+                                                ], $template);
+                                                $set('metadata.specs', $specs);
+                                            })
+                                            ->requiresConfirmation()
+                                            ->modalHeading('Wstawić szablon specyfikacji?')
+                                            ->modalDescription('Obecne parametry zostaną zastąpione szablonem branżowym. Uzupełnij wartości po wstawieniu.'),
+                                    ])
+                                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
+
+                                // `features` for a rental: the tile fills its ✓ points from the starred rows above, then these.
+                                // A time_slot keeps the same field in "Treść" as "Co zawiera usługa" (same column, same rules;
+                                // only one of the two sections is visible at a time, so exactly one is dehydrated).
+                                Section::make('Dodatkowe punkty na kafelku')
+                                    ->description('Dla cech, które nie są parametrem, np. „Cicha praca”. Kafelek dobiera je po wyróżnionych parametrach, razem maks. '.Service::TILE_POINTS_LIMIT.'. Punkt, który powtarza parametr z tabeli („Nazwa: wartość” o tej samej nazwie), nie pokaże się — zamiast tego oznacz ten parametr gwiazdką.')
+                                    ->schema([self::featuresRepeater('Dodatkowe punkty na kafelku')])
+                                    ->visible(fn (callable $get): bool => self::isRentalType($get('service_type'))),
+                            ]),
+
+                        Tab::make('Treść')
+                            ->schema([
+                                // Krótki opis. As with `body` below, the heading names the field, so its label is hidden
+                                // visually (kept for screen readers). The "N / 500" counter is client-side only: `$wire.$get()`
+                                // reads the already-entangled state, so typing causes no server round-trip (Filament 4.17 has
+                                // no built-in counter for a Textarea). JS length counts code points, like PHP's mb_strlen.
+                                Section::make('Krótki opis')
+                                    ->description('W Google, gdy nie ma meta opisu. Na kafelku produktu do wypożyczenia widać go, gdy nie ma parametrów ani dodatkowych punktów.')
+                                    ->schema([
+                                        Forms\Components\Textarea::make('excerpt')
+                                            ->label('Krótki opis')
+                                            ->hiddenLabel()
+                                            ->maxLength(self::EXCERPT_MAX_LENGTH)
+                                            ->rows(3)
+                                            ->belowContent(
+                                                Text::make('[...String($wire.$get(\'data.excerpt\') ?? \'\')].length + \' / '.self::EXCERPT_MAX_LENGTH.'\'')
+                                                    ->js()
+                                                    ->size(TextSize::Small),
+                                            )
+                                            ->columnSpanFull(),
+                                    ]),
+
+                                // Sekcja 3: Opis produktu. The heading already names the field, so its label is hidden
+                                // visually (kept for screen readers) and the helper text - which said the same as the
+                                // section description - is gone.
+                                Section::make('Opis produktu')
+                                    ->description('Główny tekst strony produktu. Zdjęcia i galerie dodajesz jako sekcje poniżej.')
+                                    ->schema([
+                                        Forms\Components\RichEditor::make('body')
+                                            ->label('Opis produktu')
+                                            ->hiddenLabel()
+                                            ->toolbarButtons([
+                                                'bold', 'italic', 'underline',
+                                                'link', 'bulletList', 'orderedList',
+                                                'h2', 'h3', 'blockquote',
+                                            ])
+                                            ->columnSpanFull()
+                                            ->extraInputAttributes(['style' => 'min-height: 30rem;']),
+                                    ]),
+
+                                // Sekcja 4: Dodatkowe sekcje. NOT collapsed - inside a tab collapsing only hides content.
+                                // The heading carries the section count, so it changes with the state: the key is therefore
+                                // fixed (Section derives its default key from the heading).
+                                Section::make(fn (callable $get): string => 'Dodatkowe sekcje ('.self::countBlocks($get('content')).')')
+                                    ->key('advanced-blocks-section', isInheritable: false)
+                                    ->description('Wyświetlane pod opisem, w tej kolejności. Zapisują się razem z opisem.')
+                                    ->schema([
+                                        \App\Filament\Support\LinkWarning::component(),
+
+                                        SectionBuilder::make('content')
+                                            ->editor(SectionEditor::Product)
+                                            ->label('Dodatkowe sekcje')
+                                            ->hiddenLabel()
+                                            ->blocks([
+                                                ...BuilderBlocks::allBlocks('services'),
+                                                Forms\Components\Builder\Block::make('service_features')
+                                                    ->label(Terminology::forCurrentTenant()->featuresBlockLabel())
+                                                    ->icon('heroicon-o-check-badge')
+                                                    ->schema([
+                                                        Forms\Components\Placeholder::make('info')
+                                                            ->content(Terminology::forCurrentTenant()->featuresBlockInfo()),
+
+                                                        Forms\Components\TextInput::make('heading')
+                                                            ->label('Nagłówek')
+                                                            ->default(Terminology::forCurrentTenant()->featuresHeading()),
+
+                                                        Forms\Components\Select::make('layout')
+                                                            ->label('Układ')
+                                                            ->options([
+                                                                'simple' => 'Lista',
+                                                                'grid' => 'Siatka 2 kolumny',
+                                                            ])
+                                                            ->default('simple'),
+                                                    ]),
+                                            ])
+                                            // The section heading shows the count: re-render the whole form after
+                                            // add / delete / move, not just this list.
+                                            ->partiallyRenderAfterActionsCalled(false)
+                                            ->columnSpanFull(),
+                                    ]),
+
+                                // Moved from "Optymalizacja konwersji". Time slots only since stage C: a rental edits the same
+                                // `features` column in "Specyfikacja" ("Dodatkowe punkty na kafelku"). The section description
+                                // replaces the old helper text, so that is dropped and the label is hidden visually like `body`'s.
+                                Section::make('Co zawiera usługa')
+                                    ->description('Na kafelku produktu pokazują się po czasie trwania, razem z nim maks. '.Service::TILE_POINTS_LIMIT.' wiersze.')
+                                    ->schema([self::featuresRepeater('Co zawiera usługa')])
+                                    ->visible(fn (callable $get): bool => ! self::isRentalType($get('service_type'))),
+                            ]),
+
+                        Tab::make('SEO i konwersja')
+                            ->schema([
+                                // Sekcja 5: SEO i Publikacja (collapsed)
+                                Section::make('SEO i publikacja')
+                                    ->schema([
+                                        Forms\Components\TextInput::make('meta_title')
+                                            ->label('Meta tytuł')
+                                            ->maxLength(60)
+                                            ->helperText('Zalecane: do 60 znaków'),
+
+                                        Forms\Components\Textarea::make('meta_description')
+                                            ->label('Meta opis')
+                                            ->rows(3)
+                                            ->maxLength(160)
+                                            ->helperText('Zalecane: do 160 znaków'),
+
+                                        Forms\Components\TextInput::make('area_served')
+                                            ->label('Obszar obsługi (Local SEO)')
+                                            ->maxLength(255)
+                                            ->helperText('Miasto/region; zostaw puste, aby użyć miast Twoich oddziałów'),
+
+                                        Forms\Components\DateTimePicker::make('published_at')
+                                            ->label('Data publikacji')
+                                            ->default(now())
+                                            ->helperText('Pozostaw puste dla wersji roboczej'),
+                                    ])
+                                    ->columns(2)
+                                    ->collapsed(),
+
+                                // Sekcja 6: Wyróżnienie na liście. Oceny i liczniki rezerwacji nie są
+                                // wpisywane ręcznie (kolumny zostają w bazie, formularz ich nie dotyka).
+                                Section::make('Wyróżnienie na liście')
+                                    ->description('Ręczny wybór sprzedawcy: plakietka na kafelku produktu')
+                                    ->schema([
+                                        Forms\Components\Toggle::make('is_popular')
+                                            ->label('Polecane')
+                                            ->helperText('Pokaż plakietkę „Polecane" na kafelku i pozwól wybrać produkt w sekcjach „tylko polecane"')
+                                            ->default(false),
+                                    ]),
+                            ]),
+                    ]),
             ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            // The "Podgląd" action's address contains the category slug (Service::publicUrl()).
+            ->modifyQueryUsing(fn ($query) => $query->with('category'))
             ->columns([
                 Tables\Columns\TextColumn::make('name')
-                    ->label('Nazwa usługi')
+                    ->label(Terminology::forCurrentTenant()->nameLabel())
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
@@ -641,7 +765,7 @@ class ServiceResource extends BaseResource
                 Actions\Action::make('preview')
                     ->label('Podgląd')
                     ->icon('heroicon-o-eye')
-                    ->url(fn (Service $record) => route('service.show', $record))
+                    ->url(fn (Service $record) => $record->publicUrl())
                     ->openUrlInNewTab()
                     ->visible(fn (Service $record) => $record->service_type === ServiceType::ItemRental
                         ? $record->is_active
@@ -723,6 +847,61 @@ class ServiceResource extends BaseResource
         }
 
         return 'Więcej niż jeden aktywny oddział, albo istnieje stan magazynowy na innym oddziale — ustaw ilości w zakładce "Stany magazynowe" poniżej.';
+    }
+
+    /** Number of blocks in the `content` Builder state, for the "Zaawansowane bloki (N)" heading. */
+    private static function countBlocks(mixed $state): int
+    {
+        return is_array($state) ? count($state) : 0;
+    }
+
+    /** How many rows of the `metadata.specs` repeater state are starred (`highlight` on). */
+    private static function countHighlightedSpecs(mixed $rows): int
+    {
+        if (! is_array($rows)) {
+            return 0;
+        }
+
+        return count(array_filter(
+            $rows,
+            fn (mixed $row): bool => is_array($row) && filter_var($row['highlight'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        ));
+    }
+
+    /**
+     * The `features` repeater. Built here because it exists twice in the form - "Specyfikacja" for a rental,
+     * "Treść" for a time slot - with the same rules; the heading above it names the field, so its own label
+     * is hidden visually (kept for screen readers).
+     */
+    private static function featuresRepeater(string $label): Forms\Components\Repeater
+    {
+        return Forms\Components\Repeater::make('features')
+            ->label($label)
+            ->hiddenLabel()
+            // Both copies hydrate (hidden components included) from the SAME `data.features`. A Repeater's own hook
+            // wraps every stored string into an item row, so the second copy would wrap the first one's rows again
+            // - `[['feature' => ['feature' => 'x']]]` - and an untouched save would write rows instead of strings.
+            // Stored `features` holds strings (a list, or a dict with gaps like {"0":"a","2":"b"}); item rows are arrays.
+            // So the state is already hydrated only when it is non-empty and EVERY value is an array - not "is not a list".
+            ->afterStateHydrated(static function (Forms\Components\Repeater $component): void {
+                $state = $component->getRawState();
+
+                if (is_array($state) && $state !== [] && collect($state)->every(fn (mixed $value): bool => is_array($value))) {
+                    return;
+                }
+
+                $component->hydrateItems();
+            })
+            ->simple(
+                Forms\Components\TextInput::make('feature')
+                    ->label('Cecha')
+                    ->required()
+                    ->maxLength(100)
+            )
+            ->minItems(0)
+            ->maxItems(Service::TILE_POINTS_LIMIT)
+            ->columnSpanFull()
+            ->defaultItems(0);
     }
 
     private static function isRentalType(mixed $value): bool

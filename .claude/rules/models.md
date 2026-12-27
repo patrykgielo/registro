@@ -491,10 +491,11 @@ ServiceType::TimeSlot->isTimeSlot()   // true
 'service_type'           // ServiceType enum (default: time_slot)
 'rental_category_id'     // FK do rental_categories (nullable)
 'quantity_total'         // Ilość w magazynie
-'price_per_day'          // Stawka dzienna
+'price_per_day'          // Stawka dzienna, > 0 (0 tylko przy price_on_request)
 'price_per_hour'         // Stawka godzinowa (nullable)
-'price_per_week'         // Stawka tygodniowa (nullable)
-'price_per_day_long'     // Stawka po przekroczeniu progu (nullable)
+'price_per_week'         // Stawka tygodniowa (nullable) — czytaj przez weeklyRate()
+'price_per_day_long'     // Stawka po przekroczeniu progu (nullable) — czytaj przez longDailyRate()
+// NIGDY `if ($service->price_per_week)` ani `price_per_day_long`: cast decimal:2 daje "0.00", a to w PHP prawda (darmowy wynajem, 2026-12)
 'price_threshold_days'   // Próg dni dla niższej ceny (nullable)
 'price_on_request'       // boolean default false — ukrywa cenę, pokazuje inquiry form
 'deposit_amount'         // Kaucja (nullable)
@@ -507,6 +508,9 @@ ServiceType::TimeSlot->isTimeSlot()   // true
 // Service uses: HasRentalBehavior + HasTimeSlotBehavior
 // HasRentalBehavior: zeruje price_on_request=false na creating/updating gdy service_type !== ItemRental
 // HasTimeSlotBehavior: marker trait dla time_slot logiki
+// Service::isOrderableOnline(): JEDYNA reguła "czy klient może to zamówić" (wypożyczenie, aktywne, bez
+// price_on_request, cena > 0). Ukryty przycisk na stronie nie chroni: każde wejście do koszyka i zamówienia musi ją sprawdzić
+// (przedłużenia wynajmu jeszcze jej nie używają).
 
 // price_on_request — tylko dla item_rental
 // Gdy true: ukrywa cenę i koszyk, pokazuje "Zapytaj o cenę" CTA + modal
@@ -846,3 +850,41 @@ obcięcie danych).
 **Dodając trait do istniejącego modelu:** sprawdź `SELECT COUNT(*) WHERE organization_id IS NULL`,
 znajdź wszystkie miejsca `::create()`, i dopisz migrację backfill. Kolumna w migracji ≠ kolumna
 wypełniana.
+
+## Surowe podzapytania nie dziedziczą scope'u tenanta (Faza 1 oferty, 2026-12-20)
+
+`DB::table('orders')` / `leftJoinSub(DB::table(...))` / `whereRaw('EXISTS (SELECT … FROM tabela …)')` **omijają**
+`BelongsToOrganization` — a poza HTTP (konsola, kolejka) nie działa on także na modelach. Każde takie
+podzapytanie niesie własne `organization_id = :org`. Wzorzec: `ServiceGridQuery::joinPopularity()` (zamówienia
+i rezerwacje), `ContentGridDiagnostics::promotionHints()`. Tabela pośrednia bez `organization_id`
+(`promotion_service`) jest bezpieczna tylko dzięki warunkom po obu stronach (`promotions.organization_id` ORAZ
+`services.organization_id`) i walidacji formularza; test integralności wstawia cross-tenant wiersz surowym SQL.
+
+## `MenuItem` i wskazanie `LinkRef` (Faza 2 oferty, 2026-12-20)
+
+`MenuItem` (`menu_items`: `location` = `header` | `footer` (drzewo na miejsce; `MenuLocation::BOTH` tylko dla `pages.menu_location`),
+`parent_id` (maks. 2 poziomy), `kind` = `MenuItemKind`, `label`, `url`, `url_ref`, `position`, `is_active`) to JEDYNE źródło menu
+sklepu (od 2026-12-21: strony nie są już scalane). Pisze do niego wyłącznie `App\Support\Cms\MenuTree` (zapis wsadowy, jedna
+transakcja, rewizja przeciw nadpisaniu cudzej zmiany) i `PageMenuSync` (flaga `Page.show_in_menu` dopisuje/zdejmuje pozycję strony;
+po zapisie drzewa flagi stron są wyrównywane do drzewa). `location`/`parent_id`/`position`/`organization_id` wynikają z miejsca w
+szkicu, nigdy z danych węzła. Hak `Page` rozróżnia `created` od `saved` (`wasRecentlyCreated` zostaje `true` na instancji przy
+kolejnych zapisach). `url_ref` = `{type, id}` (`App\Support\Cms\LinkRef`: `page`, `catalogue`,
+`rental_category`, `product`, `promotion`) rozwiązywane przy renderze przez `LinkResolver` — cel usunięty/ukryty/obcy =
+element NIE renderuje się, nigdy `#` i nigdy 500. Brak FK do celu (polimorficzny). Zapytania `LinkResolver`,
+`LinkTargetSearch`, `NavigationService` (pozycje menu) i komendy `cms:relativize-links` mają **jawny
+`organization_id` + `withoutGlobalScope('organization')`** — scope modelu nie działa w konsoli/kolejce. Na MySQL kolumna
+JSON zwraca klucze w innej kolejności niż zapisano (`id` przed `type`): asercje na tablicy ze wskazaniem = `assertEquals`.
+Opis: `app/docs/features/oferta-na-stronie/linki-i-menu.md`.
+
+## `Service::publicUrl()` — jedyny budowniczy adresu pozycji (oferta, faza 3, 2026-12-22)
+
+**Problem:** adres produktu budowany `route('service.show', …)` w 9 miejscach; po zmianie adresu produktów wypożyczalni (zawiera
+slug kategorii) każde z nich trzeba było znaleźć ręcznie. **Rozwiązanie:** `$service->publicUrl($absolute = true)` decyduje po
+`service_type` pozycji (nie po `booking_type` tenanta). **Zapobieganie:** nowy link do produktu = `publicUrl()`; lista kafelków/linków
+= `->with('category')` (poza `LinkResolver`/mapą strony, gdzie scope tenanta jest wyłączony jawnie — i wtedy **z jawnym**
+`->where('rental_categories.organization_id', $org->id)`: `with(['category' => fn ($q) => $q->withoutGlobalScope('organization')->where(...)])`).
+Kategoria obcej organizacji nigdy nie trafia do adresu: `Service` odrzuca ją przy zapisie (`creating` i `updating`), a przy odczycie
+`publicCategory()` traktuje ją jak brak kategorii (wiersz sprzed strażnika). Mapa strony jest cache'owana per tenant — `SitemapCacheObserver`
+na `Service`/`RentalCategory` czyści ją przy zmianie sluga / `is_active` / `published_at` / `rental_category_id`. Zmiana `rental_category_id` albo sluga kategorii zmienia
+adres → `LinkTargetObserver` czyści cache menu (obie kolumny są obserwowane). Slug kategorii `produkt` jest zarezerwowany
+(`RentalCategory::storableSlug()`, bez rozróżniania wielkości liter, przy tworzeniu i przy zmianie sluga; istniejących wierszy nie migruje).

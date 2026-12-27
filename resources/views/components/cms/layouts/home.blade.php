@@ -11,28 +11,9 @@
 ])
 
 <main id="main-content">
-{{-- Full-width sections, no container --}}
+{{-- Full-width sections, no container: the narrow blocks bring their own --}}
 @if($model->content)
-    @foreach($model->content as $block)
-        @if($block['type'] === 'hero')
-            <x-content-blocks.hero :data="$block['data']" />
-
-        @elseif($block['type'] === 'content_grid')
-            <x-content-blocks.content-grid :data="$block['data']" />
-
-        @elseif($block['type'] === 'feature_list')
-            <x-content-blocks.feature-list :data="$block['data']" />
-
-        @elseif($block['type'] === 'cta_banner')
-            <x-content-blocks.cta-banner :data="$block['data']" />
-
-        @elseif($block['type'] === 'text_block')
-            <x-content-blocks.text-block :data="$block['data']" />
-
-        @elseif($block['type'] === 'custom_html')
-            <x-content-blocks.custom-html :data="$block['data']" />
-        @endif
-    @endforeach
+    <x-cms.partials.builder-blocks :blocks="$model->content" contained />
 @endif
 
 {{-- Body content (if exists) in container --}}

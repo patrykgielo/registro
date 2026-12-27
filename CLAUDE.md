@@ -16,7 +16,7 @@
 ## Rules System
 
 **BEFORE starting ANY work:** Read `.claude/rules/_INDEX.md` (TIER map + `paths` triggers).
-Hooks that enforce this: `.claude/settings.local.json` (gitignored — recovery JSON in `claude-code-config.md`).
+Hooks that enforce this: `.claude/settings.json` (committed; on Windows they forward into WSL — see `claude-code-config.md`).
 
 **Self-Learning Rules:**
 - DOCUMENT every resolved error immediately (rules/docs)
@@ -31,7 +31,7 @@ Stack is in `composer.json` / `package.json`; services in `docker compose config
 
 **Local:** https://registro.local:8444
 
-**Note:** CI/CD workflows are disabled (workflow_dispatch only). **UAT is live** — `srv1342834.hstgr.cloud`, app domain `registrolabs.com`. PreProd (`registroapps.com`) is a machine not yet bought. See `app/docs/deployment/instalacja-tenanta-od-zera.md`.
+**Note:** `test.yml` runs on every PR into `develop`; every other workflow is `workflow_dispatch` only (nothing deploys by itself). **UAT is live** — `srv1342834.hstgr.cloud`, app domain `registrolabs.com`. PreProd (`registroapps.com`) is a machine not yet bought. See `app/docs/deployment/instalacja-tenanta-od-zera.md`.
 
 ---
 
@@ -99,6 +99,10 @@ Nie wstawiaj tam **identyfikatorów ani linków do ClickUpa** — to tracker wew
 ## Quick Commands
 
 ```bash
+# Start lokalnego stosu po restarcie Windows (PowerShell; szczegóły: app/docs/guides/lokalny-start-wsl.md):
+#   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "\\wsl.localhost\Ubuntu-24.04\var\www\projects\registro\app\scripts\local\start-wsl.ps1"
+# Z terminala WSL: bash scripts/local/up.sh   (--status = tylko raport). Nigdy nie startuje `node`.
+
 # OBOWIĄZKOWE po każdej zmianie Blade/CSS/JS — bez wyjątków!
 docker compose exec -T app npm run build
 # Jeśli po build nadal są stare style → plik public/hot blokuje → usuń go:
@@ -106,6 +110,11 @@ docker compose exec -T app rm -f public/hot
 
 # Tests (in Docker — .env.testing forces SQLite)
 docker compose exec -T app ./vendor/bin/pint --test && docker compose exec -T app php artisan test
+
+# Szybko — bez grupy `slow` (formularz produktu, panel, import katalogu); domyślny zakres bramki SubagentStop:
+docker compose exec -T app php artisan test --parallel --exclude-group=slow
+# Pełny zestaw równolegle (~5 min) — gdy zmieniasz formularz produktu / zasoby Filament / import katalogu:
+docker compose exec -T app php artisan test --parallel
 ```
 
 ---

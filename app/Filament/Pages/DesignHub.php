@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Filament\Traits\HasGroupedSettings;
+use App\Filament\Traits\ValidatesLogoUploads;
+use App\Support\Media\LogoUploadStorer;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
-use enshrined\svgSanitize\Sanitizer;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
@@ -20,7 +21,6 @@ use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
@@ -39,6 +39,7 @@ class DesignHub extends Page implements HasForms
 {
     use HasGroupedSettings;
     use InteractsWithForms;
+    use ValidatesLogoUploads;
 
     /**
      * Navigation icon.
@@ -168,10 +169,10 @@ class DesignHub extends Page implements HasForms
                     ->visibility('public')
                     ->image()
                     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                    ->maxSize(1024)
+                    ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                     ->imagePreviewHeight('80')
-                    ->helperText('Logo dla nagłówka strony. SVG, PNG, WebP lub JPEG, max 1MB.')
-                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => $this->processLogoUpload($file)),
+                    ->helperText('Logo dla nagłówka strony. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => $this->processLogoUpload($file, $component->getStatePath())),
 
                 FileUpload::make('appearance.footer_logo')
                     ->label('Logo stopki')
@@ -180,10 +181,10 @@ class DesignHub extends Page implements HasForms
                     ->visibility('public')
                     ->image()
                     ->acceptedFileTypes(['image/svg+xml', 'image/png', 'image/webp', 'image/jpeg'])
-                    ->maxSize(1024)
+                    ->maxSize(LogoUploadStorer::MAX_KILOBYTES)
                     ->imagePreviewHeight('80')
-                    ->helperText('Logo dla stopki strony. SVG, PNG, WebP lub JPEG, max 1MB.')
-                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file) => $this->processLogoUpload($file)),
+                    ->helperText('Logo dla stopki strony. SVG, PNG, WebP lub JPEG, max '.LogoUploadStorer::maxSizeLabel().'.')
+                    ->saveUploadedFileUsing(fn (TemporaryUploadedFile $file, FileUpload $component): string => $this->processLogoUpload($file, $component->getStatePath())),
 
                 TextInput::make('appearance.logo_alt')
                     ->label('Tekst alternatywny logo')
@@ -287,6 +288,8 @@ class DesignHub extends Page implements HasForms
      */
     public function saveBrandIdentitySettings(): void
     {
+        // Before saveSettingsGroup() stores any pending upload: a bad logo must not leave the other one stored.
+        $this->assertLogoUploadsAcceptable();
         $this->saveSettingsGroup('appearance');
         $this->saveSettingsGroup('design');
     }
@@ -320,56 +323,12 @@ class DesignHub extends Page implements HasForms
     // ========================================================================
 
     /**
-     * Process and store a logo upload with magic bytes validation and SVG sanitization.
+     * Store a logo upload: signature check -> store -> SVG sanitisation, all in {@see LogoUploadStorer}.
      *
-     * Follows the same pattern as SystemSettings::appearanceTab() (see filament-settings-pages.md).
+     * The seam stays here because the DesignHub tests drive it by reflection with one argument.
      */
-    private function processLogoUpload(TemporaryUploadedFile $file): string
+    private function processLogoUpload(TemporaryUploadedFile $file, string $statePath = 'data.appearance.header_logo'): string
     {
-        $mimeType = $file->getMimeType();
-
-        // Validate magic bytes for raster images
-        if ($mimeType !== 'image/svg+xml') {
-            $magicBytes = file_get_contents($file->getRealPath(), false, null, 0, 8);
-            $validSignatures = [
-                "\x89PNG\x0D\x0A\x1A\x0A", // PNG
-                'RIFF',                     // WebP
-                "\xFF\xD8\xFF",             // JPEG
-            ];
-
-            $isValid = false;
-            foreach ($validSignatures as $signature) {
-                if (str_starts_with($magicBytes, $signature)) {
-                    $isValid = true;
-                    break;
-                }
-            }
-
-            if (! $isValid) {
-                throw new \Exception('Invalid image format');
-            }
-        }
-
-        // Store file
-        $path = $file->storePublicly('settings/logos', 'public');
-
-        // Sanitize SVG to prevent XSS
-        if ($mimeType === 'image/svg+xml') {
-            $storage = Storage::disk('public');
-            $content = $storage->get($path);
-
-            $sanitizer = new Sanitizer;
-            $sanitizer->removeRemoteReferences(true);
-            $cleanSvg = $sanitizer->sanitize($content);
-
-            if ($cleanSvg === false) {
-                $storage->delete($path);
-                throw new \Exception('SVG contains dangerous content');
-            }
-
-            $storage->put($path, $cleanSvg);
-        }
-
-        return $path;
+        return app(LogoUploadStorer::class)->store($file, $statePath);
     }
 }

@@ -5,7 +5,7 @@ Complete implementation of dedicated SEO-friendly service pages with CMS functio
 ## Overview
 
 Service Pages extend the basic `services` table with full CMS capabilities, allowing each service to have:
-- Dedicated public-facing page at `/uslugi/{slug}`
+- Dedicated public-facing page at `/uslugi/{slug}` (time-slot services; rental items live under `/wypozyczalnia/{category}/{product}` since offer phase 3 — `Service::publicUrl()`)
 - Rich content editing (RichEditor + Builder blocks)
 - SEO optimization (meta tags, Schema.org structured data)
 - Publishing workflow (draft, scheduled, published)
@@ -47,7 +47,7 @@ app/
 ├── Http/Controllers/
 │   └── ServiceController.php            # Public show() + Schema.org generation
 ├── Filament/Resources/
-│   └── ServiceResource.php              # Admin CRUD with 4 sections
+│   └── ServiceResource.php              # Admin CRUD, product form in tabs
 resources/views/
 ├── services/
 │   ├── index.blade.php                  # Service listing page
@@ -201,18 +201,18 @@ private function buildServiceSchema(Service $service): string
             ],
         ],
         'serviceType' => 'Car Detailing',
-        'url' => route('service.show', $service),
+        'url' => $service->publicUrl(),
     ];
 
-    // Add offers with price
-    if ($service->price) {
+    // Add offers only for a positive price (0 = "no price", not "free"), never for price_on_request - see the Filament section
+    if ((float) $service->price > 0 && ! $service->price_on_request) {
         $schema['offers'] = [
             '@type' => 'Offer',
             'price' => $service->price,
             'priceCurrency' => 'PLN',
         ];
 
-        if ($service->price_from) {
+        if ((float) $service->price_from > 0) {
             $schema['offers']['priceSpecification'] = [
                 '@type' => 'UnitPriceSpecification',
                 'minPrice' => $service->price_from,
@@ -248,6 +248,11 @@ Route::get('/uslugi', [ServiceController::class, 'index'])->name('services.index
 Route::get('/uslugi/{service:slug}', [ServiceController::class, 'show'])->name('service.show');
 ```
 
+> Since offer phase 3 this route serves **time-slot services only**: a rental item lives at
+> `/wypozyczalnia/{category}/{product}` (`rental.product`) or `/wypozyczalnia/produkt/{product}`
+> (`rental.product.uncategorised`). Never build either address with `route(...)`: call
+> `$service->publicUrl()` (it picks the right one per item). See `app/docs/features/oferta-na-stronie/faza-3-terminologia.md`.
+
 **URL Examples**:
 - `/uslugi` - List all published services
 - `/uslugi/mycie-podstawowe` - Single service page
@@ -260,53 +265,28 @@ Route::get('/uslugi/{service:slug}', [ServiceController::class, 'show'])->name('
 
 ## Admin Panel Usage
 
-### Filament Resource: 4 Sections
+### Filament Resource: product form in tabs
 
 **File**: `app/Filament/Resources/ServiceResource.php`
 
-The admin form is divided into 4 collapsible sections following Pages/Posts pattern:
+The form is one `Tabs` component (the active tab is kept in the query string, `?tab=`). A tab that does not apply to
+the product type is hidden, and Filament neither validates nor saves the fields of a hidden tab.
 
-#### 1. Podstawowe Informacje (Basic Information)
+| Tab | Shown for | Sections and fields |
+|-----|-----------|---------------------|
+| Podstawowe | all | **Podstawowe informacje**: type (fixed after creation), name, slug, icon, active, sort order. **Zdjęcie wyróżniające**: image, overlay colour and opacity |
+| Cena i czas trwania | time slot only | **Cena i czas trwania**: Cena (`price`), Cena "od" (`price_from`), duration (hours + minutes) |
+| Cena i magazyn | rental only | **Cennik wypożyczenia**, **Magazyn i identyfikacja** |
+| Specyfikacja | rental only | **Specyfikacja techniczna** (parameter / value / unit table, plus a star column "Na kafelku" and a live "Na kafelku: N z 4" counter in the section header), **Dodatkowe punkty na kafelku** (`features`) |
+| Treść | all | **Krótki opis** (`excerpt`, max 500 chars, with a client-side "N / 500" counter), **Opis produktu** (`body`), **Zaawansowane bloki** (Builder), **Co zawiera usługa** (`features`, time slots only: up to 4 points shown as "✓" items on the product tile) |
+| SEO i konwersja | all | **SEO i publikacja** (meta title/description, area served, publication date), **Optymalizacja konwersji** (rating, review count, popular badge, weekly bookings) |
 
-- **Name**: Auto-generates slug on blur
-- **Slug**: Editable, unique constraint
-- **Excerpt**: Short summary (max 500 chars)
-- **Duration**: Hours + Minutes inputs
-- **Price**: Numeric with PLN prefix
-- **Price From**: Optional "Od X PLN" display
-- **Area Served**: Local SEO field (e.g., "Poznań")
-- **Active**: Toggle visibility
-- **Sort Order**: Display order
-
-#### 2. Treść Strony (Page Content)
-
-- **Body**: RichEditor with toolbar (bold, italic, headings, lists, links, blockquote)
-- 90% of content goes here
-- XSS protection via HTMLPurifier
-
-#### 3. Zaawansowane Bloki Treści (Advanced Content Blocks)
-
-**Collapsed by default** - Builder with 7 block types:
-
-1. **Image**: Upload, alt text, caption, size (small/medium/large/full)
-2. **Gallery**: Multiple images, grid columns (2/3/4)
-3. **Video**: YouTube/Vimeo embed URL, caption
-4. **CTA**: Heading, description, button text/URL, style (primary/secondary/accent)
-5. **Two Columns**: Left/right RichEditor columns
-6. **Three Columns**: Three RichEditor columns
-7. **Quote**: Quote text, author, author title
-
-#### 4. SEO i Publikacja (SEO & Publishing)
-
-**Collapsed by default**:
-
-- **Featured Image**: Upload with preview (200px height)
-- **Meta Title**: Max 60 chars (fallback to `name`)
-- **Meta Description**: Max 160 chars (fallback to `excerpt`)
-- **Published At**: DateTime picker
-  - `NULL` = Draft (not visible on frontend)
-  - Future date = Scheduled (not visible until date)
-  - Past date = Published (visible on frontend)
+- **Product tile "✓" points** (`x-product-card`, `App\Support\Storefront\ProductCardData`): at most 4 in all. For a rental, the spec rows starred in "Specyfikacja" come first, printed "Label: value unit" (unit left out when empty), then the `features` strings (blank ones skipped); a `features` line that repeats the label of a filled-in parameter is skipped. With nothing chosen the tile shows the first 2 or 3 parameters (by tile style), and with no parameters at all the short description. A time slot shows its duration, then `features`. A star is stored on the row as `highlight: true` (a row that is not starred has no such key); at most 4 rows can be starred (server-side validation, the other stars disable once four are on). A rental's `features` are edited in "Specyfikacja" as "Dodatkowe punkty na kafelku", a time slot's in "Treść" as "Co zawiera usługa" — same column, same rules (max 4, each max 100 characters). The product page's specification table always lists every parameter; the stars do not affect it.
+- A rental's `price` is not edited in the form (the field is hidden). Since 2026-11-21 (stage B) the model copies `price_per_day` into it on every save of an item rental (`SyncsRentalPriceWithDailyRate`: panel, import, seeders, console); with no daily rate the stored value is left as it is (`0.00` on create). A time slot's `price` is a required field (an empty value is a validation error) and is never touched by that sync.
+- **JSON-LD `offers`** (`ServiceController::buildServiceSchema`): emitted only when `price` is **greater than 0 and the product is not "price on request"**. A price of `0` means "no price", not "free" (owner decision 2026-11-22), for both types. A price-on-request product, or one priced `0`, gets no `offers` node at all — Google reads a numeric price literally (`0` = free) and an Offer without `price` is invalid, so the safe form is no Offer. The Product/Service node itself stays.
+- **Block types** in "Zaawansowane bloki": image, gallery, video, CTA, columns, quote, and more (see `BuilderBlocks`).
+- **Published At**: `NULL` = draft (not visible on frontend); future date = scheduled; past date = published.
+- **Meta Title** falls back to `name`, **Meta Description** to `excerpt`.
 
 ### Admin Features
 
@@ -315,7 +295,7 @@ The admin form is divided into 4 collapsible sections following Pages/Posts patt
 Tables\Actions\Action::make('preview')
     ->label('Podgląd')
     ->icon('heroicon-o-eye')
-    ->url(fn ($record) => route('service.show', $record->slug))
+    ->url(fn ($record) => $record->publicUrl())
     ->openUrlInNewTab()
     ->visible(fn ($record) => $record->published_at?->isPast()),
 ```
@@ -404,7 +384,7 @@ Uses `mews/purifier` package to sanitize HTML content.
 **Note**: Homepage uses CMS system via `pages.show` view with `content-grid` blocks.
 Service cards are rendered via `components/content-blocks/content-grid.blade.php`.
 
-**Service Card Component**: `components/ios/service-card.blade.php`
+**Product tile**: `x-product-grid` + `x-product-card` in four styles (`app/docs/features/oferta-na-stronie/faza-5-karta-produktu.md`)
 
 **Service Card Features** (v0.3.0+):
 
@@ -425,7 +405,7 @@ Service cards are rendered via `components/content-blocks/content-grid.blade.php
 @endelse
 
 <!-- AFTER (v0.3.0+) -->
-<a href="{{ route('service.show', $service) }}" class="btn btn-secondary">
+<a href="{{ $service->publicUrl() }}" class="btn btn-secondary">
     <svg><!-- eye icon --></svg>
     Zobacz Szczegóły
 </a>
@@ -502,7 +482,7 @@ Service cards are rendered via `components/content-blocks/content-grid.blade.php
 <meta property="og:title" content="{{ $service->meta_title ?? $service->name }}">
 <meta property="og:description" content="{{ $service->meta_description ?? $service->excerpt }}">
 <meta property="og:type" content="website">
-<meta property="og:url" content="{{ route('service.show', $service) }}">
+<meta property="og:url" content="{{ $service->publicUrl() }}">
 <meta property="og:image" content="{{ Storage::url($service->featured_image) }}">
 ```
 
@@ -824,5 +804,5 @@ php artisan view:cache
 ---
 
 **Maintained by**: Laravel Senior Architect Agent
-**Last Updated**: 2025-12-08
+**Last Updated**: 2026-11-21
 **Review Cycle**: Quarterly

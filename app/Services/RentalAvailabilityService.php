@@ -579,17 +579,19 @@ class RentalAvailabilityService
         $unit = 'daily';
 
         // Tiered: lower rate after threshold
-        if ($service->price_per_day_long && $service->price_threshold_days && $durationDays >= $service->price_threshold_days) {
-            $unitPrice = (float) $service->price_per_day_long;
+        $longRate = $service->longDailyRate();
+        if ($longRate !== null && $durationDays >= $service->price_threshold_days) {
+            $unitPrice = $longRate;
         }
 
         // Weekly: if >= 7 days and weekly rate is better
-        if ($service->price_per_week && $durationDays >= 7) {
-            $weeklyPerDay = (float) $service->price_per_week / 7;
+        $weeklyRate = $service->weeklyRate();
+        if ($weeklyRate !== null && $durationDays >= 7) {
+            $weeklyPerDay = $weeklyRate / 7;
             if ($weeklyPerDay < $unitPrice) {
                 $weeks = floor($durationDays / 7);
                 $remainingDays = $durationDays % 7;
-                $total = ($weeks * (float) $service->price_per_week) + ($remainingDays * $unitPrice);
+                $total = ($weeks * $weeklyRate) + ($remainingDays * $unitPrice);
 
                 return [
                     'unit' => 'weekly',

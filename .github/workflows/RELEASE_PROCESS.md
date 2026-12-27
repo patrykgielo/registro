@@ -3,8 +3,8 @@
 **Rewritten 2026-08-16, corrected same day** — everything below the original version of this
 document described a push-to-tag / auto-deploy-staging model that predates the "Disabled for
 Registro migration" comment now sitting at the top of every workflow file. That model has not
-matched reality for a long time: **all workflows are `workflow_dispatch` only.** Nothing deploys
-automatically from a push, a PR merge, or a tag push. `git push origin v4.2.0` today does nothing
+matched reality for a long time: **every workflow is `workflow_dispatch` only, except `test.yml`**
+(PR checks into `develop`, added 2026-11-22). Nothing deploys automatically from a push, a PR merge, or a tag push. `git push origin v4.2.0` today does nothing
 but push a tag.
 
 **Branch model (adopted 2026-08-16):** `feature/* → develop (PR) → staging (PR) → main (PR)`.
@@ -32,8 +32,17 @@ git checkout -b feature/my-feature develop
 git push -u origin feature/my-feature
 gh pr create --base develop --title "feat: ..."
 ```
-`test.yml` (Run Tests) is `workflow_dispatch` only — it does **not** run automatically on push or
-PR. Dispatch it manually if you want a clean-room check of `develop` before tagging.
+`test.yml` (Run Tests) runs automatically on every PR into `develop` (and can still be dispatched
+by hand). It is the only workflow that does; push and tag events trigger nothing.
+Exception: a PR that changes **only documentation** (markdown/images/text under `docs/`, `app/docs/` and `docs-site/`,
+plus `docs-site/mkdocs.yml`, root `*.md`) skips the PHPUnit job. It then reports *skipped*, which GitHub counts as passing for a
+required check. The rule and its tests: `scripts/ci/pr-docs-only.sh`, `tests/shell/cases/53_*`;
+anything doubtful (not a merge commit, empty diff, git error) runs the full job.
+
+The PHPUnit suite is **sharded** (since 2026-12-22): `lint` (Pint, audit), `migrate-smoke` and N `shards` run in parallel,
+and the gate job named exactly **`PHPUnit Tests`** passes only when all of them succeeded (skipped on a docs-only PR, as before).
+That gate is the one name branch protection should require -- never the shard names, which change with N.
+How to change N or rebalance: `.claude/rules/ci-cd-troubleshooting.md`, entry 2026-12-22.
 
 Promote `develop` to `staging` the same way, once develop is ready to cut a release candidate:
 `gh pr create --base staging --title "chore: promote develop to staging"` (from `develop`).
@@ -71,6 +80,12 @@ workflow (or a second one) is wired to it — it is not yet enforced by any code
 | `test` (PHPUnit) | Full Feature suite against `mysql:8.0`+`redis:7.2-alpine`, plus `composer audit --locked` (report-only) | Only via `skip_tests` (below) — skips PHPUnit and the audit together, they're one job |
 | `build` | Builds the image with `docker/build-push-action`, pushes `:VERSION` and `:latest` to GHCR, then scans it for OS-package vulnerabilities with Trivy (report-only) | No |
 | `deploy` | SSHes to the VPS, runs `deploy.sh`, health-checks `/up` | No |
+
+**Open admin pages during a deploy (Livewire 3.8.12+, since 2026-11-22).** A page that was open across a deploy of
+this version or later is fine; a page opened on an older build holds a snapshot without `memo.origin`/`memo.route`,
+and Livewire answers its next action (`/admin`, `/platform`) with 404 until the page is reloaded. Tell anyone
+working in the panel to refresh after the deploy — it is expected, not an outage. Background:
+`app/docs/security/patterns/livewire-tenant-isolation.md`.
 
 ### Security scanning (added 2026-08-16, report-only)
 
@@ -165,7 +180,8 @@ mechanism; nothing in this repo triggers off tag pushes at all.
 
 ## Best Practices
 
-1. Dispatch `test.yml` on `develop` before tagging, if you want a signal before committing to a tag.
+1. Check that `test.yml` is green on the PRs merged into `develop` (dispatch it on `develop` itself
+   if you want a clean-room signal before committing to a tag).
 2. Use semantic versioning for tags (`v4.2.0`, `v4.2.1`, `v4.3.0`) — `deploy-production.yml`'s
    "Resolve version" step rejects anything not shaped `vMAJOR.MINOR.PATCH[-suffix]`.
 3. Never force-push tags — cut a new patch version instead.

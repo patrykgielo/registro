@@ -6,10 +6,12 @@ namespace App\Filament\Resources\Pages\Pages;
 
 use App\Filament\Resources\Pages\PageResource;
 use App\Filament\Traits\StaysOnPageAfterSave;
+use App\Models\Page;
 use App\Support\Settings\SettingsManager;
 use Filament\Actions;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
 
 class EditPage extends EditRecord
 {
@@ -20,6 +22,20 @@ class EditPage extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // The SAVED public version. A page that is not public yet says so instead of opening a 404.
+            Actions\Action::make('preview')
+                ->label('Podgląd strony')
+                ->icon(Heroicon::ArrowTopRightOnSquare)
+                ->color('gray')
+                ->tooltip('Ostatnio zapisana wersja, w nowej karcie')
+                ->url(fn (Page $record): ?string => $record->isPublished() ? $record->url : null)
+                ->openUrlInNewTab()
+                ->action(fn () => Notification::make()
+                    ->title('Strona nie jest jeszcze publiczna')
+                    ->body('Ustaw datę publikacji (teraz lub wcześniejszą) i zapisz. Wtedy podgląd się otworzy.')
+                    ->warning()
+                    ->send()),
+
             Actions\DeleteAction::make()
                 ->label('Usuń'),
         ];

@@ -50,7 +50,8 @@ migration `2026_11_07_100000_create_catalog_import_tables.php`, config `config/c
    ones no `services.featured_image` / `services.content` row references.
 
 `--dry-run` runs steps 1-5. It is **not** side-effect free: it takes the per-organization lock, creates
-(and removes) a scratch directory under `storage/app/tmp/catalog-import/`, and makes the network calls
+(and removes) a scratch directory under the scratch root (`catalog_import.scratch_dir`, env
+`CATALOG_IMPORT_SCRATCH_DIR`, default `storage/app/tmp/catalog-import/`), and makes the network calls
 of step 5 — unless `--no-image-check` or `--images=skip` is given. It writes no rows and stores no
 files. Errors are printed as a table `#index | external_id | field | message`; everything
 JSON-derived in it (field names are attacker-chosen keys, external ids, paths) has C0/C1 control
@@ -74,7 +75,14 @@ then two racing imports cannot duplicate products: the unique indexes on name/sl
 the second one. The revert protects itself independently with row locks (below).
 
 At the start of a run, scratch directories untouched for longer than `max(6 h, 2 × lock TTL)` — i.e.
-longer than a live run can take — are removed (leftovers of killed runs). Non-positive
+longer than a live run can take — are removed (leftovers of killed runs). The sweep covers the whole
+scratch root, not just this organization's runs, so two processes sharing a root share the sweep: tests give
+each test its own root (`CatalogTestHelpers::setUpCatalog()`), otherwise ParaTest workers delete each
+other's fixtures. **The root must be dedicated to the importer:** every direct subdirectory older than the
+threshold is deleted, so never point `CATALOG_IMPORT_SCRATCH_DIR` at a shared directory such as `/tmp` or a
+data folder. A value that is empty or trims to nothing (e.g. `/`) falls back to the default.
+
+Non-positive
 `image_phase_max_seconds` / `image_phase_max_bytes` / `auto_increment_lock_wait_seconds` fall back to
 the documented defaults (900 s / 1 GiB / 5 s) instead of being used. One in-flight request cannot
 overshoot the budget either: its connect/total timeouts are clipped to the time left.
@@ -121,7 +129,7 @@ catalog:import {organization} {file}
       "sort_order": 10,
       "published_at": "2026-11-01 08:00:00",
       "stock": { "quantity": 3 },
-      "specs": [ { "label": "Moc", "value": 800, "unit": "W" }, { "label": "Waga", "value": 3.2, "unit": "kg" } ],
+      "specs": [ { "label": "Moc", "value": 800, "unit": "W", "highlight": true }, { "label": "Waga", "value": 3.2, "unit": "kg" } ],
       "features": [ "Walizka w komplecie", "3 wiertła SDS" ],
       "seo": { "meta_title": "Wynajem młota Bosch GBH 2-26", "meta_description": "Wypożycz młot udarowy Bosch GBH 2-26." },
       "featured_image": {
@@ -150,24 +158,27 @@ catalog:import {organization} {file}
 | `body_html` | no | purified with the **importer-only `catalog_import` profile** (`config/purifier.php`): only what the admin RichEditor toolbar produces — `p br b strong i em u a[href\|title] ul ol li h2 h3 blockquote`. No `img` (no tracking pixel), `div`, `span`, `style`, `h4-h6`. The product page still renders with `default`; a subset on write renders identically. ≤ 65535 BYTES measured on the purified output |
 | `description`, `category.description`, `units[].notes` | no | ≤ 65535 BYTES (MySQL TEXT) — a validation error, not a "Data too long" after the images were fetched |
 | `icon` | no | heroicon name; default null (rental cards fall back to `cube`) |
-| `price_per_day` | yes | numeric, **≥ 0, ≤ 99999999.99, ≤ 2 decimals** (the one deliberate tightening: the form accepts negatives) |
-| `price_per_hour`, `price_per_week`, `deposit_amount` | no | same price rule |
-| `price_per_day_long` + `price_threshold_days` | both or neither | long rate ≤ `price_per_day`; threshold 1-365 (`:243-258`) |
+| `price_per_day` | yes | numeric, **≥ 0.01** (0 only with `price_on_request: true`), ≤ 99999999.99, ≤ 2 decimals |
+| `price_per_hour`, `deposit_amount` | no | numeric, ≥ 0, ≤ 99999999.99, ≤ 2 decimals |
+| `price_per_week` | no | same price rule, but **≥ 0.01**; leave it out when there is no weekly rate |
+| `price_per_day_long` + `price_threshold_days` | both or neither | long rate **≥ 0.01** and ≤ `price_per_day`; threshold 1-365 (`:243-258`) |
 | `price_on_request` | no | boolean; hides price and cart, shows the inquiry form |
 | `is_active` / `sort_order` (0..2147483647) / `published_at` | no | defaults `true` / file index / now (the form defaults `published_at` to now; null would show "Wersja robocza" in the admin list) |
 | `stock` XOR `units` | exactly one | one writer of stock per product |
 | `stock.quantity` | | int ≥ 1; only for an organization with exactly ONE active location (the form's "Ilość w magazynie") |
 | `stock.locations` | | `{"<location-slug>": int ≥ 0}`, active locations only, sum ≥ 1 |
 | `units[]` | | ≤ 500 per product; `{identifier?, inventory_number?, status?, acquired_at?, notes?, location? (string or int slug)}`; `status` ∈ `available|maintenance|in_transit|retired`; `location` slug required unless exactly one active location; `identifier` unique per organization (trim-/case-insensitive, also inside the file). Quantity is then derived by `ServiceUnitObserver` (available units only) |
-| `specs[]` | no | ≤ 30; `{label ≤100 (required), value ≤100 chars/number (required), unit ≤20 or null}` — stored as a LIST (`NormalizesSpecsShape`) |
-| `features` | no | list, ≤ 4 items, each ≤ 100 |
+| `specs[]` | no | ≤ 30; `{label ≤100 (required), value ≤100 chars/number (required), unit ≤20 or null, highlight? (JSON `true`/`false`/`null`)}` — stored as a LIST (`NormalizesSpecsShape`). `highlight: true` puts the row on the product tile as a "Label: value unit" point; **at most 4 rows per product** may have it (a fifth is an error, like the panel's). A row that is not starred is stored with **no** `highlight` key (never `false`) |
+| `features` | no | list, ≤ 4 items (`Service::TILE_POINTS_LIMIT`), each ≤ 100. The tile shows the starred specs first, then these, 4 points in all |
 | `seo.meta_title` / `seo.meta_description` | no | ≤ 60 / ≤ 160 |
 | `featured_image`, `gallery[]` (list of objects, ≤ 10) | no | `{url \| path, alt?, caption?, credit?, license?, source_page?}` — exactly one of `url`/`path`; a non-object entry (`"abc"`, `null`, `5`) is a validation error |
 
 Prices are **gross (brutto) PLN** — net is only displayed, computed from the tenant's
 `general.vat_rate`. There are no VAT/currency fields. `deposit_amount` (kaucja) is not VAT-able.
 `price` is set equal to `price_per_day` (seeder parity; the product page's JS and schema.org read
-it). `area_served` is left null (the form's "Poznań" default is wrong for other tenants). Rating,
+it) — since 2026-11-21 the `Service` model keeps that equality on every later save too
+(`SyncsRentalPriceWithDailyRate`), so the import's own copy is now redundant but harmless.
+`area_served` is left null (the form's "Poznań" default is wrong for other tenants). Rating,
 review and popularity counters are not importable.
 
 ### Name / key folding
@@ -187,9 +198,9 @@ The importer validates with the form's rules where the form has them (`CatalogIm
 feeds each case to the real `CreateService` page and to the importer and requires the same verdict).
 Where it is **deliberately stricter**:
 
-* prices ≥ 0, ≤ 99999999.99, at most 2 decimals (the form accepts negatives and silently rounds);
+* prices ≤ 99999999.99, at most 2 decimals (the form has no upper limit and silently rounds);
 * slugs must match `^[a-z0-9]+(-[a-z0-9]+)*$`; category slugs likewise;
-* specs need both `label` and `value` (the form allows empty rows);
+* specs need both `label` and `value` (the form allows empty rows); `highlight` must be a real JSON boolean (the form's toggle sends nothing else);
 * unknown keys are errors; `gallery`/`features`/`specs` must be lists;
 * upper bounds the form lacks: `sort_order` ≤ INT max, ≤ 500 units, ≤ 30 specs, TEXT columns ≤ 65535
   **bytes** (the form would hit "Data too long");
@@ -197,10 +208,8 @@ Where it is **deliberately stricter**:
 * `body_html` is purified with the narrower `catalog_import` profile.
 
 Remaining parity: field maxima (name/brand/excerpt/meta/features/specs), the long-rate pair rules
-(`requiredWith`, `lte:price_per_day`, threshold 1-365), `stock.quantity` min 1 and its
-single-location condition, icon list. One known form bug is *not* mirrored: `BaseResource::
-getHeroiconOptions()` mangles icon names containing "s-" (`arrows-pointing-in` → `arrowpointing-in`);
-the importer accepts the real heroicon names (a test pins the exact difference).
+(`requiredWith`, `lte:price_per_day`, at least 0.01, threshold 1-365), the weekly rate at least 0.01, `stock.quantity` min 1 and its
+single-location condition, icon list (both read `App\Support\Heroicons`, so the two lists are the same).
 
 ## Stock — what makes a product bookable
 
@@ -224,8 +233,13 @@ reads as zero available.
   what keeps GD inside `memory_limit`). `/thumb/…/1280px-…` Wikimedia URLs are ordinary paths and work.
 * `credit` / `license` / `source_page` are persisted per stored path in `services.metadata.image_sources`
   and in the ledger (`catalog_import_items.snapshot` of the file row). They are not rendered anywhere —
-  put a visible attribution line in `body_html`. **The admin form binds only `metadata.specs`, so saving
-  the product in the panel drops `metadata.image_sources`; the ledger copy stays.**
+  put a visible attribution line in `body_html`. **Since stage 1 of the product-form redesign, saving the
+  product in the panel keeps `metadata.image_sources`** (`EditService::mutateFormDataBeforeSave()` merges the
+  form's `metadata.specs` over the stored metadata); the ledger copy stays as well. Two consequences:
+  credits of files later removed in the panel stay in `image_sources` as orphaned entries, so attribution
+  and the ledger must not assume every entry is still attached to the product; and
+  `RevertCatalogImport` (`metadata LIKE %basename%`) now treats such a file as still used by a surviving
+  panel-edited product — conservative and safe: the file is kept, not deleted.
 * `path` images are resolved relative to the JSON file's directory, confined by `realpath()` (no `..`,
   no absolute path, no symlink escape), validated like a downloaded image. **Any file in that directory
   tree that is a valid jpeg/png/webp is readable by the JSON** — keep catalogue files in their own
@@ -446,7 +460,8 @@ while a run is alive allows concurrent runs of the same organization.
   warning on `--skip-existing` for fields with surrounding whitespace or `""`. It is only a warning.
 
 * v1 creates only; it never updates an existing product (a changed payload for an already-imported
-  `external_id` is skipped with a warning).
+  `external_id` is skipped with a warning). So a re-import can never wipe the tile stars an owner set
+  in the panel: the payload's `highlight` flags apply to NEW products only.
 * `audit_logs` entries written by the import (units, and stock rows updated through Eloquent) survive a revert.
 * Edited-after-import detection uses second-resolution timestamps; an admin edit in the same second as
   the import's end is not seen.

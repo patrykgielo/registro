@@ -42,7 +42,7 @@ flowchart TD
     AVAIL -- No --> ELSEWHERE["Also available in: Gdansk (2 units)\nlink switches branch"]
     ELSEWHERE --> SWITCH
 
-    AVAIL -- Yes --> PRODUCT["/uslugi/{service:slug}\nAvailability calendar for THIS branch"]
+    AVAIL -- Yes --> PRODUCT["/wypozyczalnia/{category}/{product}\nAvailability calendar for THIS branch"]
     PRODUCT --> DATES["Pick a date range"]
     DATES --> CART["Add to cart"]
 
@@ -59,7 +59,7 @@ flowchart TD
 
 ## What the customer sees TODAY
 
-Branches appear on the website as **cards in a "Content grid" block** on any CMS page.
+Branches appear on the website as **cards in an "Oddziały" (branches) section** on any CMS page.
 Each card shows:
 
 | Element | Source |
@@ -90,17 +90,17 @@ not reach the search engine.
 
 ### Two steps to remember
 
-**1. After adding a branch, add it to the page.** The "Content grid" block holds a
+**1. After adding a branch, add it to the page.** The "Oddziały" section holds a
 manually picked list of items and has no "all of them" option. After adding a branch you must
-open the CMS page and add it to the block. Nothing reminds you — the page simply looks
+open the CMS page and add it to the section. Nothing reminds you — the page simply looks
 unchanged.
 
-**2. To take a branch off the website, remove it from the block.** Unticking "Active" removes
-the branch from the picker in the admin panel, but if it was already added to a block it keeps
-rendering. To hide it, remove it from the block.
+**2. To take a branch off the website, remove it from the section.** Unticking "Active" removes
+the branch from the picker in the admin panel, but if it was already added to a section it keeps
+rendering. To hide it, remove it from the section.
 
 Both look identical from the owner's side: "I set it up and the page shows something else."
-For any such complaint, check the "Content grid" block first and the branch itself second.
+For any such complaint, check the "Oddziały" section first and the branch itself second.
 
 ---
 

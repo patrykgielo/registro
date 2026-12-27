@@ -288,7 +288,7 @@ class BookingController extends Controller
         }
 
         return view('booking-wizard.steps.service', [
-            'services' => Service::active()->orderBy('sort_order')->get(),
+            'services' => Service::active()->with('category')->orderBy('sort_order')->get(),
             'totalBookings' => Appointment::where('status', '!=', AppointmentStatus::Cancelled)->count(),
         ]);
     }

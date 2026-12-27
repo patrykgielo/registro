@@ -12,7 +12,7 @@
 ])
 
 <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-    <article class="p-8 md:p-12">
+    <article class="p-8 md:p-12 [--page-gutter:48px]">
         {{-- Header --}}
         <x-cms.partials.content-header :model="$model" :type="$type" minimal />
 

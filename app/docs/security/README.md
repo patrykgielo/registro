@@ -285,8 +285,8 @@ app/docs/security/
 
 ## Automated Scanning
 
-**Added 2026-08-16, report-only:** `composer audit --locked` runs as a step in the `test` job of
-`.github/workflows/test.yml` and `deploy-production.yml`, and a Trivy OS-package scan of the built
+**Added 2026-08-16, report-only:** `composer audit --locked` runs as a step in the `lint` job of
+`.github/workflows/test.yml` and the `test` job of `deploy-production.yml`, and a Trivy OS-package scan of the built
 image runs as a step in `deploy-production.yml`'s `build` job. Neither is scheduled — both are
 `workflow_dispatch`-only, same as every other workflow in this repo (see the top of
 `.github/workflows/RELEASE_PROCESS.md`), and neither fails the pipeline yet. Findings go to the

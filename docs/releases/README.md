@@ -41,4 +41,4 @@ dla operatora**, czego jeszcze nie robi, i co może zaskoczyć.
 
 | Data | Zakres | Status |
 |---|---|---|
-| 2026-08-30 | [Lokalizacje — fazy 0-2](2026-08-30-lokalizacje-0-2.md) | na `develop`, niewydane |
+| 2026-08-30 | [Lokalizacje — fazy 0-2](2026-08-30-lokalizacje-0-2.md) | na UAT (od `v0.13.0-rc26`) |

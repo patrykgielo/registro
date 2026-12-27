@@ -40,7 +40,10 @@ class ServiceFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'service_type' => ServiceType::ItemRental,
             'organization_id' => Organization::factory(),
-            'rental_category_id' => RentalCategory::factory(),
+            // The category belongs to the SAME organization as the item (the model forbids anything
+            // else on update). A category of a brand-new organization made the product page 404
+            // once its address started to contain the category (offer phase 3: category-scoped binding).
+            'rental_category_id' => fn (array $attributes) => RentalCategory::factory()->state(['organization_id' => $attributes['organization_id']]),
             'name' => $name,
             'slug' => Str::slug($name),
             'quantity_total' => fake()->numberBetween(1, 10),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\OrderResource\RelationManagers;
 
+use App\Support\Terminology;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables;
@@ -31,7 +32,7 @@ class OrderItemsRelationManager extends RelationManager
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('service_name')
-                    ->label('Usługa')
+                    ->label(Terminology::forCurrentTenant()->orderItem())
                     ->searchable(),
 
                 // Faza 3 krok 3.6/3.7 — "administrator i pracownik widzą to w

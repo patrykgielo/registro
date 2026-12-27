@@ -1251,6 +1251,8 @@ które faktycznie coś znajdzie.
 
 ### `composer audit --locked`, krok w jobie `test` (`test.yml` I `deploy-production.yml`)
 
+> Od 2026-12-22 w `test.yml` ten krok jest w jobie `lint` (job `test` rozbity na shardy — wpis 2026-12-22 niżej).
+
 **`--locked` czyta bezpośrednio `composer.lock`, nie zainstalowane pakiety** — zweryfikowane
 źródłowo (`AuditCommand::getPackages()`: przy `--locked` woła `$composer->getLocker()
 ->getLockedRepository(...)`, nigdy `InstalledRepository`) I empirycznie (uruchomienie `composer
@@ -1850,3 +1852,94 @@ fałszywy później, gdy zmieni się KOD, którego komentarz dotyczył (tu: pier
 naprawie: rozstrzygnij, czy PROBLEM wymaga dokładnie tego dostępu, którego komentarz się obawiał
 (rw), czy węższego (ro) — węższy dostęp może rozwiązywać dokładnie to pytanie, przed którym
 komentarz ostrzegał, zamiast je obchodzić.
+
+---
+
+## 2026-12-21: PR-y wyłącznie z dokumentacją nie uruchamiają PHPUnit (`test.yml`, job `changes`)
+
+### Problem
+#328 i #329 nie zmieniały ani linii kodu, a każdy kosztował pełny przebieg 8–10 min: MySQL 8,
+composer + npm, build Vite, Pint, migracje, ~2800 testów. `test.yml` nie miał filtra ścieżek.
+
+### Rozwiązanie
+Mały job `changes` uruchamia `scripts/ci/pr-docs-only.sh` na merge-commicie PR-a i wystawia
+`run_tests`. Job `test` (nazwa `PHPUnit Tests` bez zmian) ma `needs: changes` oraz
+`if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.run_tests != 'false') }}`
+— pomija się TYLKO gdy klasyfikator się powiódł I powiedział `false`. „Dokumentacja" to dokładnie:
+pliki o rozszerzeniu `.md .png .jpg .jpeg .gif .svg .webp .mmd .d2 .txt .pdf` pod `docs/`,
+`app/docs/` i `docs-site/` (dowolna głębokość), `docs-site/mkdocs.yml` i `*.md` w korzeniu. Cały inny markdown
+(`resources/**`, `database/data/catalogs/`, `.claude/**`, `RELEASE_PROCESS.md`) oraz kod pod
+`docs/` (`docs/archive/**/*.php`, `docs/assets/**/*.js`) i `docs-site/` (`build.sh`, `Dockerfile`)
+uruchamiają testy. **Pominięcie gubi cały job `test`, nie tylko PHPUnit** — także Pint (skanuje
+`docs/`, bo nie ma `pint.json`), build Vite, `composer audit` i smoke migracji; dlatego lista
+jest po rozszerzeniu, nie po katalogu.
+Sprawdzone grepem: żaden test w `tests/Unit` ani `tests/Feature` nie czyta tych ścieżek
+(`TranslationKeyCoverageTest` chodzi po `app/`, ale bierze tylko `*.php` i pomija `app/docs/`).
+
+### Pułapki (każda ma w case `53` osobny przypadek)
+- **`git diff` BEZ `--no-renames`** wylicza przy rename `app/X.php` → `docs/X.md` tylko nową
+  ścieżkę — usunięcie kodu wyglądałoby na dokumentację. Z flagą diff podaje obie.
+- **Kierunek błędu.** Zła odpowiedź „true" kosztuje 10 min; zła „false" wpuszcza nieprzetestowany
+  kod. Skrypt drukuje `false` tylko po przeczytaniu CAŁEGO diffa; HEAD bez dokładnie dwóch rodziców,
+  pusty diff, błąd gita i każda nieoczekiwana śmierć skryptu (trap `EXIT`) → `true`.
+- **`paths-ignore` na poziomie workflow zamiast `if:` na jobie** — workflow odfiltrowany nigdy nie
+  raportuje, więc wymagany check wisiałby w „Expected" na zawsze. Pominięty JOB raportuje
+  „skipped", a GitHub liczy to jako zaliczony. (Na 2026-12-21 `develop` nie ma ochrony
+  gałęzi; to zabezpieczenie na dzień, gdy ją włączymy.)
+- Nazwy plików wybiera autor PR-a (też z forka): do logu trafia tylko `%q` pierwszej nazwy spoza
+  dokumentacji z prefiksem, więc nazwa nie zrobi `::workflow-command::` ani nie złamie wiersza.
+- Pominięcie NIE jest granicą bezpieczeństwa: PR z forka uruchamia WŁASNĄ wersję klasyfikatora i
+  `test.yml` (ten sam PR mógłby usunąć testy z workflow). Kontrolą jest review, np. CODEOWNERS
+  dla `.github/workflows/**` i `scripts/ci/**` po włączeniu ochrony gałęzi.
+
+### Zapobieganie
+`tests/shell/cases/53_ci_pr_docs_only_classifier.sh` uruchamia PRAWDZIWY skrypt na tymczasowym
+repo z merge-commitem (`--no-ff`, baza przesunięta po rozgałęzieniu). Dowiedzione czerwono-potem-
+zielono mutacjami skryptu: bez `--no-renames`, prefiksy bez `/` (`docs*`), bez kontroli rodziców,
+pusty diff = dokumentacja, bez trapa `EXIT`, surowa nazwa w powodzie, bez strażnika `*/*`,
+bez listy rozszerzeń — każda wywala konkretny przypadek.
+
+**Nie zweryfikowane:** prawdziwy przebieg na GitHubie (zdarzenie `pull_request`, ref
+`refs/pull/N/merge`, `fetch-depth: 2`, ewaluacja wyrażenia `if:`) — to pokaże dopiero pierwszy PR
+po merge'u. Lokalnie wykonano prawdziwy blok `run:` kroku z `test.yml` na prawdziwym skrypcie.
+
+## 2026-12-22: PHPUnit w CI podzielony na 4 shardy (`test.yml`) — 11,5 min → 4 min 52 s
+
+**Incydent.** Run `50927137145`: jeden job `PHPUnit Tests` = **11,5 min** (`artisan test --parallel` 568 s, ~3790 testów, jedna maszyna).
+**Wynik (pomiar, run `51015039874`, zielony):** ściana **4 min 52 s** — lint 1:11, migrate-smoke 1:16, shardy 3:17 / 3:00 / 4:23 / 2:18,
+bramka 2 s. Najcięższy plik (`ServiceFormPerTabSaveTest`, 140 s na CI; **rozbity 2026-12-22 na `ServiceFormPerTabSave{Ownership,AccessAndFeedback,DataIntegrity}Test`**, wspólne fixtury w abstrakcyjnej `ServiceFormPerTabSaveTestCase` — plik już nie istnieje) **nie był wąskim gardłem** — jego shard skończył drugi;
+najwolniejszy był po prostu najbardziej obciążony (wagi były jeszcze z lokalnego SQLite). Wagi w repo pochodzą teraz z tego runu.
+**Koszt:** każdy shard powtarza setup — 56-68 s poza krokiem testów (kontenery 24-33 s, composer 7 s, npm+Vite 11 s) i migrację bazy
+każdego workera. Na publicznym repo minuty są darmowe, ale to dlatego N nie jest większe.
+
+**Decyzja: własny splitter zamiast `pest --shard=K/N`.** Pest 4.3.2 (`src/Plugins/Shard.php`) dzieli klasy **po liczbie** (bez wag
+czasu), podaje kawałek jako `--filter 'A|B|…'` — regex po **podciągu** (`FooTest` zaznacza też `FooTestExtraTest`) — i woła goły `php`.
+`scripts/ci/test-shards.sh`: LPT po wagach, plik-dokładny, każdy shard liczy cały podział sam. Pełny zestaw, w tym `slow`, na MySQL 8.0
+przy każdym PR. Dowód pokrycia: `check` (przed), `verify` (po), `vs-phpunit` (w `lint`), bramka wymaga `success` od wszystkich;
+tabela prawdy bramki — w `test.yml` i case `55`.
+
+**Zmiana N:** długość listy `shard:` w `test.yml`, nic więcej. **Odświeżenie wag** (po dużej zmianie zestawu):
+```bash
+gh run download <RUN_ID> -p 'shard-times-attempt-1-*' -D /tmp/shard-times   # run zielony od 1. próby (starsze runy: 'shard-times-*')
+cat /tmp/shard-times/*/shard-times.tsv | cut -f2 | sort | uniq -d           # MUSI być puste (re-run = duplikaty)
+{ grep '^#' scripts/ci/test-shard-weights.tsv; cat /tmp/shard-times/*/shard-times.tsv | LC_ALL=C sort -t$'\t' -k1,1nr -k2,2; } > /tmp/w.tsv \
+  && mv /tmp/w.tsv scripts/ci/test-shard-weights.tsv                        # popraw wiersz SOURCE w nagłówku
+bash scripts/ci/test-shards.sh summary 4 && bash tests/shell/run.sh
+```
+Stare wagi psują tylko balans, nigdy pokrycie; plik bez wagi dostaje średnią z wag **istniejących** plików.
+
+**Pułapki.**
+- **Plik pomocniczy nazwany `*Test.php`** (abstrakcyjna baza, trait): `find` bierze go do zestawu, PHPUnit nie listuje →
+  `lint` czerwony (`vs-phpunit`), w shardzie `verify` („przydzielony, niewykonany"). Pomocników nie nazywaj `*Test.php`.
+- `artisan test --parallel` na **tylko-do-odczytu** `vendor/` daje kod **255** mimo zielonych testów (Pest pisze w
+  `vendor/pestphp/pest/.temp/`). Dotyczy lokalnych montowań; CI ma `vendor` do zapisu.
+- **Re-run:** artefakty `upload-artifact` v4+ są niezmienne per (run, nazwa), a „Re-run failed jobs" zachowuje `run_id` — ta sama
+  nazwa = 409 i czerwony shard przez diagnostykę. Stąd `run_attempt` w nazwie i `continue-on-error` na tym kroku (case `55`).
+- Shardy nie mają Redisa (CACHE/QUEUE/SESSION array/sync; `Cache::store('redis')` tylko w `MaintenanceService` — w `testing` store
+  domyślny — i w trasie `/health`, której żaden test nie woła). Gdyby test go potrzebował: padnie „connection refused" — przywróć blok z `migrate-smoke`.
+
+**Zapobieganie.** Case `54` (splitter na prawdziwym i syntetycznym drzewie, `verify`, `vs-phpunit`, odmowy, mutanty skryptu) i `55`
+(prawdziwy skrypt bramki po całej tabeli, `if:`, macierz, piny SHA, nazwa artefaktu, mutanty YAML).
+**Nie zweryfikowane:** re-run na GitHubie (409 / `continue-on-error` przypięte w YAML, nie wykonane); brak Redisa w shardach —
+dowód statyczny (grep wszystkich wejść), dowodem wykonanym będzie pierwszy zielony run po zmianie. Bramka po ręcznym anulowaniu
+runu zostaje „skipped" (liczy się jako zaliczona dla wymaganego checku) — komentarz przy bramce w `test.yml` mówi, co zmienić.

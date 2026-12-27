@@ -538,6 +538,8 @@ and `lang/en/*` still backs real fallback lookups for keys absent from `lang/pl/
 
 ### Same pass, unrelated mechanism: dead `bg-primary-500` made the no-image icon badge invisible
 
+> The component below was replaced by `x-product-card` in 2026-12 (offer phase 5); the lesson about dead classes stands.
+
 `resources/views/components/ios/service-card.blade.php` shows an icon badge (heroicon `cube` for
 `ServiceType::ItemRental`) when a service has no `featured_image` — a deliberate, already-correct
 design choice, not a missing feature. Its background class, `bg-primary-500` (and the card's own

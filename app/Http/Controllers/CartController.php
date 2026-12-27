@@ -60,7 +60,10 @@ class CartController extends Controller
             // reality (equipment already booked), not a failed submission, so it
             // must not render inside the generic "Wystąpiły błędy" panel — see
             // resources/views/layouts/app.blade.php and app/docs/features/cart-order-system.md.
-            return redirect()->back()->withErrors($e->messages(), 'availability');
+            // A hidden product's page answers 404, so "back" would swallow the message.
+            $redirect = $e->concernsHiddenProduct() ? redirect()->route('cart.show') : redirect()->back();
+
+            return $redirect->withErrors($e->messages(), 'availability');
         }
 
         return redirect()->back()->with('success', __('flash.cart.added'));
@@ -92,7 +95,7 @@ class CartController extends Controller
     public function updateQuantity(Request $request, CartItem $item): RedirectResponse
     {
         $request->validate([
-            'quantity' => ['required', 'integer', 'min:1'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.AddToCartRequest::MAX_QUANTITY],
         ]);
 
         $org = TenantFeature::currentTenant();

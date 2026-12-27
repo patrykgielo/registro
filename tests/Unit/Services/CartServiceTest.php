@@ -1359,4 +1359,24 @@ class CartServiceTest extends TestCase
         $this->assertCount(2, $items->where('service_id', $serviceB->id));
         $this->assertTrue($items->every(fn (OrderItem $item): bool => $item->quantity === 1));
     }
+
+    public function test_add_item_judges_the_row_it_locks_not_the_callers_copy(): void
+    {
+        $organization = Organization::factory()->equipmentRental()->create();
+        $service = Service::factory()->itemRental()->create(['organization_id' => $organization->id, 'quantity_total' => 5]);
+        $cart = Cart::factory()->active()->create(['organization_id' => $organization->id]);
+
+        // Withdrawn after the caller loaded the model.
+        \Illuminate\Support\Facades\DB::table('services')->where('id', $service->id)->update(['is_active' => false]);
+        $this->assertTrue($service->isOrderableOnline(), 'the caller copy must be stale for this test to mean anything');
+
+        try {
+            app(\App\Services\Cart\CartService::class)->addItem($cart, $service, now()->addDay(), now()->addDays(3), 1);
+            $this->fail('Expected RentalUnavailableException was not thrown.');
+        } catch (RentalUnavailableException $e) {
+            $this->assertTrue($e->concernsHiddenProduct());
+        }
+
+        $this->assertDatabaseCount('cart_items', 0);
+    }
 }

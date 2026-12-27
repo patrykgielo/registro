@@ -74,8 +74,9 @@ z tych dwóch zawyża wynik — na tym potknąłem się 2026-09-10 przy plakietk
 
 **Jasność tekstu spełniająca próg na jasnym i ciemnym tle to zbiory ROZŁĄCZNE.** Dla
 plakietek statusu (tekst na tle `bg-{kolor}/10`): jasne tło wymaga L ≤ 0,50–0,54, ciemne
-L ≥ 0,58–0,62. Jeden token nie obsłuży obu powierzchni — potrzebne są dwa zestawy
-(`--color-badge-*` i `--color-badge-*-dark`) albo komponent świadomy powierzchni.
+L ≥ 0,58–0,62. Jeden token nie obsłuży obu powierzchni. Tokeny `--color-badge-*` są **tylko na jasne tło**
+(`x-ui.badge` nie ma wariantu ciemnego); na zdjęciu lub ciemnej karcie plakietka dostaje własne białe tło,
+jak `.product-card__stock`.
 
 **Nasycona czerwień na ciemnym tle nie osiągnie 4,5:1 przy żadnej jasności** — kanały
 zielony i niebieski są bliskie zeru, a luminancja waży zielony na 0,7152. Trzeba obniżyć
@@ -97,13 +98,19 @@ a nie ustawiany. Nie powielaj ich; przy okazji dotykania stopki zgłoś to (Clic
 
 ## Kiedy włącza się "dark mode"
 
-### 1. Service Card z `variant="dark"`
+### 1. Kafelki produktów z `theme="dark"`
 
 ```blade
-<x-ios.service-card :service="$service" variant="dark" />
+<x-product-grid :services="$services" theme="dark" />
 ```
 
-Klasy CSS: `.service-card-dark`, `.btn-cta-dark`, `.shadow-dark-glow`
+Motyw kafelków to klasa na siatce (`product-grid--dark` w `resources/css/product-card.css`), nie `.dark`
+(ta należy do panelu). W bloku CMS wybiera go `ProductGridStyle::themeForBlock()`; zdjęcie nie przełącza
+już karty na ciemną. Styl `industrial` jest ciemny w obu motywach. Kolory marki na kafelku tylko przez
+`--brand-fill` / `--brand-on-fill` / `--brand-ink(-dark)` (`BrandContrast`, ≥ 4,5:1), nigdy `bg-brand` + biały tekst:
+domyślne `#6366f1` z bielą ma 4,47:1.
+
+Karty oddziałów i wpisów nadal używają `.service-card-dark`.
 
 ### 2. Block Tekstowy z ciemnym tłem
 
@@ -149,12 +156,10 @@ Zdefiniowane w `resources/css/app.css` — **wszystkie przez tokeny, żadna prze
 .bg-section-dark  { background-color: var(--color-dark-bg); color: var(--color-dark-text); }
 .bg-section-dark .text-muted { color: var(--color-dark-text-muted); }
 .service-card-dark { background-color: var(--color-dark-bg-raised); border: none; }
-.btn-cta-dark      { background-color: var(--color-dark-accent); color: white; }
 .shadow-dark-glow  { box-shadow: 0 0 20px oklch(65% 0.2 250 / 15%), 0 4px 20px oklch(0% 0 0 / 40%); }
-.badge-duration-dark { background-color: oklch(100% 0 0 / 10%); }
 ```
 
-`.service-card-dark` jest oznaczona w `app.css:148-150` jako **legacy**, do usunięcia po
+`.service-card-dark` jest oznaczona w `app.css` jako **legacy**, do usunięcia po
 przepisaniu komponentów w Fazie 3 — nie buduj na niej nowych rzeczy.
 
 Warstwa tokenów jest po to, żeby tenant mógł nadpisać kolory. Wpisanie literału
@@ -224,9 +229,9 @@ Kolory klienta (#00323B, #000000) nie zawierają `1f` ani `111` → nie były wy
 
 | Plik | Zawartość |
 |------|-----------|
-| `resources/css/app.css` | Klasy .service-card-dark, .btn-cta-dark, etc. |
+| `resources/css/app.css` | Klasy .service-card-dark, .shadow-dark-glow, .bg-section-dark |
 | `resources/css/prose-typography.css` | .prose-registro.prose-invert |
 | `resources/css/design-tokens.css` | Zmienne --color-dark-* |
 | `design-system.json` | Sekcja "dark" z kolorami klienta |
-| `components/ios/service-card.blade.php` | Logika variant="dark" |
+| `resources/css/product-card.css` | Kafelki produktów: 4 style × 2 motywy |
 | `components/content-blocks/text-block.blade.php` | Detekcja ciemnego tła |

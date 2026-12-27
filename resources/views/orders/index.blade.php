@@ -57,8 +57,8 @@
                 <p class="text-text-secondary mb-8">
                     {{ __('orders.index.empty_text') }}
                 </p>
-                <x-ui.button href="{{ url('/uslugi') }}" icon="arrow-left">
-                    {{ __('orders.browse') }}
+                <x-ui.button href="{{ \App\Support\Terminology::forCurrentTenant()->catalogueUrl() }}" icon="arrow-left">
+                    {{ \App\Support\Terminology::forCurrentTenant()->browseLabel() }}
                 </x-ui.button>
             </div>
 

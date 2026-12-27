@@ -36,8 +36,9 @@ class ServiceScopeFilterByTest extends TestCase
         $category = RentalCategory::factory()->create(['slug' => 'elektronarzedzia']);
         $otherCategory = RentalCategory::factory()->create(['slug' => 'rusztowania']);
 
-        $matching = Service::factory()->itemRental()->create(['rental_category_id' => $category->id]);
-        Service::factory()->itemRental()->create(['rental_category_id' => $otherCategory->id]);
+        // Each item sits in its category's own organization (Service refuses a foreign category on create).
+        $matching = Service::factory()->itemRental()->create(['organization_id' => $category->organization_id, 'rental_category_id' => $category->id]);
+        Service::factory()->itemRental()->create(['organization_id' => $otherCategory->organization_id, 'rental_category_id' => $otherCategory->id]);
 
         $result = Service::filterBy(new ServiceQueryParams(category: 'elektronarzedzia'))->get();
 

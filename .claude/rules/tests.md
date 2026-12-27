@@ -14,6 +14,43 @@ tests/
 └── Browser/        # Dusk browser tests (if used)
 ```
 
+## Poziomy: `#[Group('slow')]` i `--parallel` (od 2026-11-22)
+
+**Problem:** pełny Unit+Feature = ~608 s sekwencyjnie (~306 s z `--parallel`), a bramka SubagentStop
+ma limit 600 s — mieściła się tylko przypadkiem. **Rozwiązanie:** klasy, które dotyczą wąskiego
+obszaru i kosztują dużo (dziś: `ServiceForm*`, `PanelWalkthroughTest`, `CatalogImportFormParityTest`)
+dostają atrybut `#[Group('slow')]`; reszta biegnie zawsze.
+
+| Co | Komenda (w kontenerze `app`) |
+|---|---|
+| Codziennie, szybko | `php artisan test --parallel --exclude-group=slow` |
+| Pełny zestaw (CI na PR robi to zawsze) | `php artisan test --parallel` |
+| Tylko wolne | `php artisan test --parallel --group=slow` |
+
+- **Kiedy tagować:** klasa jest zmierzenie wolna (`--profile`) **i** jej sens kończy się na jednym obszarze kodu (formularz
+  produktu, import katalogu). Test, który ochrania coś szeroko (autoryzacja, tenant-scoping,
+  dostępność/oversell), **nie jest** `slow` — krótszy czas nie jest warty dziury w siatce.
+- **Zakres wybiera bramka** (`.claude/hooks/subagent-quality-gate.sh`): pełny, gdy zmieniona ścieżka
+  pasuje do `SLOW_TRIGGERS_RE` (Filament, cały `app/Models/`, Policies, katalog, Inventory/Onboarding,
+  widoki `components/ios` i `filament`, migracje, fabryki, ich testy); „zmieniona" liczy też commity
+  gałęzi od `origin/develop`. `REGISTRO_TESTS=full|fast` wymusza. Nowa klasa `slow` obejmująca nowy
+  obszar → dopisz ścieżkę do `SLOW_TRIGGERS_RE`, inaczej bramka nigdy jej nie uruchomi (zostaje tylko
+  CI na PR). Bramka ma własny budżet 540 s na Pint+testy; po jego przekroczeniu mówi `NOT VERIFIED`
+  (to nie pass) — szczegóły i test: `claude-code-config.md`, case `52`.
+- **Zielone „fast" ≠ zielone „full".** Bramka drukuje, który zakres przeszedł. Przed merge'em ufaj CI
+  (`test.yml`, zawsze pełny — poza PR-ami wyłącznie z dokumentacją, które job pomija: `ci-cd-troubleshooting.md`), nie bramce.
+- **CI dzieli zestaw na shardy** (od 2026-12-22): `scripts/ci/test-shards.sh` + wagi `scripts/ci/test-shard-weights.tsv`,
+  każdy shard = osobny runner z własnym MySQL 8.0 i `--parallel`; bramka `PHPUnit Tests` wymaga wszystkich. Plik testu
+  porównywalny z całym shardem to **podłoga czasu CI** — rozbij go (wzór: `ServiceFormPerTabSaveTest` → trzy klasy wg zachowania + abstrakcyjna
+  `ServiceFormPerTabSaveTestCase` z fixturami, 2026-12-22; metoda z data providerem jest niepodzielna, więc dziel po metodach), nie dokładaj shardów (`test-shards.sh summary N` +
+  wagi pokażą, który). Nowy plik `*Test.php` nie wymaga rejestracji (dostaje średnią wagę) — **ale pomocników (abstrakcyjna
+  baza, trait) nie nazywaj `*Test.php`**: taki plik zaczerwieni CI w `lint` (`vs-phpunit`) i w shardzie (`verify`).
+  Zmiana N / odświeżenie wag: `ci-cd-troubleshooting.md` (2026-12-22).
+- `--parallel` z SQLite `:memory:` nie wymaga niczego; z MySQL (CI) każdy proces dostaje bazę
+  `<DB_DATABASE>_test_<N>`, tworzoną przez `CREATE DATABASE` — użytkownik DB musi mieć to uprawnienie.
+- **Wspólny dysk = wyścig między procesami** (baza jest per proces, `storage_path()` nie): patrz
+  sekcja „Real disk under `--parallel`" niżej.
+
 ## Naming Conventions
 
 ```php
@@ -247,7 +284,26 @@ To prawda i to **nieistotne**. Właściwe kryterium nie brzmi „czy zmieniam sc
 
 Znane w tym repo: cytowanie identyfikatorów, kolejność kluczy JSON, typ wyniku `SUM()`
 (MySQL oddaje string), wiele `NULL` w UNIQUE, `ONLY_FULL_GROUP_BY`, niejawny COMMIT przy DDL,
-brak egzekwowania FK przy `DROP TABLE` na SQLite. Cztery z nich kosztowały już wdrożenie.
+brak egzekwowania FK przy `DROP TABLE` na SQLite, **kolejność wierszy bez `ORDER BY`**
+(SQLite: kolejność wstawienia; MySQL: kolejność indeksu użytego przez `whereIn`). Cztery z nich
+kosztowały już wdrożenie.
+
+**2026-12-22, PR #331:** oba naraz — test z `'from "services"'` i lista wskazówek kategorii w
+kolejności zwróconej przez silnik. Lokalnie zielono na SQLite, w CI (MySQL) 2 czerwone po 11 min.
+Gdy kolejność wyniku widzi użytkownik, ustal ją w kodzie (tu: kolejność wyboru), nie w teście.
+Przed pushem: `--filter` zmienionych testów na jednorazowym `mysql:8.0` w izolowanej sieci.
+
+**Kolejność kluczy JSON:** MySQL oddaje kolumnę JSON z kluczami posortowanymi (krótszy klucz pierwszy,
+potem bajtowo) i ze spacją po `:`/`,`; SQLite oddaje tekst bez zmian. Asercję na tablicy asocjacyjnej
+z kolumny JSON pisz przez `assertSameJson()` (`Tests\TestCase`: sortuje klucze obiektów, zachowuje
+kolejność list, typy porównuje ściśle - NIE `assertEquals`); surowy string JSON najpierw `json_decode`.
+
+**Listowanie tabel:** na MySQL `Schema::getTables()` / `getTableListing()` / `getViews()` BEZ schematu
+wymieniają tabele KAŻDEJ bazy na serwerze, nie tylko bieżącej. Pod `--parallel` to także bazy innych
+workerów (`registro_test_test_N`) - tabela, która istnieje tylko tam (np. `service_availabilities`
+odtworzona przez test rollbacku), trafia na listę i `select` na własnej bazie rzuca `42S02`.
+Zawsze `Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false)`.
+Incydent: CI run 51019826770, `CatalogImportRevertTest::dumpAll()`. `Schema::hasTable()` jest bezpieczne.
 
 **Praktycznie:** każda asercja na `DB::getQueryLog()`, każdy surowy SQL i każde porównanie
 wyniku agregatu wymaga przebiegu na `mysql:8.0`, choćby zmiana nie tknęła bazy.
@@ -526,6 +582,12 @@ grep passes even when the behavior is broken and breaks on innocent
 refactors. Full catalog of what's pinned today:
 `app/docs/deployment/tenant-apply.md` → "Permanent regression suite".
 
+`scripts/ci/pr-docs-only.sh` (decides whether `test.yml` may skip PHPUnit for a docs-only PR) is
+pinned by case `53` the same way: the real script against a throwaway merge commit.
+
+The PHPUnit shard splitter (`scripts/ci/test-shards.sh`) is pinned by case `54` (real tree, disjoint + union == suite,
+mutants) and the `test.yml` gate / `if:` / matrix wiring by case `55` (executes the real gate script over its truth table).
+
 ## Laravel Pint (Code Style)
 
 **CRITICAL:** All code MUST pass Pint before commit.
@@ -538,8 +600,8 @@ refactors. Full catalog of what's pinned today:
 ./vendor/bin/pint
 ```
 
-**CI runs `./vendor/bin/pint --test` before PHPUnit tests.**
-If Pint fails, tests won't even run!
+**CI runs `./vendor/bin/pint --test` in its own job (`lint`), alongside the PHPUnit shards.**
+If Pint fails, the `PHPUnit Tests` gate is red even when every test passed.
 
 ---
 
@@ -638,6 +700,23 @@ seamem. `bindRevert()` to prywatny seam jednej klasy,
 `RevertCatalogImport`), nie wspólny helper; zapisz w stubie wywołania `[$table, $to]` i je
 zasertuj, bo sam komunikat „cofnięty" pojawia się też, gdy ALTER nigdy nie poszedł.
 Prawdziwy ALTER zostaw w `CatalogImportAutoIncrementMysqlTest` (`DatabaseTruncation`, baza `catalog_test_*`; poza CI, odpalany ręcznie na jednorazowym MySQL).
+
+## Real disk under `--parallel`: one directory per test, never a shared `storage_path()`
+
+`php artisan test --parallel` runs 8 ParaTest workers against the SAME `storage/`. `Storage::fake()` isolates a disk
+per worker; a hardcoded `storage_path('app/tmp/...')` does not. Code that sweeps, lists or cleans a directory then
+deletes or sees another worker's fixtures — a test that is green alone and red in the suite.
+Incident 2026-11-24: `catalog:import`'s stale-scratch sweep (every run) deleted `CatalogImportRound3Test`'s
+back-dated dir, and `CatalogImportHardeningTest`'s "scratch cleaned up" saw other workers' dirs. Fix: path from
+config (`catalog_import.scratch_dir`, default unchanged), test sets `sys_get_temp_dir().'/x-'.bin2hex(random_bytes(6))`
+in setUp and deletes it in `beforeApplicationDestroyed()`. Per TEST, not per worker (`ParallelTesting::token()`), so
+nothing leaks from test to test either. Green alone + red in the suite = look for a shared directory first.
+
+The reverse (red alone, green in the suite) after switching to a branch with another **framework version**: stale
+compiled Blade views. `storage/framework/views` is not invalidated by a `composer install`; views compiled by 12.73
+call `DynamicComponent::withBoundAttributes()`, which 12.66 lacks → 500 in every page using `<x-dynamic-component>`.
+ParaTest workers compile into per-token dirs (`TestViews`), so the serial run sees it first. `php artisan view:clear` after every
+branch switch that changes `composer.lock` (deploy scripts already run `optimize:clear`).
 
 ## Two requests in one test: `forgetScopedInstances()`
 

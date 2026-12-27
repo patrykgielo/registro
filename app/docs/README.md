@@ -88,6 +88,8 @@ for the conceptual overview these deep-dive.
 | Tenant-Stack Provisioning | `features/tenant-stack-provisioning.md` | CLI provisioning + singleton lock for dedicated per-client stacks |
 | CMS Page Menu | `features/cms-page-menu.md` | Stable |
 | Catalog JSON importer | `features/catalog-json-importer.md` | `catalog:import` / `catalog:import-revert` / `catalog:import-status`: all-or-nothing import of a rental catalogue from JSON, ledger-scoped revert |
+| SVG logo sanitisation | `features/svg-logo-sanitization.md` | `SvgLogoSanitizer`: the one place uploaded SVG logos are cleaned (DesignHub + SystemSettings header/footer); fail closed; every caller pinned by a test |
+| Section library (panel) | `features/section-library.md` | `SectionBuilder`: cards with pictures instead of the block picker, labelled list actions, which block types each public page prints |
 | Content-grid visibility | `features/content-grid-visibility.md` | Block "Siatka treści": what the public sees per type, picker = renderer |
 | Password reset flow | `features/password-reset-flow.md` | Entry from the `/admin` and `/platform` login screens; why not Filament's `passwordReset()` |
 | SMS System | `features/sms-system/` | Stable |
@@ -95,6 +97,7 @@ for the conceptual overview these deep-dive.
 | Order Handover/Return Protocols | `features/order-protocols.md` | Download-only PDFs, generated on demand |
 | Post-Login/Registration Return | `features/post-login-return.md` | `IntendedDestination` + `CustomerLandingUrl`, session-only (no `?redirect=`) |
 | Lokalizacje / oddziały (multi-branch) | [`features/lokalizacje/`](features/lokalizacje/README.md) | **Fazy 0-2 zmergowane** (PR #227-#231): oddział jako encja + karta na stronie + stan magazynowy per oddział. **Fazy 3-9 wstrzymane** decyzją właściciela produktu do czasu weryfikacji testów pół-automatycznych |
+| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–2 zmergowane** (PR #323, #324, #327): poprawki prezentacji, sekcje produktów według reguły z podpowiedziami o danych, pole linku z podpowiedziami i menu jako drzewo. Fazy 3–9 zaplanowane |
 
 ### Guides
 
@@ -109,6 +112,7 @@ for the conceptual overview these deep-dive.
 | CMS Layouts | `guides/cms-layouts.md` |
 | Localisation (pl + en) | `guides/localisation.md` |
 | Druga maszyna i Remote Control | `guides/druga-maszyna-i-remote-control.md` |
+| Lokalny start na Windows/WSL2 (jedna komenda, keepalive, 502 po starcie, autostart) | `guides/lokalny-start-wsl.md` |
 
 ---
 
