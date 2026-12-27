@@ -51,7 +51,7 @@ class BuilderBlocks
     {
         return [
             Forms\Components\Builder\Block::make('text_block')
-                ->label('Blok tekstowy')
+                ->label('Tekst')
                 ->icon('heroicon-o-document-text')
                 ->schema([
                     Tabs::make('block_settings')
@@ -102,10 +102,11 @@ class BuilderBlocks
                                         ->image()
                                         ->required()
                                         ->directory($directory.'/images')
+                                        ->afterStateUpdated(BlockStyling::keepNewestFile(...))
                                         ->maxSize(6144),
 
                                     Forms\Components\TextInput::make('alt')
-                                        ->label('Tekst alternatywny (ALT)')
+                                        ->label('Opis zdjęcia (dla niewidomych i wyszukiwarek)')
                                         ->maxLength(255),
 
                                     Forms\Components\TextInput::make('caption')
@@ -275,7 +276,7 @@ class BuilderBlocks
                 ]),
 
             Forms\Components\Builder\Block::make('cta')
-                ->label('Call to Action')
+                ->label('Ramka z przyciskiem')
                 ->icon('heroicon-o-cursor-arrow-ripple')
                 ->schema([
                     Tabs::make('block_settings')
@@ -303,9 +304,9 @@ class BuilderBlocks
                                     Forms\Components\Select::make('style')
                                         ->label('Styl')
                                         ->options([
-                                            'primary' => 'Podstawowy (niebieski)',
-                                            'secondary' => 'Drugorzędny (szary)',
-                                            'accent' => 'Akcentowy (zielony)',
+                                            'primary' => 'Główny (kolor marki)',
+                                            'secondary' => 'Dodatkowy (szary)',
+                                            'accent' => 'Wyróżniający (zielony)',
                                         ])
                                         ->default('primary'),
                                 ]),
@@ -436,7 +437,7 @@ class BuilderBlocks
     {
         return [
             Forms\Components\Builder\Block::make('hero')
-                ->label('Hero Section')
+                ->label('Baner główny')
                 ->icon('heroicon-o-photo')
                 ->schema([
                     Tabs::make('block_settings')
@@ -467,6 +468,7 @@ class BuilderBlocks
                                         ->label('Obraz tła')
                                         ->image()
                                         ->directory($directory.'/hero')
+                                        ->afterStateUpdated(BlockStyling::keepNewestFile(...))
                                         ->maxSize(6144)
                                         ->visible(fn ($get) => $get('background_type') === 'image'),
 
@@ -485,7 +487,7 @@ class BuilderBlocks
                                         ->rows(2),
 
                                     Forms\Components\Repeater::make('cta_buttons')
-                                        ->label('Przyciski CTA')
+                                        ->label('Przyciski')
                                         ->schema([
                                             Forms\Components\TextInput::make('text')
                                                 ->label('Tekst')
@@ -497,9 +499,9 @@ class BuilderBlocks
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
                                                 ->options([
-                                                    'primary' => 'Primary',
-                                                    'secondary' => 'Secondary',
-                                                    'accent' => 'Accent',
+                                                    'primary' => 'Główny (pełny)',
+                                                    'secondary' => 'Dodatkowy (sam napis)',
+                                                    'accent' => 'Wyróżniający (kolorowy)',
                                                 ])
                                                 ->default('primary')
                                                 ->required(),
@@ -665,7 +667,7 @@ class BuilderBlocks
                 ]),
 
             Forms\Components\Builder\Block::make('feature_list')
-                ->label('Lista funkcji')
+                ->label('Atuty firmy')
                 ->icon('heroicon-o-star')
                 ->schema([
                     Tabs::make('block_settings')
@@ -746,6 +748,7 @@ class BuilderBlocks
                                         ->label('Obraz (tylko podzielony)')
                                         ->image()
                                         ->directory($directory.'/features')
+                                        ->afterStateUpdated(BlockStyling::keepNewestFile(...))
                                         ->maxSize(6144)
                                         ->visible(fn ($get) => $get('layout') === 'split'),
 
@@ -779,7 +782,7 @@ class BuilderBlocks
                 ]),
 
             Forms\Components\Builder\Block::make('cta_banner')
-                ->label('CTA Banner')
+                ->label('Baner z przyciskami')
                 ->icon('heroicon-o-cursor-arrow-ripple')
                 ->schema([
                     Tabs::make('block_settings')
@@ -798,7 +801,7 @@ class BuilderBlocks
                                         ->rows(2),
 
                                     Forms\Components\Repeater::make('cta_buttons')
-                                        ->label('Przyciski CTA')
+                                        ->label('Przyciski')
                                         ->schema([
                                             Forms\Components\TextInput::make('text')
                                                 ->label('Tekst')
@@ -810,8 +813,8 @@ class BuilderBlocks
                                             Forms\Components\Select::make('style')
                                                 ->label('Styl')
                                                 ->options([
-                                                    'primary' => 'Primary',
-                                                    'secondary' => 'Secondary',
+                                                    'primary' => 'Główny (pełny)',
+                                                    'secondary' => 'Dodatkowy (z obwódką)',
                                                 ])
                                                 ->default('primary')
                                                 ->required(),
@@ -827,14 +830,14 @@ class BuilderBlocks
                                         ->description('Tło całej sekcji (zewnętrzne)')
                                         ->schema(BlockStyling::backgroundSchema($directory.'/backgrounds'))
                                         ->collapsible(),
-                                    Section::make('Tło kontenera CTA')
+                                    Section::make('Tło ramki z przyciskami')
                                         ->description('Tło wewnętrznego kontenera z zaokrągleniami')
                                         ->schema(BlockStyling::ctaContainerSchema())
                                         ->collapsible(),
                                     Section::make('Efekty')
                                         ->schema([
                                             Forms\Components\Toggle::make('background_orbs')
-                                                ->label('Animowane tło (orbs)')
+                                                ->label('Animowane tło')
                                                 ->default(true)
                                                 ->helperText('Dekoracyjne animowane kule. Zalecane dla jednolitego koloru lub gradientu.')
                                                 ->visible(fn ($get) => in_array($get('background_type'), ['solid', 'gradient', null, 'none', ''])),
@@ -938,15 +941,13 @@ class BuilderBlocks
     }
 
     /**
-     * Fill the keys of the `query` group that are missing (or blank where a blank is not a valid
-     * value), leaving everything the admin already chose untouched.
+     * A complete `query` group of an automatic product grid. The section library's cards start from it too.
+     *
+     * @return array<string, mixed>
      */
-    private static function fillGridQueryDefaults(Get $get, Set $set): void
+    public static function gridQueryDefaults(): array
     {
-        $current = $get('query');
-        $current = is_array($current) && ! array_is_list($current) ? $current : [];
-
-        $defaults = [
+        return [
             'category_ids' => [],
             'price_min' => null,
             'price_max' => null,
@@ -960,6 +961,16 @@ class BuilderBlocks
             'see_all_url' => null,
             'see_all_label' => null,
         ];
+    }
+
+    /**
+     * Fill the keys of the `query` group that are missing (or blank where a blank is not a valid
+     * value), leaving everything the admin already chose untouched.
+     */
+    private static function fillGridQueryDefaults(Get $get, Set $set): void
+    {
+        $current = $get('query');
+        $current = is_array($current) && ! array_is_list($current) ? $current : [];
 
         // Blank is "not set" only for the fields that cannot be blank.
         foreach (['new_days', 'sort', 'limit'] as $required) {
@@ -968,7 +979,7 @@ class BuilderBlocks
             }
         }
 
-        $set('query', $current + $defaults);
+        $set('query', $current + self::gridQueryDefaults());
     }
 
     /**

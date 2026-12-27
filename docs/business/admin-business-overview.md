@@ -177,13 +177,13 @@ Oddział **nie ma własnej podstrony** — istnieje wyłącznie jako karta w sia
 
 ### Trzy rzeczy, o których trzeba pamiętać
 
-**1. Po dodaniu oddziału dopisz go do strony.** Musisz wejść w stronę CMS, znaleźć blok
-„Siatka treści" z typem „Lokalizacje" i **dopisać nowy oddział do listy**. Blok pokazuje
+**1. Po dodaniu oddziału dopisz go do strony.** Musisz wejść w stronę CMS, znaleźć sekcję
+„Oddziały" i **dopisać nowy oddział do listy**. Sekcja pokazuje
 ręcznie wybrane elementy i nie ma opcji „wszystkie". Nic o tym nie przypomina — strona po
 prostu wygląda jak wcześniej.
 
-**2. Żeby oddział zniknął ze strony, usuń go z bloku.** Usuwa go z listy do wyboru w panelu, ale
-jeśli był już w bloku — nadal się renderuje. Żeby zniknął ze strony, usuń go z bloku.
+**2. Żeby oddział zniknął ze strony, usuń go z sekcji.** Usuwa go z listy do wyboru w panelu, ale
+jeśli był już w sekcji — nadal się renderuje. Żeby zniknął ze strony, usuń go z sekcji.
 
 **3. Pierwszy oddział zostaje główny automatycznie** i nie da się usunąć ostatniego — system
 pilnuje, żeby firma zawsze miała co najmniej jedną siedzibę.

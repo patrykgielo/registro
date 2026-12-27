@@ -202,7 +202,7 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $first = array_values(array_filter($tab->getChildSchema()->getComponents(withHidden: true), fn ($c): bool => $c instanceof Section))[1];
 
         $this->assertSame('Opis produktu', (string) $first->getHeading());
-        $this->assertSame('Główny tekst strony produktu. Obrazy i galerie dodajesz blokami poniżej.', (string) $first->getDescription());
+        $this->assertSame('Główny tekst strony produktu. Zdjęcia i galerie dodajesz jako sekcje poniżej.', (string) $first->getDescription());
         $this->assertFalse($first->isCollapsed());
 
         /** @var RichEditor $body */
@@ -225,28 +225,28 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
 
         $this->assertFalse($section->isCollapsed(), 'inside a tab, collapsing only hides content');
         $this->assertFalse($section->isCollapsible());
-        $this->assertSame('Zaawansowane bloki (0)', (string) $section->getHeading());
+        $this->assertSame('Dodatkowe sekcje (0)', (string) $section->getHeading());
         $this->assertSame('Wyświetlane pod opisem, w tej kolejności. Zapisują się razem z opisem.', (string) $section->getDescription());
 
         $page = $this->openEdit($this->rentalService(['slug' => 'z-blokami', 'name' => 'Wiertarka z blokami', 'content' => $this->threeBlocks()]));
 
-        $this->assertSame('Zaawansowane bloki (3)', (string) $this->contentSection($page)->getHeading());
-        $this->assertStringContainsString('Zaawansowane bloki (3)', $page->html());
+        $this->assertSame('Dodatkowe sekcje (3)', (string) $this->contentSection($page)->getHeading());
+        $this->assertStringContainsString('Dodatkowe sekcje (3)', $page->html());
     }
 
     public function test_the_heading_count_follows_the_builder_after_add_and_delete(): void
     {
         $page = $this->openEdit($this->rentalService(['content' => $this->threeBlocks()]));
-        $this->assertStringContainsString('Zaawansowane bloki (3)', $page->html());
+        $this->assertStringContainsString('Dodatkowe sekcje (3)', $page->html());
 
-        $page->callAction(TestAction::make('add')->schemaComponent('content')->arguments(['block' => 'quote']));
+        $page->callAction(TestAction::make('addSection')->schemaComponent('content')->arguments(['preset' => 'text']));
         $this->assertCount(4, $page->get('data.content'));
-        $this->assertStringContainsString('Zaawansowane bloki (4)', $page->html());
+        $this->assertStringContainsString('Dodatkowe sekcje (4)', $page->html());
 
         $first = array_key_first($page->get('data.content'));
         $page->callAction(TestAction::make('delete')->schemaComponent('content')->arguments(['item' => $first]));
         $this->assertCount(3, $page->get('data.content'));
-        $this->assertStringContainsString('Zaawansowane bloki (3)', $page->html());
+        $this->assertStringContainsString('Dodatkowe sekcje (3)', $page->html());
     }
 
     public function test_the_section_heading_does_not_leak_into_field_names_or_keys(): void
@@ -258,7 +258,7 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $this->assertSame('form.advanced-blocks-section', $this->contentSection($page)->getKey());
     }
 
-    public function test_builder_items_are_collapsed_and_reorderable_with_buttons_and_a_block_grid_picker(): void
+    public function test_builder_items_are_collapsed_and_reorderable_with_buttons_and_copyable(): void
     {
         /** @var Builder $builder */
         $builder = $this->field($this->openEdit($this->rentalService()), 'content');
@@ -271,8 +271,8 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $this->assertTrue($builder->isDeletable());
         $this->assertTrue($builder->hasBlockLabels());
         $this->assertFalse($builder->hasBlockNumbers());
-        $this->assertSame('Dodaj blok', $builder->getAddActionLabel());
-        $this->assertSame(['default' => 1, 'sm' => 2, 'lg' => 3], $builder->getBlockPickerColumns());
+        $this->assertTrue($builder->isCloneable());
+        $this->assertSame('Dodaj sekcję', $builder->getAddActionLabel());
         $this->assertFalse($builder->shouldPartiallyRenderAfterActionsCalled(), 'the section heading shows the count, so the whole form re-renders');
     }
 
@@ -286,8 +286,8 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         // quotes JSON-escaped ("), hence the `.` in front of `u0022`.
         $this->assertSame(3, preg_match_all('/x-data="item\(JSON\.parse\(\'[^\']*isCollapsed.u0022:true[^\']*\'\)\)"\s+x-on:builder-expand\.window/', $html), 'all three items start collapsed');
         $this->assertSame(0, preg_match_all('/x-data="item\(JSON\.parse\(\'[^\']*isCollapsed.u0022:false[^\']*\'\)\)"\s+x-on:builder-expand\.window/', $html), 'none starts open');
-        $this->assertStringContainsString('Blok tekstowy — Pierwszy akapit opisu.', $html);
-        $this->assertStringContainsString('Cytat — Najlepsza wiertarka w mieście', $html);
+        $this->assertStringContainsString('<strong>Tekst</strong><span class="sb-title"> — Pierwszy akapit opisu.</span>', $html);
+        $this->assertStringContainsString('<strong>Cytat</strong><span class="sb-title"> — Najlepsza wiertarka w mieście</span>', $html);
         $this->assertStringContainsString('fi-fo-builder-item-header-start-actions', $html, 'move buttons / handle');
     }
 
@@ -297,17 +297,19 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $builder = $this->field($this->openEdit($this->rentalService()), 'content');
 
         // With data: type + summary.
-        $this->assertSame('Blok tekstowy — Tekst', $builder->getBlock('text_block')->getLabel(['content' => '<p>Tekst</p>']));
-        $this->assertSame('Call to Action — Zadzwoń do nas', $builder->getBlock('cta')->getLabel(['heading' => 'Zadzwoń do nas', 'button_text' => 'x']));
+        $this->assertSame('Tekst — Zasady wynajmu', $builder->getBlock('text_block')->getLabel(['content' => '<p>Zasady wynajmu</p>']));
+        // A summary that only repeats the name is left out.
+        $this->assertSame('Tekst', $builder->getBlock('text_block')->getLabel(['content' => '<p>Tekst</p>']));
+        $this->assertSame('Ramka z przyciskiem — Zadzwoń do nas', $builder->getBlock('cta')->getLabel(['heading' => 'Zadzwoń do nas', 'button_text' => 'x']));
         $this->assertSame('Galeria — 2 zdjęcia', $builder->getBlock('gallery')->getLabel(['images' => ['a.jpg', 'b.jpg']]));
         $this->assertSame('Cechy produktu (automatyczne) — Co zawiera usługa', $builder->getBlock('service_features')->getLabel(['heading' => 'Co zawiera usługa', 'layout' => 'grid']));
 
         // Empty data: the type alone, no dangling separator.
         $this->assertSame('Zdjęcie', $builder->getBlock('image')->getLabel([]));
-        $this->assertSame('Hero Section', $builder->getBlock('hero')->getLabel(['title' => null, 'subtitle' => '']));
+        $this->assertSame('Baner główny', $builder->getBlock('hero')->getLabel(['title' => null, 'subtitle' => '']));
 
-        // The block picker asks without state: plain type names.
-        $this->assertSame('Blok tekstowy', $builder->getBlock('text_block')->getLabel());
+        // Without state: plain type names.
+        $this->assertSame('Tekst', $builder->getBlock('text_block')->getLabel());
         $this->assertSame('Zdjęcie', $builder->getBlock('image')->getLabel(null));
     }
 
@@ -328,8 +330,8 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $this->assertSame('1 zdjęcie', BuilderBlockSummary::summarize('gallery', ['images' => ['1']]));
         $this->assertNull(BuilderBlockSummary::summarize('gallery', ['images' => []]));
         $this->assertSame('Pierwsza cecha', BuilderBlockSummary::summarize('feature_list', ['features' => [['title' => 'Pierwsza cecha']]]));
-        // On an open form FileUpload keeps `[uuid => path]`, not a bare string.
-        $this->assertSame('x.jpg', BuilderBlockSummary::summarize('image', ['image' => ['uuid-1' => 'services/images/x.jpg']]));
+        // A stored file name is random: a picture with no caption or alt has no summary.
+        $this->assertNull(BuilderBlockSummary::summarize('image', ['image' => ['uuid-1' => 'services/images/x.jpg']]));
     }
 
     public function test_summaries_cope_with_uuid_keyed_uploads_nulls_and_nested_values(): void
@@ -338,11 +340,11 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
         $this->assertNull(BuilderBlockSummary::summarize('gallery', ['images' => null]));
         $this->assertNull(BuilderBlockSummary::summarize('gallery', ['images' => 'not-an-array']));
 
-        $this->assertSame('a.jpg', BuilderBlockSummary::summarize('image', ['image' => ['uuid-1' => 'services/images/a.jpg', 'uuid-2' => 'services/images/b.jpg']]));
+        $this->assertNull(BuilderBlockSummary::summarize('image', ['image' => ['uuid-1' => 'services/images/a.jpg', 'uuid-2' => 'services/images/b.jpg']]));
         $this->assertNull(BuilderBlockSummary::summarize('image', ['image' => []]));
         $this->assertNull(BuilderBlockSummary::summarize('image', ['image' => null]));
         $this->assertNull(BuilderBlockSummary::summarize('image', ['image' => ['uuid-1' => new \stdClass]]), 'an object (pending upload) is ignored, not stringified');
-        $this->assertSame('Podpis', BuilderBlockSummary::summarize('image', ['caption' => 'Podpis', 'image' => ['uuid-1' => 'x.jpg']]), 'caption wins over the file name');
+        $this->assertSame('Podpis', BuilderBlockSummary::summarize('image', ['caption' => 'Podpis', 'image' => ['uuid-1' => 'x.jpg']]), 'the caption is the summary');
 
         $this->assertNull(BuilderBlockSummary::summarize('text_block', ['content' => null]));
         $this->assertNull(BuilderBlockSummary::summarize('text_block', ['content' => []]));
@@ -391,9 +393,10 @@ class ServiceFormContentAndSpecLayoutTest extends TestCase
 
         $this->assertStringNotContainsString('<script>alert', $html, 'no raw script tag from a block summary');
         $this->assertStringNotContainsString('<img src=x', $html);
-        // The text a summary carries is escaped by Blade on output.
-        $this->assertStringContainsString('Blok tekstowy — &lt;script&gt;alert(1)&lt;/script&gt;', $html);
-        $this->assertStringContainsString('Call to Action — Naglowek', $html, 'a script tag is removed with its body');
+        // The text a summary carries is escaped on output - in the header and in the buttons' accessible names.
+        $this->assertStringContainsString('<span class="sb-title"> — &lt;script&gt;alert(1)&lt;/script&gt;</span>', $html);
+        $this->assertStringContainsString('aria-label="Usuń: Tekst — &lt;script&gt;alert(1)&lt;/script&gt;"', $html);
+        $this->assertStringContainsString('<span class="sb-title"> — Naglowek</span>', $html, 'a script tag is removed with its body');
     }
 
     public function test_a_tiptap_document_in_a_rich_text_block_is_summarised_too(): void

@@ -351,7 +351,7 @@ class ServiceFormTileHighlightsTest extends TestCase
 
         $this->assertSame(['Specyfikacja techniczna', 'Dodatkowe punkty na kafelku'], $this->visibleHeadings($page, 'Specyfikacja'));
         $this->assertSame(
-            ['Krótki opis', 'Opis produktu', 'Zaawansowane bloki (0)'],
+            ['Krótki opis', 'Opis produktu', 'Dodatkowe sekcje (0)'],
             $this->visibleHeadings($page, 'Treść'),
             '"Co zawiera usługa" is no longer in Treść for a rental',
         );
@@ -371,7 +371,7 @@ class ServiceFormTileHighlightsTest extends TestCase
         $page = $this->openEdit($this->timeSlotService(['features' => ['Mycie', 'Woskowanie']]));
 
         $this->assertSame(
-            ['Krótki opis', 'Opis produktu', 'Zaawansowane bloki (0)', 'Co zawiera usługa'],
+            ['Krótki opis', 'Opis produktu', 'Dodatkowe sekcje (0)', 'Co zawiera usługa'],
             $this->visibleHeadings($page, 'Treść'),
         );
         $this->assertSame([], $this->visibleHeadings($page, 'Specyfikacja'), 'the whole Specyfikacja tab is rental-only');

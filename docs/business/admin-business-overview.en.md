@@ -173,12 +173,12 @@ A branch has **no page of its own** — it exists only as a card in a grid on a 
 ### Three things to remember
 
 **1. After adding a branch, add it to the page.** You must open the CMS page, find the
-"Content grid" block set to "Locations" and **add the new branch to its list**. The block shows
+"Oddziały" (branches) section and **add the new branch to its list**. The section shows
 a manually picked set and has no "all of them" option. Nothing reminds you — the page simply
 looks unchanged.
 
-**2. To take a branch off the website, remove it from the block.** It disappears from the picker in the panel,
-but if it was already in a block it keeps rendering. To hide it, remove it from the block.
+**2. To take a branch off the website, remove it from the section.** It disappears from the picker in the panel,
+but if it was already in a section it keeps rendering. To hide it, remove it from the section.
 
 **3. The first branch automatically becomes the primary one**, and the last one cannot be
 deleted — the system makes sure a company always has at least one site.
