@@ -1,6 +1,6 @@
 # Offer on the website — products, content and promotions
 
-> **Status: phases 0–1 BUILT (reach environments with the next release), phases 2–3 and 5 BUILT (same release), phase 4 BUILT (same release), phases 6–8 PLANNED.** This page describes how a business owner will build a site
+> **Status: phases 0–5 AVAILABLE on the test environment (UAT) since 2026-12-27, phases 6–8 PLANNED.** This page describes how a business owner will build a site
 > that sells the offer: product sections assembled from rules, links picked from a list, category
 > tiles, trust, recommendations and priced promotions. Each section carries its own status.
 > Technical plan and delivery order: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -28,7 +28,7 @@ highlight chosen items with the **"Featured"** ("Polecane") toggle on the produc
 
 ## 1. Algorithmic sections — products chosen by a rule
 
-> **Status: BUILT (Phase 1)** — available with the next release.
+> **Status: BUILT (Phase 1)** — available on the test environment (UAT).
 
 In a product section (content type: Products) you choose **Selection → "Automatic — by criteria"** and set:
 
@@ -57,7 +57,7 @@ they drop out of the section by themselves. Discounts and struck-through prices 
 
 ## 2. Links picked from a list and the menu as a tree
 
-> **Status: BUILT (Phase 2)** — available with the next release.
+> **Status: BUILT (Phase 2)** — available on the test environment (UAT).
 
 **Button links.** In buttons (Baner główny, Ramka z przyciskiem, Baner z przyciskami) and in the "See all" link the field
 **"Where the button leads"** ("Dokąd prowadzi przycisk") works as a search: you start typing a
@@ -96,7 +96,7 @@ of the menu, off removes it; removing the item in the menu editor turns the swit
 
 ## 3. Wording that fits the business
 
-> **Status: BUILT (Phase 3)** — available with the next release.
+> **Status: BUILT (Phase 3)** — available on the test environment (UAT).
 
 A rental business sees **"Products"** wherever the offer is mentioned, a service business sees
 **"Services"**, and a business running both sees a name covering both. This applies to the panel,
@@ -113,7 +113,7 @@ typed by hand has to be corrected or replaced with a pick from the list.
 ## 4. Categories as the shop window
 
 > **Status: category page (Phase 4A) and rental page with category tiles (Phase 4B) BUILT** —
-> available with the next release. Category sections for other pages ship with it.
+> available on the test environment (UAT). Category sections for other pages ship with it.
 
 **The category page.** A customer who opens a category can:
 
@@ -159,7 +159,7 @@ pages from the section library ([how to set them up](page-sections.en.md)).
 
 ## 5. Product tiles in four styles
 
-> **Status: BUILT (Phase 5)** — available with the next release.
+> **Status: BUILT (Phase 5)** — available on the test environment (UAT).
 
 A tile shows what lets a customer judge a product in a second: the photo, the kind of equipment and
 the model, two or three parameters, and the gross price per day with the longer-rental rate below it.

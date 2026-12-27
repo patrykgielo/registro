@@ -1,6 +1,6 @@
 # Faza 4 — Kategorie: strona kategorii, SEO, kafle, zakładki, biblioteka sekcji
 
-**Status:** 🟡 w toku od 2026-12-26.
+**Status:** ✅ zmergowana 2026-12-27 (PR #341–#345), na UAT od `v0.13.0-rc43`.
 
 - **4A — strona kategorii i jej treść:** scalona (PR #341).
 - **4B — zdjęcie, kafle, zakładki, katalog, biblioteka sekcji:** wygląd wybrany 2026-12-26, trzy PR-y (podział niżej).
