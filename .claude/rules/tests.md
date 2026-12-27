@@ -744,3 +744,6 @@ tych dwóch statyków nie resetuje nikt. Produkcja bez wpływu (statyki w PHP-FP
 **Uwaga na różnicę przebiegów:** `deploy-production.yml` puszcza `php artisan test --testsuite=Feature`
 w JEDNYM procesie, a CI na PR dzieli pliki na shardy i procesy `--parallel`. Zielone CI nie dowodzi
 braku przecieku stanu statycznego — może wyjść dopiero na bramce wdrożenia.
+
+**Asercje „tego NIE ma na stronie” a Faker `pl_PL`:** krótki ciąg trafia w losowe dane („zł” w „Kozłowski”,
+także z `company()`). Ustal wszystko, co strona drukuje (`StorefrontLocaleHttpTest` ustala też token CSRF).
