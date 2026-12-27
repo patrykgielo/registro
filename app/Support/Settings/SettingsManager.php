@@ -190,17 +190,7 @@ class SettingsManager
         $tenantId = $organization?->id;
 
         if ($tenantId) {
-            $tenantCacheKey = self::CACHE_PREFIX.":tenant:{$tenantId}:{$group}:{$key}";
-
-            $tenantValue = Cache::remember($tenantCacheKey, self::CACHE_TTL, function () use ($group, $key, $tenantId) {
-                $setting = Setting::withoutGlobalScope('organization')
-                    ->where('organization_id', $tenantId)
-                    ->group($group)
-                    ->key($key)
-                    ->first();
-
-                return $setting ? $this->unwrapValue($setting->value) : self::TENANT_ROW_MISS;
-            });
+            $tenantValue = $this->tenantRowValue($group, $key, $tenantId);
 
             if ($tenantValue !== self::TENANT_ROW_MISS) {
                 return $tenantValue;
@@ -208,6 +198,33 @@ class SettingsManager
         }
 
         return $this->getGlobal($path, $default);
+    }
+
+    /**
+     * The organization's OWN value, or null - never the global row. For settings that point at the
+     * organization's own records, where an inherited id would be somebody else's.
+     */
+    public function getOwnForOrganization(string $path, Organization $organization): mixed
+    {
+        [$group, $key] = $this->parsePath($path);
+        $value = $this->tenantRowValue($group, $key, $organization->id);
+
+        return $value === self::TENANT_ROW_MISS ? null : $value;
+    }
+
+    private function tenantRowValue(string $group, string $key, int $tenantId): mixed
+    {
+        $cacheKey = self::CACHE_PREFIX.":tenant:{$tenantId}:{$group}:{$key}";
+
+        return Cache::remember($cacheKey, self::CACHE_TTL, function () use ($group, $key, $tenantId) {
+            $setting = Setting::withoutGlobalScope('organization')
+                ->where('organization_id', $tenantId)
+                ->group($group)
+                ->key($key)
+                ->first();
+
+            return $setting ? $this->unwrapValue($setting->value) : self::TENANT_ROW_MISS;
+        });
     }
 
     /**

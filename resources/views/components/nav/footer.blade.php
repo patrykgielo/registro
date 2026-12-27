@@ -36,6 +36,12 @@
         default => 'md:grid-cols-1',
     };
     $brandColSpanClass = $extraColumns === 2 ? 'md:col-span-2' : '';
+
+    // Privacy policy / terms: only the current tenant's chosen, publicly reachable pages.
+    $tenant = request()->attributes->get('tenant');
+    $legalLinks = $tenant instanceof \App\Models\Organization
+        ? app(\App\Support\Cms\LegalLinks::class)->footer($tenant)
+        : [];
 @endphp
 
 <footer class="bg-dark-bg text-dark-text mt-auto">
@@ -101,10 +107,13 @@
             <p class="text-sm text-dark-text-muted">
                 {!! __('storefront.footer.rights', ['year' => date('Y'), 'brand' => e($brandName)]) !!}
             </p>
-            <div class="flex items-center gap-6 text-sm">
-                <a href="#" class="text-dark-text-muted hover:text-dark-text transition-colors">{{ __('storefront.footer.privacy') }}</a>
-                <a href="#" class="text-dark-text-muted hover:text-dark-text transition-colors">{{ __('storefront.footer.terms') }}</a>
-            </div>
+            @if($legalLinks !== [])
+                <div class="flex items-center gap-6 text-sm">
+                    @foreach($legalLinks as $link)
+                        <a href="{{ $link['href'] }}" class="text-dark-text-muted hover:text-dark-text transition-colors">{{ $link['label'] }}</a>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </x-layout.container>
 </footer>

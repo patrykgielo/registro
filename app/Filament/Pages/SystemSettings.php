@@ -15,6 +15,9 @@ use App\Models\Page as PageModel;
 use App\Notifications\OrganizationClosureRequestedNotification;
 use App\Notifications\OrganizationClosureWithdrawnNotification;
 use App\Services\Sms\SmsService;
+use App\Support\Cms\LegalLinks;
+use App\Support\Cms\LinkRef;
+use App\Support\Cms\LinkResolver;
 use App\Support\Heroicons;
 use App\Support\Media\LogoUploadStorer;
 use App\Support\Settings\SettingsManager;
@@ -41,6 +44,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use UnitEnum;
 
@@ -170,6 +175,13 @@ class SystemSettings extends Page implements HasForms
     {
         $settingsManager = app(SettingsManager::class);
         $allSettings = $settingsManager->all();
+
+        // all() merges the global rows in; a legal page id must only ever be this organization's own.
+        $tenant = TenantFeature::currentTenant();
+
+        foreach (LegalLinks::KEYS as $key) {
+            $allSettings['cms'][$key] = $tenant === null ? null : app(LegalLinks::class)->existingPageId($key, $tenant);
+        }
 
         // Flatten settings for form
         $this->form->fill($allSettings);
@@ -302,7 +314,9 @@ class SystemSettings extends Page implements HasForms
             'cms' => [
                 'label' => 'Ustawienia CMS zapisane',
                 'rules' => [
-                    'homepage_page_id' => ['required', 'integer', 'exists:pages,id'],
+                    'homepage_page_id' => ['required', 'integer', $this->ownPageExistsRule()],
+                    LegalLinks::PRIVACY => ['nullable', 'integer', $this->ownPageExistsRule()],
+                    LegalLinks::TERMS => ['nullable', 'integer', $this->ownPageExistsRule()],
                     'footer_column_title' => ['nullable', 'string', 'max:50'],
                 ],
             ],
@@ -1139,6 +1153,13 @@ class SystemSettings extends Page implements HasForms
                             }),
                     ]),
 
+                Section::make('Dokumenty prawne w stopce')
+                    ->description('Linki na dole każdej strony sklepu')
+                    ->schema([
+                        $this->legalPageSelect(LegalLinks::PRIVACY, 'Strona z polityką prywatności', 'Polityka prywatności'),
+                        $this->legalPageSelect(LegalLinks::TERMS, 'Strona z regulaminem', 'Regulamin'),
+                    ]),
+
                 Section::make('Footer')
                     ->description('Konfiguracja stopki strony')
                     ->schema([
@@ -1157,6 +1178,58 @@ class SystemSettings extends Page implements HasForms
                         ->icon('heroicon-o-check'),
                 ])->columnSpanFull(),
             ]);
+    }
+
+    private function legalPageSelect(string $key, string $label, string $linkName): Select
+    {
+        return Select::make('cms.'.$key)
+            ->label($label)
+            ->options(fn (): array => $this->legalPageOptions())
+            ->searchable()
+            ->live()
+            ->helperText(fn (Get $get): string => $this->legalPageHelp($get('cms.'.$key), $linkName));
+    }
+
+    /**
+     * @return array<int, string> every page of this organization, drafts marked
+     */
+    private function legalPageOptions(): array
+    {
+        $tenant = TenantFeature::currentTenant();
+
+        if ($tenant === null) {
+            return [];
+        }
+
+        return once(fn (): array => PageModel::withoutGlobalScope('organization')
+            ->where('organization_id', $tenant->id)
+            ->orderBy('title')
+            ->get(['id', 'title', 'published_at'])
+            ->mapWithKeys(fn (PageModel $page): array => [
+                $page->id => $page->published_at?->lte(now()) ? $page->title : $page->title.' (nieopublikowana)',
+            ])
+            ->all());
+    }
+
+    private function legalPageHelp(mixed $pageId, string $linkName): string
+    {
+        $tenant = TenantFeature::currentTenant();
+        $ref = LinkRef::fromMixed(['type' => LinkRef::PAGE, 'id' => $pageId]);
+
+        if ($tenant === null || $ref === null) {
+            return "Puste pole: po zapisaniu w stopce nie ma linku „{$linkName}”.";
+        }
+
+        $resolution = app(LinkResolver::class)->resolve($ref, $tenant);
+
+        return $resolution->isOk()
+            ? "Po zapisaniu link „{$linkName}” jest widoczny w stopce. Wyczyść pole, aby go usunąć."
+            : "Po zapisaniu link „{$linkName}” nie będzie widoczny w stopce, bo {$resolution->reason}.";
+    }
+
+    private function ownPageExistsRule(): Exists
+    {
+        return Rule::exists('pages', 'id')->where('organization_id', TenantFeature::currentTenant()?->id ?? 0);
     }
 
     /**

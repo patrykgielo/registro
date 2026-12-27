@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\RentalAvailabilityService;
 use App\Support\LocationContext;
 use App\Support\Settings\SettingsManager;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,18 @@ class CartService
         protected SettingsManager $settings,
         protected LocationContext $locationContext,
     ) {}
+
+    /**
+     * Refundable deposit of the given cart lines: the one sum shown in the cart and the checkout and stored on
+     * the order. Never part of the total. Reads the `service` relation of each line (a missing one counts as 0),
+     * so callers load it beforehand.
+     *
+     * @param  Collection<int, CartItem>  $items
+     */
+    public function depositTotal(Collection $items): float
+    {
+        return $items->sum(fn (CartItem $item) => ($item->service->deposit_amount ?? 0) * $item->quantity);
+    }
 
     /**
      * Returns an existing active cart or creates a new one.
@@ -526,10 +539,8 @@ class CartService
             $customerType = $checkoutData['customer_type'] ?? 'natural_person';
             $isBusinessCustomer = $customerType === 'business';
 
-            // Calculate total deposit from cart items (snapshot at checkout time)
-            $depositTotal = $items->sum(function ($item) {
-                return ($item->service->deposit_amount ?? 0) * $item->quantity;
-            });
+            // Snapshot at checkout time.
+            $depositTotal = $this->depositTotal($items);
 
             $now = now();
 

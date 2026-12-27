@@ -4,7 +4,7 @@ Jak właściciel firmy pokazuje ofertę na stronie: bloki CMS z produktami, link
 karta produktu, zaufanie, rekomendacje i promocje. Opis biznesowy (pl/en):
 [`docs/business/oferta-na-stronie.md`](../../../../docs/business/oferta-na-stronie.md).
 
-**Status:** 🟢 Fazy 0–3 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21; #334 — 2026-12-22) oraz faza 5 (#336–#338); na UAT jeszcze nie ma — czekają w paczce na najbliższy tag rc. Faza 4 w toku, 6–9 zaplanowane. Źródło: konfiguracja strony
+**Status:** 🟢 Fazy 0–3 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21; #334 — 2026-12-22) faza 4 (#341–#345 — 2026-12-26/27) oraz faza 5 (#336–#338); na UAT od `v0.13.0-rc43` (2026-12-27, [notatka](../../../../docs/releases/2026-12-27-oferta-na-stronie.md)). Fazy 6–9 zaplanowane. Źródło: konfiguracja strony
 głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożyczalni
 (`astro-figma-prototype/design/claude/`, październik 2026).
 
@@ -16,12 +16,15 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 1 | [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczne.md) | tryb „według reguły" w siatce produktów, produkty w promocjach, popularność z zamówień, sygnały braków danych | ✅ zmergowana 2026-12-20 ([PR #324](https://github.com/patrykgielo/registro/pull/324)); usprawnienia 1.9 i 1.10 przeniesione do Fazy 9 (wydajność); usterka 1.11 (podpowiedzi o danych za nisko) naprawiona 2026-12-22 — wynik na górze bloku, wskazówki przy polach |
 | 2 | [faza-2-linki-i-menu.md](faza-2-linki-i-menu.md) · [linki-i-menu.md](linki-i-menu.md) | pole linku z autosugestią (wskazanie `{type,id}` rozwiązywane przy renderze), pozycje menu typu link, komenda `cms:relativize-links`; 2026-12-21: menu jako drzewo (2.6, nagłówek i stopka, 2 poziomy, strony w drzewie) i jedno pole linku z opisem celu (2.7) | ✅ zmergowana 2026-12-21 ([PR #327](https://github.com/patrykgielo/registro/pull/327)); opis techniczny: [linki-i-menu.md](linki-i-menu.md) |
 | 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta; adresy produktów `/wypozyczalnia/{kategoria}/{produkt}` (bez przekierowań — decyzja 2026-12-22) | ✅ zmergowana 2026-12-22 ([PR #334](https://github.com/patrykgielo/registro/pull/334)) |
-| 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), strona kategorii, kafle, produkty w zakładkach, katalog, biblioteka sekcji w panelu | 🟡 w toku: 4A scalona (PR #341); 4B w trzech PR-ach |
+| 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), strona kategorii, kafle, produkty w zakładkach, katalog, biblioteka sekcji w panelu | ✅ zmergowana 2026-12-27 (4A: [PR #341](https://github.com/patrykgielo/registro/pull/341); 4B: [#342](https://github.com/patrykgielo/registro/pull/342), [#343](https://github.com/patrykgielo/registro/pull/343), [#344](https://github.com/patrykgielo/registro/pull/344), [#345](https://github.com/patrykgielo/registro/pull/345)) |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | ✅ zmergowana 2026-12-23 ([PR #338](https://github.com/patrykgielo/registro/pull/338)): cztery style kafelków (Miękki, Techniczny, Katalogowy, Budowlany) |
 | 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 zaplanowana |
 | 7 | [faza-7-rekomendacje.md](faza-7-rekomendacje.md) | powiązane produkty (ręcznie) + podpowiedzi z historii klienta | 🔵 zaplanowana (dalsza lista) |
 | 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana — najpierw osobna analiza (lista pytań w dokumencie fazy) |
 | 9 | [faza-9-wydajnosc.md](faza-9-wydajnosc.md) | pomiar i pamięć podręczna sekcji ofertowych (popularność liczona z góry, cache wyników bloków) | 🔵 zaplanowana |
+
+Poprawki po teście wydania `v0.13.0-rc43` na UAT (przyciski haseł i profilu, układ strony produktu na telefonie, kaucja
+w koszyku, linki prawne w stopce): [poprawki-po-uat-rc43.md](poprawki-po-uat-rc43.md).
 
 Kolejność realizacji: **0 → 1**, potem 2–8 według decyzji właściciela. Każda faza to osobny PR
 do `develop` i osobne zadanie-rodzic w ClickUp (lista Application, zadania „Oferta N. …"

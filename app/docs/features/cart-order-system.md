@@ -178,7 +178,10 @@ See full details: `app/docs/features/checkout-legal-compliance.md`
 
 ### Kaucja (Security Deposit)
 - NOT included in order `total_amount` — tracked separately
-- `deposit_amount` = sum of `service->deposit_amount * quantity` per cart item
+- `deposit_amount` = sum of `service->deposit_amount * quantity` per cart item (a missing service = 0), computed by one
+  method, `CartService::depositTotal()`, used by the cart, the checkout and the order write. It reads the `service`
+  relation, so callers load it first (no query per line).
+- Cart (`cart/show`) and checkout show it as "Kaucja zwrotna (przy odbiorze)" below the total; no line when the sum is 0.
 - `deposit_status`: `not_required` → `pending` → `collected` → `returned` / `partial_return` / `forfeited`
 - Managed by admin in Filament: collect/return/forfeit actions
 - Physical collection at equipment pickup (off-system)

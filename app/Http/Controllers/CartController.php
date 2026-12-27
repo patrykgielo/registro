@@ -31,7 +31,9 @@ class CartController extends Controller
 
         $cart = $this->cart->getOrCreateCart($org, auth()->user());
 
-        return view('cart.show', compact('cart'));
+        $depositTotal = $this->cart->depositTotal($cart->items);
+
+        return view('cart.show', compact('cart', 'depositTotal'));
     }
 
     /**

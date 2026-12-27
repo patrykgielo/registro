@@ -737,7 +737,13 @@ mechanical sweep riding along on a login-page bug fix. Filament admin pages
 through `resources/css/filament/admin.css`/`platform.css`, a separate Vite entry with its own
 Filament-managed `primary` color scale, so `bg-primary-*` there is not the same bug.
 
-Not fixed here, flagged for a dedicated follow-up branch:
+**Update 2026-12-27** ([`poprawki-po-uat-rc43.md`](oferta-na-stronie/poprawki-po-uat-rc43.md)): `components/ios/button` and
+all of `profile/**` are fixed and guarded by `tests/Feature/Storefront/AccountPagesBrandClassesTest.php`. Shop views that no
+longer contain the scale are off the list too. Still open: `booking-wizard/**`, `components/booking-wizard/**`,
+`booking/create`, `components/cms/**`, `content-blocks/feature-list`, `ios/{hero-banner,breadcrumbs}`,
+`home-fallback`.
+
+The original list, not fixed in the sixth pass:
 `resources/views/components/ios/{button,service-card,hero-banner,breadcrumbs}.blade.php`,
 `resources/views/components/cms/{card,partials/builder-blocks,partials/content-header,partials/sidebar}.blade.php`,
 `resources/views/components/interactive/{modal,drawer,toast,tooltip}.blade.php`,
