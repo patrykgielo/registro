@@ -215,7 +215,9 @@ per-resource reasoning lives in the PR description; summary:
   `app/Filament/Support/BuilderBlocks.php` (unchanged — raw, unescaped
   HTML/JS in tenant-facing CMS pages is a stored-XSS primitive; opening it
   was judged disproportionate to the benefit and was not part of any
-  explicit ask).
+  explicit ask). Hiding the block only shapes the form; the restriction is
+  enforced on save by `SectionGuard` (see
+  `app/docs/features/section-library.md`).
 
 Vehicle-related resources (`VehicleTypeResource`, `CarBrandResource`,
 `CarModelResource`) were explicitly NOT touched — a separate, already-planned

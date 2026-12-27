@@ -371,6 +371,11 @@ Pełny opis i „jak dodać kartę": `app/docs/features/section-library.md`.
   przyjmują jego uuid (usunięcie, przesunięcie), a ruch innych sekcji spycha go na koniec. `SectionBuilder`
   nadpisuje `moveUp`/`moveDown`/`reorder`/`delete` (tylko renderowane, ukryte trzymają swoje miejsce). Dziś
   ukrywany jest tylko `custom_html`, świadomie.
+- **`->visible()` na bloku Buildera NIE jest kontrolą dostępu.** Filament waliduje, dehydratuje i czyści tylko
+  elementy, których blok renderuje; reszta przesłanego stanu trafia do bazy bez zmian. Pilnuje tego reguła
+  `App\Filament\Sections\SectionGuard` na `SectionBuilder`: elementy nierenderowane muszą być identyczne
+  z zapisanymi w bazie. Reguła jest `implicit`, inaczej `null` zamiast listy omija ją i kasuje sekcje. Goły
+  `Builder` z ukrytym blokiem tej ochrony nie ma.
 - **Kopiowanie elementu z niezapisanym plikiem wymaga własnego pliku tymczasowego** — `TemporaryUploadedFile`
   znika po pierwszym zapisie i drugi element dostaje `null` mimo `required()`.
 - **Nowy blok = te miejsca:** formularz (`BlockShell`), jedna gałąź w

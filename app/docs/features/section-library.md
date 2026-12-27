@@ -13,6 +13,7 @@ No migration; a stored page saved without edits keeps the same `content`.
 | `app/Filament/Sections/SectionPreset.php` | One card |
 | `app/Filament/Sections/SectionGroup.php` | Groups and their order |
 | `app/Filament/Sections/SectionEditor.php` | The five editors and **which block types each public page prints** |
+| `app/Filament/Sections/SectionGuard.php` | Server-side rule on the list: what the form does not render stays as stored |
 | `app/Filament/Support/BuilderBlockSummary.php` | Header of a list item: picture, name, summary, badges |
 | `resources/views/filament/sections/library.blade.php` | Slide-over content |
 | `resources/js/section-library.js` | Search, group jumps, and opening/focusing a newly added section |
@@ -91,6 +92,34 @@ the list with the badge "Nie pokaże się na tej stronie".
 
 `custom_html` keeps the `->visible()` it already had on the block type (super-admin only): a tenant admin does
 not see a stored custom HTML section.
+
+## Server-side guard for blocks the user does not see
+
+`->visible()` on a block type only decides what the form shows. It is **not access control**: Filament
+validates, dehydrates and sanitises only the entries whose block it renders, and writes every other entry of
+the submitted list as it arrived.
+
+`SectionGuard` (`app/Filament/Sections/`), a validation rule on `SectionBuilder` and therefore on all five
+editors, closes this. The form processes the entries it renders. **All other entries, in their order, must equal
+those stored in the database when the save request loads the record**; on a create page there are none. The order
+of keys inside an entry and `1.0` versus `1` do not matter. Any difference is a validation error on the section
+list and nothing is saved.
+
+The guard relies on Filament giving a dotted item key a new one before it builds the fields, so that a rendered
+key is never read as a nested path. `SectionGuardTest` fails if that stops.
+
+- A tenant admin cannot add, change, remove or retype a custom HTML section. Saving a page that holds one, and
+  moving, duplicating or deleting the sections around it, works as before.
+- A super-admin renders every block, so only unknown or malformed entries fall under the guard. An unknown type
+  already stored blocks nobody's save.
+- The rule is implicit: a null or missing list is checked too, because saving it would delete stored sections.
+- The guard protects content, not position: only forged state could move a section the user does not see relative
+  to the others, and that adds no code.
+- A list entry that is not an array stops Filament with an error before any rule runs; nothing is saved.
+- If the platform administrator changes such a section while someone has the form open, that save is refused
+  and a page refresh picks the change up.
+- A new editor of `content` must use `SectionBuilder`. Writes that bypass the form (console import, seeders,
+  maintenance commands) are not covered.
 
 ## A section the user does not see
 
