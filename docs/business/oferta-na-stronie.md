@@ -1,6 +1,6 @@
 # Oferta na stronie — prezentacja produktów, treści i promocji
 
-> **Status: fazy 0–1 WDROŻONE w kodzie (trafią na środowiska z najbliższym wydaniem), fazy 2–3 i 5 WDROŻONE w kodzie (z tym samym wydaniem), faza 4 WDROŻONA w kodzie (z tym samym wydaniem), fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
+> **Status: fazy 0–5 DOSTĘPNE na środowisku testowym (UAT) od 2026-12-27, fazy 6–8 PLANOWANE.** Ten dokument opisuje, jak właściciel firmy będzie budował
 > stronę sprzedającą ofertę: sekcje produktów składane z reguł, linki wybierane z listy, kafle
 > kategorii, zaufanie, rekomendacje i promocje z ceną. Każda sekcja ma własny status.
 > Plan techniczny i kolejność wdrożenia: [`app/docs/features/oferta-na-stronie/`](../../app/docs/features/oferta-na-stronie/README.md).
@@ -27,7 +27,7 @@ Na kartach produktów wyróżniasz wybrane pozycje przełącznikiem **„Polecan
 
 ## 1. Sekcje algorytmiczne — produkty dobierane regułą
 
-> **Status: WDROŻONE (Faza 1)** — dostępne z najbliższym wydaniem.
+> **Status: WDROŻONE (Faza 1)** — dostępne na środowisku testowym (UAT).
 
 W sekcji z produktami (typ treści: Produkty) wybierasz **Sposób wyboru → „Automatycznie — według kryteriów"** i ustawiasz:
 
@@ -56,7 +56,7 @@ same znikają z sekcji. Rabat i cena przekreślona to Faza 8.
 
 ## 2. Linki wybierane z listy i menu jako drzewo
 
-> **Status: WDROŻONE (Faza 2)** — dostępne z najbliższym wydaniem.
+> **Status: WDROŻONE (Faza 2)** — dostępne na środowisku testowym (UAT).
 
 **Link w przycisku.** W przyciskach (Baner główny, Ramka z przyciskiem, Baner z przyciskami) i w linku „Zobacz wszystkie” pole
 **„Dokąd prowadzi przycisk”** działa jak wyszukiwarka: zaczynasz pisać nazwę — „Wyp…”, „Zagęsz…” —
@@ -94,7 +94,7 @@ menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten pr
 
 ## 3. Nazewnictwo dopasowane do branży
 
-> **Status: WDROŻONE (Faza 3)** — dostępne z najbliższym wydaniem.
+> **Status: WDROŻONE (Faza 3)** — dostępne na środowisku testowym (UAT).
 
 W wypożyczalni wszędzie, gdzie mowa o ofercie, widzisz **„Produkty"**, w firmie usługowej —
 **„Usługi"**, w firmie łączącej oba modele — nazwę obejmującą oba. Dotyczy panelu, wyboru typu
@@ -108,8 +108,8 @@ poprawić albo zamienić na wybór z listy.
 
 ## 4. Kategorie jako wizytówka oferty
 
-> **Status: strona kategorii (Faza 4A) i strona wypożyczalni z kaflami kategorii (Faza 4B) WDROŻONE w kodzie** —
-> dostępne z najbliższym wydaniem, razem z sekcjami kategorii dla innych stron.
+> **Status: strona kategorii (Faza 4A) i strona wypożyczalni z kaflami kategorii (Faza 4B) WDROŻONE** —
+> dostępne na środowisku testowym (UAT), razem z sekcjami kategorii dla innych stron.
 
 **Strona kategorii.** Klient, który wchodzi w kategorię, może:
 
@@ -155,7 +155,7 @@ i innych stronach, z biblioteki sekcji ([jak to ustawić](page-sections.md)).
 
 ## 5. Kafelki produktów w czterech stylach
 
-> **Status: WDROŻONE (Faza 5)** — dostępne z najbliższym wydaniem.
+> **Status: WDROŻONE (Faza 5)** — dostępne na środowisku testowym (UAT).
 
 Kafelek pokazuje to, co pozwala ocenić produkt w sekundę: zdjęcie, rodzaj sprzętu i model, dwa lub
 trzy parametry oraz cenę brutto za dobę, a pod nią stawkę przy dłuższym wynajmie. Długie nazwy nie są
