@@ -724,3 +724,23 @@ php-fpm builds a fresh container per request; the test app is reused. A `scoped`
 header reads) therefore serves the FIRST request's data again on the second — a deactivated branch kept showing in the
 header while the page under test was right. Call `$this->app->forgetScopedInstances()` before each extra `$this->get()`
 that follows a data change.
+
+## Statyczne widoki paginacji przeciekają między testami (2026-12-27)
+
+**Objaw:** testy linków paginacji (`RentalCatalogueSearchTest`, `RentalCategoryPageTest`) zielone same,
+czerwone po `ServiceAreaWaitlistResourceTest` w tym samym procesie: zamiast linków `?page=2` jest
+paginacja Livewire (przyciski `wire:click`).
+
+**Przyczyna:** `SupportPagination` z Livewire przy `boot()` komponentu z `WithPagination` podmienia
+statyczne `Paginator::$defaultView` / `$defaultSimpleView`, a przywraca je dopiero w `destroy()`.
+Żądanie przerwane po drodze (403) zostawia `livewire::tailwind` do końca procesu. Resolvery ścieżki,
+strony i query Laravel rejestruje od nowa z każdą aplikacją (`PaginationServiceProvider::register`),
+tych dwóch statyków nie resetuje nikt. Produkcja bez wpływu (statyki w PHP-FPM żyją jedno żądanie).
+
+**Zapobieganie:** `Tests\TestCase::setUp()` woła `Paginator::useTailwind()` (pilnuje
+`PaginationViewsIsolationTest`) — nie powtarzaj tego w klasach; nadpisując `setUp()`, wołaj
+`parent::setUp()`. Inny statyk biblioteki, który test może zostawić brudny, resetuj w tym samym miejscu.
+
+**Uwaga na różnicę przebiegów:** `deploy-production.yml` puszcza `php artisan test --testsuite=Feature`
+w JEDNYM procesie, a CI na PR dzieli pliki na shardy i procesy `--parallel`. Zielone CI nie dowodzi
+braku przecieku stanu statycznego — może wyjść dopiero na bramce wdrożenia.

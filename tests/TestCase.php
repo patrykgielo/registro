@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Pagination\Paginator;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -20,6 +21,21 @@ abstract class TestCase extends BaseTestCase
      * `.claude/rules/tests.md` -> "Reference data seeding".
      */
     protected $seeder = \Database\Seeders\TestReferenceDataSeeder::class;
+
+    /**
+     * Livewire swaps the two static default pagination views when a component with
+     * WithPagination boots and restores them only in destroy(), which is skipped when
+     * the request aborts in between (e.g. a 403). The statics outlive the application,
+     * so every later test in the same PHP process would render `livewire::tailwind`.
+     * Reset in setUp: it holds however the previous test ended. Before the parent call, so a
+     * default set by a service provider would still win, as in production.
+     */
+    protected function setUp(): void
+    {
+        Paginator::useTailwind();
+
+        parent::setUp();
+    }
 
     /**
      * Sorts the keys of every associative array, however deep, and leaves LISTS in the order they came.

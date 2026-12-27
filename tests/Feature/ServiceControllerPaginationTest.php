@@ -25,31 +25,8 @@ class ServiceControllerPaginationTest extends TestCase
     {
         parent::setUp();
 
-        // Illuminate\Pagination\Paginator::$defaultView is a class-level static
-        // — in a full suite run, any earlier test that renders a Livewire
-        // component using the WithPagination trait registers Livewire's own
-        // pagination view (wire:click buttons, no ?page= query string) for the
-        // rest of the PHP process, order-dependently breaking assertions tied
-        // to plain-href markup here. Force Laravel's own default back before
-        // each test so this test is deterministic regardless of run order.
-        Paginator::useTailwind();
-
         $this->org = Organization::factory()->create();
         $this->app['request']->attributes->set('tenant', $this->org);
-    }
-
-    protected function tearDown(): void
-    {
-        // Paginator::$defaultView is a class-level static. Framework's own
-        // default (Illuminate\Pagination\AbstractPaginator::$defaultView) is
-        // already 'pagination::tailwind' — useTailwind() is the correct
-        // "reset to real default" call, not a project-specific choice. Re-run
-        // it here so this test doesn't leave a Livewire-registered view (or
-        // any other override) active for whatever test happens to run next
-        // in the same PHP process.
-        Paginator::useTailwind();
-
-        parent::tearDown();
     }
 
     /**
