@@ -6,6 +6,7 @@ namespace App\Filament\Forms\Components;
 
 use App\Filament\Sections\SectionEditor;
 use App\Filament\Sections\SectionGroup;
+use App\Filament\Sections\SectionGuard;
 use App\Filament\Sections\SectionLibrary;
 use App\Filament\Sections\SectionPreset;
 use App\Filament\Support\BuilderBlockSummary;
@@ -58,6 +59,8 @@ class SectionBuilder extends Builder
             ->truncateBlockLabel(false)
             ->addActionLabel('Dodaj sekcję')
             ->extraAttributes(['class' => 'sb-builder'])
+            // The server side of the hidden blocks (custom HTML): the list actions below are only the UI one.
+            ->rule(fn (SectionBuilder $component): SectionGuard => new SectionGuard($component))
             // A grip: the default two arrows look like a third move button next to the real ones.
             ->reorderAction(fn (Action $action): Action => $action
                 ->icon(Heroicon::EllipsisVertical)
@@ -450,14 +453,18 @@ class SectionBuilder extends Builder
         return false;
     }
 
+    /** @return array<int, string> names of the block types this user sees */
+    public function offeredTypes(): array
+    {
+        return array_values(array_map(fn (Block $block): string => $block->getName(), $this->getBlocks()));
+    }
+
     /** Stored sections of a block type this user does not see. They are part of the page all the same. */
     private function hiddenSectionCount(): int
     {
-        $name = fn (Block $block): string => $block->getName();
-
         $hiddenTypes = array_diff(
-            array_map($name, $this->getChildSchema()->getComponents(withHidden: true)),
-            array_map($name, $this->getBlocks()),
+            array_map(fn (Block $block): string => $block->getName(), $this->getChildSchema()->getComponents(withHidden: true)),
+            $this->offeredTypes(),
         );
 
         return count(array_filter(
