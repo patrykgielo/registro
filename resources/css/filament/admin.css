@@ -4,6 +4,7 @@
  * Class-based dark mode: Filament adds .dark on <html>.
  */
 @import 'tailwindcss/utilities.css';
+@import './section-library.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

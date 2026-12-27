@@ -12,16 +12,16 @@ end a promotion or customers start renting something more often.
 
 ## How you build the homepage today
 
-You assemble the homepage in the admin panel: **Pages → homepage → blocks**. Available blocks
-include Hero, Feature list (advantages, "How it works"), Content grid (products, branches, posts,
-promotions) and CTA Banner. In the product grid you pick specific products from a list.
+You assemble the homepage in the admin panel: **Pages → homepage → sections** ([how to add a section](page-sections.en.md)). Available sections
+include the main banner (Baner główny), company strengths (Atuty firmy, "How it works"), lists of products, branches
+and posts, and a banner with buttons (Baner z przyciskami). In "Wybrane produkty" you pick specific products from a list.
 You choose how tiles look in the **"Styl kafelków"** (tile style) and **"Kolorystyka kafelków"** (tile
 colours) fields — see section 5.
 
 In "Manual" mode, after adding a new product add it to the grid if it should appear on the
 homepage. "Automatic" mode (below) takes that step off your hands.
 
-In buttons (Hero, CTA, CTA Banner) you enter a path within the site, e.g. `/wypozyczalnia`, or a
+In buttons (Baner główny, Ramka z przyciskiem, Baner z przyciskami) you enter a path within the site, e.g. `/wypozyczalnia`, or a
 full external address. A path works the same on the test and production site. On product cards you
 highlight chosen items with the **"Featured"** ("Polecane") toggle on the product
 (SEO and conversion → Highlight on the list).
@@ -30,7 +30,7 @@ highlight chosen items with the **"Featured"** ("Polecane") toggle on the produc
 
 > **Status: BUILT (Phase 1)** — available with the next release.
 
-In the **Content grid** block (content type: Products) you choose **Selection → "Automatic — by criteria"** and set:
+In a product section (content type: Products) you choose **Selection → "Automatic — by criteria"** and set:
 
 | Rule | Example | Where the data comes from |
 |---|---|---|
@@ -59,7 +59,7 @@ they drop out of the section by themselves. Discounts and struck-through prices 
 
 > **Status: BUILT (Phase 2)** — available with the next release.
 
-**Button links.** In buttons (Hero, CTA, CTA Banner) and in the "See all" link the field
+**Button links.** In buttons (Baner główny, Ramka z przyciskiem, Baner z przyciskami) and in the "See all" link the field
 **"Where the button leads"** ("Dokąd prowadzi przycisk") works as a search: you start typing a
 name — "Wyp…", "Zagęsz…" — and the list suggests pages, the catalogue, categories, products and
 promotions, each with a short description (e.g. "5 products", "PLN 80 / day"). After a pick the
@@ -176,9 +176,9 @@ Long names are never cut off. The whole tile leads to the product page.
 
 1. **System settings ("Ustawienia systemowe") → Appearance ("Wygląd") → "Styl kafelków produktów"**: one style for the whole site, that is
    product sections, the catalogue, categories and the services list.
-2. **Content grid → "Styl kafelków"**: leave "Same as the whole site" ("Jak na całej stronie") or pick
+2. **Product section → "Styl kafelków"**: leave "Same as the whole site" ("Jak na całej stronie") or pick
    another style for this one section.
-3. **Content grid → "Kolorystyka kafelków"** (tile colours): light, dark or matched to the section background.
+3. **Product section → "Kolorystyka kafelków"** (tile colours): light, dark or matched to the section background.
 
 Button colours come from your brand colour. The system picks a shade on which the label stays readable.
 

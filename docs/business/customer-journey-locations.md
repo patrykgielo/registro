@@ -57,7 +57,7 @@ flowchart TD
 
 ## Co klient widzi DZIŚ
 
-Oddziały pojawiają się na stronie jako **karty w bloku „Siatka treści"** na dowolnej stronie CMS.
+Oddziały pojawiają się na stronie jako **karty w sekcji „Oddziały"** na dowolnej stronie CMS.
 Karta pokazuje:
 
 | Element | Skąd |
@@ -88,17 +88,17 @@ Zapisy opisowe w rodzaju „na telefon" trafią na kartę jako tekst, ale nie do
 
 ### Dwa kroki, o których trzeba pamiętać
 
-**1. Po dodaniu oddziału dopisz go do strony.** Blok „Siatka treści" trzyma ręcznie
+**1. Po dodaniu oddziału dopisz go do strony.** Sekcja „Oddziały" trzyma ręcznie
 wybraną listę elementów i nie ma opcji „wszystkie". Po dodaniu nowego oddziału trzeba wejść
-w stronę CMS i dopisać go do bloku. Nic o tym nie przypomina — strona po prostu wygląda tak
+w stronę CMS i dopisać go do sekcji. Nic o tym nie przypomina — strona po prostu wygląda tak
 jak wcześniej.
 
-**2. Żeby oddział zniknął ze strony, usuń go z bloku.** Odznaczenie „Aktywna" usuwa oddział
-z listy do wyboru w panelu, ale jeśli był już dodany do bloku — nadal się renderuje.
-Żeby zniknął, trzeba usunąć go z bloku.
+**2. Żeby oddział zniknął ze strony, usuń go z sekcji.** Odznaczenie „Aktywna" usuwa oddział
+z listy do wyboru w panelu, ale jeśli był już dodany do sekcji — nadal się renderuje.
+Żeby zniknął, trzeba usunąć go z sekcji.
 
 Obie sytuacje wyglądają dla właściciela tak samo: „ustawiłem, a strona pokazuje co innego".
-Przy każdej takiej skardze sprawdź najpierw blok „Siatka treści", a dopiero potem oddział.
+Przy każdej takiej skardze sprawdź najpierw sekcję „Oddziały", a dopiero potem oddział.
 
 ---
 

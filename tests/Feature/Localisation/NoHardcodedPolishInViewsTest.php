@@ -70,6 +70,7 @@ class NoHardcodedPolishInViewsTest extends TestCase
             'filament/platform/pages/statistics.blade.php',
             'filament/resources/audit-log/view-modal.blade.php',
             'filament/resources/email-send/html-preview.blade.php',
+            'filament/sections/library.blade.php',
             'filament/widgets/cache-clear.blade.php',
         ],
         'Legacy appointment flow; the product is equipment_rental only and the flow is not reachable.' => [

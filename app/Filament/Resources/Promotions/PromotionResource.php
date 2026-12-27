@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Promotions;
 
 use App\Enums\PageLayout;
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\BaseResource;
 use App\Filament\Resources\Promotions\Pages\CreatePromotion;
 use App\Filament\Resources\Promotions\Pages\EditPromotion;
 use App\Filament\Resources\Promotions\Pages\ListPromotions;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
 use App\Filament\Support\LinkWarning;
 use App\Filament\Support\TenantScopedUniqueRule;
@@ -140,23 +142,19 @@ class PromotionResource extends BaseResource
                             ])
                             ->columnSpanFull()
                             ->extraInputAttributes(['style' => 'min-height: 30rem;'])
-                            ->helperText('Główna treść promocji. Obrazki dodaj przez bloki poniżej.'),
+                            ->helperText('Główna treść promocji. Zdjęcia dodaj jako sekcje poniżej.'),
                     ]),
 
-                Section::make('Zaawansowane bloki (opcjonalnie)')
+                Section::make('Dodatkowe sekcje (opcjonalnie)')
                     ->schema([
                         LinkWarning::component(),
 
-                        Forms\Components\Builder::make('content')
-                            ->label('Dodatkowe bloki')
+                        SectionBuilder::make('content')
+                            ->editor(SectionEditor::Promotion)
+                            ->label('Dodatkowe sekcje')
+                            ->hiddenLabel()
                             ->blocks(BuilderBlocks::allBlocks('promotions'))
-                            ->collapsible()
-                            ->collapsed()
-                            ->blockNumbers(false)
-                            ->reorderable()
-                            ->addActionLabel('Dodaj blok')
-                            ->columnSpanFull()
-                            ->helperText('Opcjonalne: dodaj galerie zdjęć, wideo, przyciski CTA, hero sections i więcej'),
+                            ->columnSpanFull(),
                     ])
                     ->collapsed(),
 

@@ -38,7 +38,8 @@ class SlowGroupIsDeclaredTest extends TestCase
 
     /**
      * Every class that must carry `#[Group('slow')]`, and nothing else may: the product-form Livewire
-     * characterization suites, the walkthrough of every admin resource, and the catalog-vs-form parity check.
+     * characterization suites, the walkthrough of every admin resource, the catalog-vs-form parity check and
+     * the section library of the five content editors (about a minute on its own).
      */
     private const SLOW_CLASSES = [
         \Tests\Feature\Filament\ServiceFormEditCharacterizationTest::class,
@@ -50,6 +51,7 @@ class SlowGroupIsDeclaredTest extends TestCase
         \Tests\Feature\Filament\ServiceFormTabsTest::class,
         \Tests\Feature\Filament\ServiceFormRentalPriceTest::class,
         \Tests\Feature\Filament\PanelWalkthroughTest::class,
+        \Tests\Feature\Filament\SectionLibraryTest::class,
     ];
 
     public function test_every_listed_slow_class_carries_the_group_attribute_at_class_level(): void

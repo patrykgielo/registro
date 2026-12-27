@@ -12,15 +12,15 @@ produkty, kończysz promocję albo klienci zaczynają coś częściej wynajmowa�
 
 ## Jak dziś budujesz stronę główną
 
-Stronę główną składasz w panelu: **Strony → strona główna → bloki**. Do dyspozycji są m.in.
-Hero, Lista funkcji (przewagi, „Jak to działa"), Siatka treści (produkty, oddziały, wpisy,
-promocje), CTA Banner. W siatce produktów wskazujesz konkretne produkty z listy.
+Stronę główną składasz w panelu: **Strony → strona główna → sekcje** ([jak dodać sekcję](page-sections.md)). Do dyspozycji są m.in.
+Baner główny, Atuty firmy (przewagi, „Jak to działa"), listy produktów, oddziałów i wpisów oraz
+Baner z przyciskami. W sekcji „Wybrane produkty” wskazujesz konkretne produkty z listy.
 Wygląd kafelków wybierasz w polach **„Styl kafelków”** i **„Kolorystyka kafelków”** (niżej, punkt 5).
 
 W trybie „Ręcznie" po dodaniu nowego produktu dopisz go do siatki, jeśli ma się pojawić na stronie
 głównej. Tryb „Automatycznie" (niżej) zdejmuje z Ciebie ten krok.
 
-W przyciskach (Hero, CTA, CTA Banner) wpisujesz ścieżkę w obrębie strony, np. `/wypozyczalnia`,
+W przyciskach (Baner główny, Ramka z przyciskiem, Baner z przyciskami) wpisujesz ścieżkę w obrębie strony, np. `/wypozyczalnia`,
 albo pełny adres zewnętrzny. Ścieżka działa tak samo na stronie testowej i produkcyjnej.
 Na kartach produktów wyróżniasz wybrane pozycje przełącznikiem **„Polecane"** w produkcie
 (SEO i konwersja → Wyróżnienie na liście).
@@ -29,7 +29,7 @@ Na kartach produktów wyróżniasz wybrane pozycje przełącznikiem **„Polecan
 
 > **Status: WDROŻONE (Faza 1)** — dostępne z najbliższym wydaniem.
 
-W bloku **Siatka treści** (typ treści: Produkty) wybierasz **Sposób wyboru → „Automatycznie — według kryteriów"** i ustawiasz:
+W sekcji z produktami (typ treści: Produkty) wybierasz **Sposób wyboru → „Automatycznie — według kryteriów"** i ustawiasz:
 
 | Reguła | Przykład | Skąd system bierze dane |
 |---|---|---|
@@ -58,7 +58,7 @@ same znikają z sekcji. Rabat i cena przekreślona to Faza 8.
 
 > **Status: WDROŻONE (Faza 2)** — dostępne z najbliższym wydaniem.
 
-**Link w przycisku.** W przyciskach (Hero, CTA, CTA Banner) i w linku „Zobacz wszystkie” pole
+**Link w przycisku.** W przyciskach (Baner główny, Ramka z przyciskiem, Baner z przyciskami) i w linku „Zobacz wszystkie” pole
 **„Dokąd prowadzi przycisk”** działa jak wyszukiwarka: zaczynasz pisać nazwę — „Wyp…”, „Zagęsz…” —
 a lista podpowiada strony, katalog, kategorie, produkty i promocje, z krótkim opisem (np.
 „5 produktów”, „80 zł / doba”). Po wyborze pole pokazuje, dokąd prowadzi przycisk, np.
@@ -172,9 +172,9 @@ ucinane. Cały kafelek prowadzi do strony produktu.
 
 1. **Ustawienia systemowe → Wygląd → „Styl kafelków produktów”**: jeden styl dla całej strony, czyli sekcji
    produktów, katalogu, kategorii i listy usług.
-2. **Siatka treści → „Styl kafelków”**: zostaw „Jak na całej stronie” albo wybierz inny styl dla tej
+2. **Sekcja z produktami → „Styl kafelków”**: zostaw „Jak na całej stronie” albo wybierz inny styl dla tej
    jednej sekcji.
-3. **Siatka treści → „Kolorystyka kafelków”**: jasna, ciemna albo dobrana do tła sekcji.
+3. **Sekcja z produktami → „Kolorystyka kafelków”**: jasna, ciemna albo dobrana do tła sekcji.
 
 Kolor przycisków pochodzi z koloru Twojej marki. System sam dobiera odcień, na którym napis jest czytelny.
 

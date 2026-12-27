@@ -338,7 +338,7 @@ class ServiceFormFieldMovesTest extends TestCase
             $tab = $this->allTabs($this->openEdit($service))['Treść'];
 
             $this->assertSame(
-                ['Krótki opis', 'Opis produktu', 'Zaawansowane bloki (0)', 'Co zawiera usługa'],
+                ['Krótki opis', 'Opis produktu', 'Dodatkowe sekcje (0)', 'Co zawiera usługa'],
                 $this->sectionHeadingsIn($tab),
                 $service->service_type->value,
             );

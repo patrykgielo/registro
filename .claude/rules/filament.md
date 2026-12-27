@@ -361,3 +361,22 @@ danych.
 6. **Pole z własnym widokiem (`LinkTargetField`) dostaje treść w `belowContent`, ale nie w `aria-describedby`** — jego
    kontrolka (pole wyszukiwania) nie ma opisu, a karta/wyszukiwarka przełączają się w Alpine. Nie obiecuj czytnikom opisu,
    którego nie ma.
+
+## Sekcje (Builder z biblioteką): `SectionBuilder`
+
+Pięć edytorów treści używa `App\Filament\Forms\Components\SectionBuilder`, nie gołego `Builder`.
+Pełny opis i „jak dodać kartę": `app/docs/features/section-library.md`.
+
+- **Blok ukryty przez `->visible()` zostaje w stanie, a akcje Buildera Filamenta pracują na surowym stanie**:
+  przyjmują jego uuid (usunięcie, przesunięcie), a ruch innych sekcji spycha go na koniec. `SectionBuilder`
+  nadpisuje `moveUp`/`moveDown`/`reorder`/`delete` (tylko renderowane, ukryte trzymają swoje miejsce). Dziś
+  ukrywany jest tylko `custom_html`, świadomie.
+- **Kopiowanie elementu z niezapisanym plikiem wymaga własnego pliku tymczasowego** — `TemporaryUploadedFile`
+  znika po pierwszym zapisie i drugi element dostaje `null` mimo `required()`.
+- **Nowy typ bloku = gałąź w dispatcherze sklepu + wpis w `SectionEditor`.** Strona główna i strona
+  produktu nie drukują wszystkiego; `SectionRenderedTypesTest` porównuje listy z prawdziwym renderem.
+- **Akcja z `extraAttributes()` scala atrybuty z `escape: false`** — tekst użytkownika w `aria-label`
+  musi przejść przez `e()`.
+- **Stan karty:** najpierw `fill()` (domyślne bloku), potem `rawState([...raw, ...$state])`; `fill($dane)`
+  pomija domyślne.
+- **HTML modala akcji nie trafia do HTML testu Livewire** — asercje na `getMountedAction()`.

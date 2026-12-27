@@ -96,6 +96,7 @@ class PageFormBlocksFirstTest extends TestCase
 
         $this->assertStringNotContainsString('Zaawansowane bloki', $html);
         $this->assertStringNotContainsString('Dodatkowe bloki', $html);
+        $this->assertStringNotContainsString('Dodatkowe sekcje', $html);
         $this->assertStringContainsString('Sekcje strony', $html);
     }
 

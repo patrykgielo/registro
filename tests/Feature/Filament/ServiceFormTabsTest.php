@@ -46,7 +46,7 @@ class ServiceFormTabsTest extends TestCase
         'Specyfikacja' => ['Specyfikacja techniczna', 'Dodatkowe punkty na kafelku'],
         // Stage 3: renamed per the approved mockup; the fixture rental has no blocks, hence "(0)".
         // Stage A: Krótki opis and Co zawiera usługa moved here.
-        'Treść' => ['Krótki opis', 'Opis produktu', 'Zaawansowane bloki (0)', 'Co zawiera usługa'],
+        'Treść' => ['Krótki opis', 'Opis produktu', 'Dodatkowe sekcje (0)', 'Co zawiera usługa'],
         'SEO i konwersja' => ['SEO i publikacja', 'Wyróżnienie na liście'],
     ];
 

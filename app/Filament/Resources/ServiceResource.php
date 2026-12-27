@@ -4,11 +4,12 @@ namespace App\Filament\Resources;
 
 use App\Actions\Inventory\RouteQuantityFieldToPrimaryLocationStock;
 use App\Enums\ServiceType;
+use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Resources\ServiceResource\Pages;
 use App\Filament\Resources\ServiceResource\RelationManagers\LocationStocksRelationManager;
 use App\Filament\Resources\ServiceResource\RelationManagers\UnitsRelationManager;
+use App\Filament\Sections\SectionEditor;
 use App\Filament\Support\BuilderBlocks;
-use App\Filament\Support\BuilderBlockSummary;
 use App\Filament\Support\TenantScopedUniqueRule;
 use App\Models\Service;
 use App\Support\Heroicons;
@@ -562,7 +563,7 @@ class ServiceResource extends BaseResource
                                 // visually (kept for screen readers) and the helper text - which said the same as the
                                 // section description - is gone.
                                 Section::make('Opis produktu')
-                                    ->description('Główny tekst strony produktu. Obrazy i galerie dodajesz blokami poniżej.')
+                                    ->description('Główny tekst strony produktu. Zdjęcia i galerie dodajesz jako sekcje poniżej.')
                                     ->schema([
                                         Forms\Components\RichEditor::make('body')
                                             ->label('Opis produktu')
@@ -576,18 +577,20 @@ class ServiceResource extends BaseResource
                                             ->extraInputAttributes(['style' => 'min-height: 30rem;']),
                                     ]),
 
-                                // Sekcja 4: Zaawansowane bloki. NOT collapsed - inside a tab collapsing only hides content.
-                                // The heading carries the block count, so it changes with the state: the key is therefore
+                                // Sekcja 4: Dodatkowe sekcje. NOT collapsed - inside a tab collapsing only hides content.
+                                // The heading carries the section count, so it changes with the state: the key is therefore
                                 // fixed (Section derives its default key from the heading).
-                                Section::make(fn (callable $get): string => 'Zaawansowane bloki ('.self::countBlocks($get('content')).')')
+                                Section::make(fn (callable $get): string => 'Dodatkowe sekcje ('.self::countBlocks($get('content')).')')
                                     ->key('advanced-blocks-section', isInheritable: false)
                                     ->description('Wyświetlane pod opisem, w tej kolejności. Zapisują się razem z opisem.')
                                     ->schema([
                                         \App\Filament\Support\LinkWarning::component(),
 
-                                        Forms\Components\Builder::make('content')
-                                            ->label('Dodatkowe bloki')
-                                            ->blocks(BuilderBlockSummary::apply([
+                                        SectionBuilder::make('content')
+                                            ->editor(SectionEditor::Product)
+                                            ->label('Dodatkowe sekcje')
+                                            ->hiddenLabel()
+                                            ->blocks([
                                                 ...BuilderBlocks::allBlocks('services'),
                                                 Forms\Components\Builder\Block::make('service_features')
                                                     ->label(Terminology::forCurrentTenant()->featuresBlockLabel())
@@ -608,19 +611,11 @@ class ServiceResource extends BaseResource
                                                             ])
                                                             ->default('simple'),
                                                     ]),
-                                            ]))
-                                            ->collapsible()
-                                            ->collapsed()
-                                            ->blockNumbers(false)
-                                            ->reorderable()
-                                            ->reorderableWithButtons()
-                                            ->blockPickerColumns(['default' => 1, 'sm' => 2, 'lg' => 3])
+                                            ])
                                             // The section heading shows the count: re-render the whole form after
-                                            // add / delete / move, not just this Builder.
+                                            // add / delete / move, not just this list.
                                             ->partiallyRenderAfterActionsCalled(false)
-                                            ->addActionLabel('Dodaj blok')
-                                            ->columnSpanFull()
-                                            ->helperText('Opcjonalne: dodaj galerie, wideo, przyciski CTA, hero sections i więcej'),
+                                            ->columnSpanFull(),
                                     ]),
 
                                 // Moved from "Optymalizacja konwersji". Time slots only since stage C: a rental edits the same
