@@ -338,6 +338,9 @@ dodane do `BuildsOrderRentalEmailVariables` bez dotykania żadnego wiersza `emai
 
 ## Branded layout — kontrakt (2026-09-20)
 
+Drugi, bezpośredni użytkownik widoku: `DataExportCompletedNotification` (kanał `mail`, zmienne marki policzone w żądaniu).
+Zmieniasz zmienne layoutu = popraw oba miejsca.
+
 `EmailService::sendFromTemplate()` przyjmuje opcjonalny `?Organization $organization`. Gdy
 podany, `App\Support\Email\EmailBrandedLayout::wrap()` owija wyrenderowany `html_body` w
 `resources/views/emails/branded-layout.blade.php` (logo/kolor marki w nagłówku, dane
@@ -441,3 +444,12 @@ nowy caller zaczął wysyłać te zmienne.
 
 **Standard MailChannel (MailMessage):**
 - `DataExportCompletedNotification` - eksport danych RODO
+
+## `EmailService`: ta sama wiadomość drugi raz nie wychodzi
+
+Klucz idempotencji to szablon + odbiorca + metadane. Wiadomość, którą użytkownik może wywołać ponownie (link weryfikacyjny,
+potwierdzenie), dostaje w metadanych coś unikalnego dla żądania, inaczej drugie wysłanie jest po cichu pomijane. Metody
+`EmailService::send()` nie ma: używaj `sendFromTemplate()`. Wołanie nieistniejącej przetrwało miesiące, bo ścieżki nikt nie testował.
+
+Kto wysyła na adres podany przez użytkownika, ten dodaje limit i czyści pola, które ten użytkownik sam wpisał (imię z linkiem
+= phishing z poczty wypożyczalni). Wzór: `ProfileService`, limiter `profile-email-change`.

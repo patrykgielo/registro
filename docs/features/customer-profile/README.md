@@ -167,12 +167,29 @@ protected function prepareForValidation(): void
 - Requires current password verification
 - Password confirmation required
 - Minimum 8 characters
+- Cancels a pending e-mail change and rotates the remember-me token
 
 ### Email Change
 - Two-step verification process
 - Sends confirmation link to NEW email
 - Token expires after 24 hours
 - Must be logged in to confirm
+- Can be cancelled on the security page; the message to the OLD address links there
+- An address taken in the meantime makes the link invalid, without saying why
+
+### Data Download (GDPR art. 20)
+- `GET /moje-konto/eksport-danych` returns a JSON file at once, no dialog and no link by e-mail
+- 3 downloads per hour, named limiter with its own counter; over the limit the customer goes back to the page with a message
+- Contents, exclusions and reasons: `app/docs/features/profil-klienta-email-i-dane.md`
+
+### Limits
+- `profile-email-change`: 3 messages per hour per account and per target address, 20 per IP
+- `profile-password-check`: 10 failed current-password checks per 15 minutes, shared by the three forms
+- `profile-data-export`: 3 successful downloads per hour
+
+### Form Errors
+- One page, three forms with a `password` field: each request has its own error bag (`changeEmail`, `changePassword`, `deleteAccount`)
+- A dialog whose bag has errors opens by itself
 
 ### Account Deletion
 - Two-step verification process

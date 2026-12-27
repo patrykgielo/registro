@@ -2,11 +2,18 @@
 
 namespace App\Http\Requests\Profile;
 
+use App\Http\Requests\Profile\Concerns\FlagsFailedPasswordCheck;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class ChangeEmailRequest extends FormRequest
 {
+    use FlagsFailedPasswordCheck;
+
+    protected $errorBag = 'changeEmail';
+
+    protected $redirectRoute = 'profile.security';
+
     public function authorize(): bool
     {
         return true;

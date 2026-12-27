@@ -44,6 +44,9 @@ class ResetPasswordController extends Controller
      */
     protected function resetPassword($user, $password)
     {
+        // Both branches below replace remember_token themselves.
+        $user->cancelEmailChange();
+
         if (! $user->hasRole('super-admin')) {
             $this->resetPasswordAndLogin($user, $password);
 

@@ -85,4 +85,25 @@ return [
         'instructions' => 'Sprawdź swoją skrzynkę e-mail i kliknij link weryfikacyjny. Nie dostałeś wiadomości? Wyślij link ponownie, klikając poniższy przycisk.',
         'resend' => 'Wyślij link ponownie',
     ],
+    'password_check' => [
+        'limit_reached' => 'Zbyt wiele błędnych prób podania hasła. Spróbuj ponownie później.',
+    ],
+    'email_change' => [
+        'limit_reached' => 'Zbyt wiele próśb o zmianę adresu e-mail. Spróbuj ponownie później.',
+        'fallback_name' => 'Kliencie',
+        'hours' => ':count godzina|:count godziny|:count godzin',
+        'send_failed' => 'Nie udało się wysłać wiadomości na ten adres. Spróbuj ponownie później.',
+        'cancelled' => 'Zmiana adresu e-mail została anulowana.',
+    ],
+    'data_export' => [
+        'filename' => 'moje-dane',
+        'limit_reached' => 'Dane można pobrać 3 razy na godzinę. Spróbuj ponownie później.',
+        'mail' => [
+            'subject' => 'Twoje dane zostały pobrane - :company',
+            'greeting' => 'Cześć :name,',
+            'downloaded' => ':time pobrano plik z Twoimi danymi z Twojego konta (:company).',
+            'not_you' => 'Jeśli to nie Ty, zmień hasło.',
+            'button' => 'Przejdź do ustawień bezpieczeństwa',
+        ],
+    ],
 ];

@@ -386,11 +386,14 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
         Route::patch('/dane-osobowe', [ProfileController::class, 'updatePersonalInfo'])->name('personal.update');
 
         // Email Change
-        Route::post('/email/zmien', [ProfileController::class, 'requestEmailChange'])->name('email.change');
+        Route::post('/email/zmien', [ProfileController::class, 'requestEmailChange'])->name('email.change')
+            ->middleware(['throttle:profile-password-check', 'throttle:profile-email-change']);
         Route::get('/email/potwierdz/{token}', [ProfileController::class, 'confirmEmailChange'])->name('email.confirm');
+        Route::post('/email/anuluj', [ProfileController::class, 'cancelEmailChange'])->name('email.cancel');
 
         // Password
-        Route::patch('/haslo', [ProfileController::class, 'changePassword'])->name('password.update');
+        Route::patch('/haslo', [ProfileController::class, 'changePassword'])->name('password.update')
+            ->middleware('throttle:profile-password-check');
 
         // Notifications update
         Route::patch('/powiadomienia/zapisz', [ProfileController::class, 'updateNotifications'])->name('notifications.update');
@@ -406,14 +409,15 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
         Route::delete('/adres/{address}', [UserAddressController::class, 'destroy'])->name('address.destroy');
 
         // Account Deletion
-        Route::post('/usun-konto', [ProfileController::class, 'requestDeletion'])->name('delete.request');
+        Route::post('/usun-konto', [ProfileController::class, 'requestDeletion'])->name('delete.request')
+            ->middleware('throttle:profile-password-check');
         Route::get('/usun-konto/potwierdz/{token}', [ProfileController::class, 'confirmDeletion'])->name('delete.confirm');
         Route::post('/usun-konto/anuluj', [ProfileController::class, 'cancelDeletion'])->name('delete.cancel');
 
         // GDPR Data Export (Art. 20 - Right to data portability)
         Route::get('/eksport-danych', [ProfileController::class, 'exportData'])
             ->name('data.export')
-            ->middleware('throttle:1,1440'); // 1 request per 24 hours
+            ->middleware('throttle:profile-data-export'); // 3 per hour, own counter
     });
 });
 

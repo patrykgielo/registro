@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -159,6 +160,9 @@ class User extends Authenticatable implements FilamentUser, HasName
         // password until it expires, so it must never ride along in a
         // serialized model — an API response, a Livewire payload, a dump.
         'password_setup_token',
+        // Same for these two: each confirms an account change on its own.
+        'pending_email_token',
+        'deletion_token',
     ];
 
     /**
@@ -677,11 +681,12 @@ class User extends Authenticatable implements FilamentUser, HasName
      * Confirm email change with token.
      *
      * @param  string  $token  The verification token
-     * @return bool True if successful, false if invalid/expired
+     * @return bool True if successful, false if invalid/expired or the address got taken meanwhile
      */
     public function confirmEmailChange(string $token): bool
     {
-        if ($this->pending_email_token !== $token) {
+        if ($this->pending_email_token === null || $this->pending_email === null
+            || ! hash_equals($this->pending_email_token, $token)) {
             return false;
         }
 
@@ -691,14 +696,43 @@ class User extends Authenticatable implements FilamentUser, HasName
 
         $newEmail = $this->pending_email;
 
-        $this->update([
-            'email' => $newEmail,
-            'pending_email' => null,
-            'pending_email_token' => null,
-            'pending_email_expires_at' => null,
-        ]);
+        // Free when the change was requested does not mean free now. The caller reports this
+        // like an invalid link, so nothing says the address belongs to someone else.
+        if (static::where('email', $newEmail)->whereKeyNot($this->getKey())->exists()) {
+            $this->cancelEmailChange();
+
+            return false;
+        }
+
+        try {
+            $this->update([
+                'email' => $newEmail,
+                'pending_email' => null,
+                'pending_email_token' => null,
+                'pending_email_expires_at' => null,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Taken between the check above and the write. Drop the unsaved attributes first.
+            $this->refresh();
+            $this->cancelEmailChange();
+
+            return false;
+        }
 
         return true;
+    }
+
+    /**
+     * A new password ends what was started or remembered under the old one: a pending email
+     * change (whoever asked for it keeps the link) and every "remember me" cookie.
+     * Live sessions are not touched.
+     */
+    public function revokeAfterPasswordChange(): void
+    {
+        $this->cancelEmailChange();
+
+        $this->setRememberToken(Str::random(60));
+        $this->save();
     }
 
     /**
@@ -905,6 +939,7 @@ class User extends Authenticatable implements FilamentUser, HasName
             'password_setup_token' => null,
             'password_setup_expires_at' => null,
         ]);
+        $this->revokeAfterPasswordChange();
 
         return true;
     }

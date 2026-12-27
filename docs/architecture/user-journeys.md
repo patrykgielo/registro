@@ -184,12 +184,12 @@ On registration: `UserRegistered` event → `AssignCustomerRole` listener assign
 |----------|-----------|---------|
 | Dashboard | `profile.index` | Overview of account |
 | Personal data | `profile.personal` | first_name, last_name, phone, PESEL, address; `PATCH /moje-konto/dane-osobowe` |
-| Email change | — | `POST /moje-konto/email/zmien` → confirmation link → `GET /moje-konto/email/potwierdz/{token}` |
+| Email change | — | `POST /moje-konto/email/zmien` → confirmation link → `GET /moje-konto/email/potwierdz/{token}`; cancelable via `POST /moje-konto/email/anuluj` |
 | Password | `profile.security` | `PATCH /moje-konto/haslo` |
 | Vehicle | `profile.vehicle` | Add/edit/delete vehicles; pre-fills booking wizard |
 | Address | `profile.address` | Saved addresses; pre-fills checkout |
 | Notifications | `profile.notifications` | Email/SMS opt-in preferences; `PATCH /moje-konto/powiadomienia/zapisz` |
-| Data export | `profile.eksport-danych` | GDPR; queues `DataExportCompletedNotification` via standard `mail` |
+| Data export | `profile.data.export` | GDPR art. 20; JSON file streamed at once, 3 per hour; queues `DataExportCompletedNotification` via standard `mail` |
 | Account deletion | — | `POST /usun-konto` → confirmation link → `GET /usun-konto/potwierdz/{token}`; cancelable via `POST /usun-konto/anuluj` |
 
 ### Order history
@@ -243,6 +243,6 @@ All notifications are `ShouldQueue + ShouldBeUnique` and dispatched on the `emai
 | Order payment confirmed | `OrderPaidNotification` (customer variant) | EmailService | Queued on `OrderPaid` event after P24 webhook verify |
 | Order cancelled (TTL or admin) | `OrderCancelledNotification` | EmailService | Queued on `OrderCancelled` event |
 | Price inquiry submitted | `InquiryNotification` | Standard `mail` | Queued; sent to tenant owner (not customer) |
-| Data export ready | `DataExportCompletedNotification` | Standard `mail` | Queued after export job completes |
+| Data downloaded | `DataExportCompletedNotification` | Standard `mail` | Queued by the download itself: a security notice, not a link to a file |
 
 `ShouldBeUnique` dedup window is 5 minutes for order notifications. Channel `EmailService` routes through the tenant's configured email provider (`app/Services/Email/EmailService.php` + `EmailServiceChannel`); `mail` channel uses Laravel's default mailer.

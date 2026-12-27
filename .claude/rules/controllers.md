@@ -183,3 +183,15 @@ jeden adres, a odpowiada pod drugim.
 **Zapobieganie:** `RentalProductUrlTest` (zła kategoria / produkt bez kategorii pod kategorią / usługa pod `/wypozyczalnia` → 404)
 i `RentalProductLinksQueryCountTest` (liczba zapytań 2 vs 8 produktów). Fabryka `Service::itemRental()` musi dawać kategorię
 **tej samej organizacji** — kategoria obcego tenanta daje 404 strony produktu.
+
+## `throttle:N,M` ZAWSZE z prefiksem
+
+`throttle:5,1` bez trzeciego parametru liczy po samym użytkowniku (gość: domena + IP), **nie po trasie**. Wszystkie takie
+trasy mają jeden wspólny licznik: przeglądanie katalogu zużywa limit formularza, a trasa z długim oknem (`throttle:1,1440`)
+nadaje to okno całemu sklepowi. Pisz `throttle:5,1,nazwa` albo nazwany limiter z własnym `->by()`. Wykryte 2026-12-28 na
+pobieraniu danych klienta (`app/docs/features/profil-klienta-email-i-dane.md`).
+
+## Kilka formularzy na stronie = osobny `$errorBag` na każdy
+
+Pola o tej samej nazwie (`password`) w jednym worku pokazują błąd pod cudzym formularzem albo nigdzie. Ustaw `$errorBag`
+w Form Request; `ValidationException::withMessages()` rzucane w serwisie musi mieć `->errorBag(...)` z tą samą nazwą.
