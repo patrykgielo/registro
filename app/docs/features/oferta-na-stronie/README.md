@@ -23,6 +23,9 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana — najpierw osobna analiza (lista pytań w dokumencie fazy) |
 | 9 | [faza-9-wydajnosc.md](faza-9-wydajnosc.md) | pomiar i pamięć podręczna sekcji ofertowych (popularność liczona z góry, cache wyników bloków) | 🔵 zaplanowana |
 
+Poprawki po teście wydania `v0.13.0-rc43` na UAT (przyciski haseł i profilu, układ strony produktu na telefonie, kaucja
+w koszyku, linki prawne w stopce): [poprawki-po-uat-rc43.md](poprawki-po-uat-rc43.md).
+
 Kolejność realizacji: **0 → 1**, potem 2–8 według decyzji właściciela. Każda faza to osobny PR
 do `develop` i osobne zadanie-rodzic w ClickUp (lista Application, zadania „Oferta N. …"
 z podzadaniami „N.M …").

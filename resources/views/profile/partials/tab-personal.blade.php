@@ -13,7 +13,7 @@
                 </label>
                 <input type="text" name="first_name" id="first_name"
                        value="{{ old('first_name', $user->first_name) }}"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand"
                        required>
                 @error('first_name')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -27,7 +27,7 @@
                 </label>
                 <input type="text" name="last_name" id="last_name"
                        value="{{ old('last_name', $user->last_name) }}"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand"
                        required>
                 @error('last_name')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -42,7 +42,7 @@
                 <input type="tel" name="phone_e164" id="phone_e164"
                        value="{{ old('phone_e164', $user->phone_e164) }}"
                        placeholder="+48123456789"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                 <p class="mt-1 text-sm text-gray-500">{{ __('Format międzynarodowy, np. +48123456789') }}</p>
                 @error('phone_e164')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -58,7 +58,7 @@
             <div class="flex items-center justify-between">
                 <span class="text-gray-800">{{ $user->email }}</span>
                 <button type="button" onclick="window.location.hash='security'"
-                        class="text-sm text-primary-600 hover:text-primary-800">
+                        class="text-sm text-(--brand-ink,var(--color-brand)) hover:underline">
                     {{ __('Zmień email') }} &rarr;
                 </button>
             </div>
@@ -84,7 +84,7 @@
                     </label>
                     <input type="text" name="company_name" id="company_name"
                            value="{{ old('company_name', $user->company_name) }}"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('company_name')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -99,7 +99,7 @@
                            value="{{ old('nip', $user->nip) }}"
                            placeholder="1234567890"
                            maxlength="10"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     <p class="mt-1 text-sm text-gray-500">{{ __('10 cyfr bez kresek') }}</p>
                     @error('nip')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -113,7 +113,7 @@
                     </label>
                     <input type="text" name="billing_street" id="billing_street"
                            value="{{ old('billing_street', $user->billing_street) }}"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('billing_street')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -126,7 +126,7 @@
                     </label>
                     <input type="text" name="billing_building_number" id="billing_building_number"
                            value="{{ old('billing_building_number', $user->billing_building_number) }}"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('billing_building_number')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -139,7 +139,7 @@
                     </label>
                     <input type="text" name="billing_apartment_number" id="billing_apartment_number"
                            value="{{ old('billing_apartment_number', $user->billing_apartment_number) }}"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('billing_apartment_number')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -154,7 +154,7 @@
                            value="{{ old('billing_postal_code', $user->billing_postal_code) }}"
                            placeholder="00-000"
                            maxlength="6"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('billing_postal_code')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -167,7 +167,7 @@
                     </label>
                     <input type="text" name="billing_city" id="billing_city"
                            value="{{ old('billing_city', $user->billing_city) }}"
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand focus:border-brand">
                     @error('billing_city')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -177,7 +177,7 @@
 
         <div class="mt-6 flex justify-end">
             <button type="submit"
-                    class="px-6 py-2 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                    class="px-6 py-2 bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse)) font-medium rounded-lg hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2">
                 {{ __('Zapisz zmiany') }}
             </button>
         </div>

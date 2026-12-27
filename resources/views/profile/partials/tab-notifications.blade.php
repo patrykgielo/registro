@@ -46,7 +46,7 @@
                         <input type="hidden" name="sms_consent" value="0">
                         <input type="checkbox" name="sms_consent" value="1"
                                {{ $user->hasSmsConsent() ? 'checked' : '' }}
-                               class="h-4 w-4 text-primary-600 border-gray-300 rounded focus:ring-primary-500">
+                               class="h-4 w-4 accent-(--brand-fill,var(--color-brand)) border-gray-300 rounded focus:ring-brand">
                     </div>
                     <div class="ml-3">
                         <span class="font-medium text-gray-700">{{ __('Powiadomienia SMS o wizytach') }}</span>
@@ -58,7 +58,7 @@
 
         <div class="mt-6 flex justify-end">
             <button type="submit"
-                    class="px-6 py-2 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                    class="px-6 py-2 bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse)) font-medium rounded-lg hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2">
                 {{ __('Zapisz preferencje') }}
             </button>
         </div>

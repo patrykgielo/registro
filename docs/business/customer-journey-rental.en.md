@@ -81,7 +81,7 @@ deposit).
 
 ## Kaucja (deposit) — customer-visible lifecycle
 
-Shown as a separate line below `total_amount` at checkout. It is off-total,
+Shown as a separate line below the total in the cart and at checkout. It is off-total,
 not VAT-able, and never charged through Przelewy24 — collected physically
 (cash or card) at pickup.
 

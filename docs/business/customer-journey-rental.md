@@ -81,7 +81,7 @@ odbiór/zwrot, kaucja).
 
 ## Kaucja (deposit) — cykl życia widoczny dla klienta
 
-Wyświetlana jako osobna pozycja poniżej `total_amount` przy finalizacji
+Wyświetlana jako osobna pozycja poniżej sumy w koszyku i przy finalizacji
 zamówienia. Jest poza sumą, nie podlega VAT i nigdy nie jest pobierana przez
 Przelewy24 — jest pobierana fizycznie (gotówką lub kartą) przy odbiorze.
 

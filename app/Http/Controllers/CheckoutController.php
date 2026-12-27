@@ -97,7 +97,7 @@ class CheckoutController extends Controller
 
         // Computed once here (items.service already eager-loaded by getOrCreateCart())
         // instead of being summed twice in checkout/show.blade.php (JS payload + display block).
-        $depositTotal = $cart->items->sum(fn ($item) => ($item->service->deposit_amount ?? 0) * $item->quantity);
+        $depositTotal = $this->cart->depositTotal($cart->items);
 
         $availableSettlementMethods = $this->settings->availableSettlementMethods();
         $offlineReservationHoldHours = $this->settings->offlineReservationHoldHours();
