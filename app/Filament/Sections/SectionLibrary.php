@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Sections;
 
+use App\Enums\CategoryTileLayout;
 use App\Filament\Support\BuilderBlocks;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
 use App\Support\TenantFeature;
 use App\Support\Terminology;
+use Closure;
 
 /**
  * The registry of section cards and the rules for offering them.
@@ -28,21 +30,38 @@ final class SectionLibrary
                 'Na sam początek strony: duże zdjęcie, hasło i przyciski.', 'hero',
                 ['nagłówek', 'slider', 'tło', 'przycisk', 'hero']),
 
+            self::categoryTiles('tiles_photo', CategoryTileLayout::Photo, 'Kafle ze zdjęciem',
+                'Gdy klient ma wybrać rodzaj sprzętu po zdjęciu.', 'tiles-photo'),
+            self::categoryTiles('tiles_overlay', CategoryTileLayout::Overlay, 'Kafle z nazwą na zdjęciu',
+                'Gdy zdjęcia kategorii są mocne i mają grać pierwsze skrzypce.', 'tiles-overlay'),
+            self::categoryTiles('tiles_icon', CategoryTileLayout::Icon, 'Kafle z ikoną',
+                'Gdy nie masz jeszcze zdjęć albo wolisz prosty, lekki układ.', 'tiles-icon'),
+            new SectionPreset('tabs', 'product_tabs', SectionGroup::Categories, 'Produkty w zakładkach',
+                'Gdy klient ma przejrzeć sprzęt z kilku kategorii bez opuszczania strony.', 'product-tabs',
+                ['kategorie', 'zakładka', 'sprzęt', 'kafelki', 'oferta'],
+                state: ['heading' => 'Sprzęt według kategorii'], requiresModule: 'rentals'),
+
             self::productGrid('picked', 'Wybrane produkty',
                 'Gdy sam decydujesz, które produkty i w jakiej kolejności pokazać.', 'picked',
                 ['kafelki', 'siatka', 'oferta', 'ręcznie', 'sprzęt']),
             self::productQuery('newest', 'Nowości',
                 'Gdy nowo dodany sprzęt ma pokazywać się sam.', 'newest',
                 ['kafelki', 'siatka', 'najnowsze', 'automatycznie', 'sprzęt'],
-                ['sort' => ServiceGridCriteria::SORT_NEWEST]),
+                ['sort' => ServiceGridCriteria::SORT_NEWEST],
+                fn (array $query): bool => ! ($query['only_promo'] ?? false)
+                    && ($query['sort'] ?? null) !== ServiceGridCriteria::SORT_POPULAR
+                    && (($query['sort'] ?? null) === ServiceGridCriteria::SORT_NEWEST || ($query['only_new'] ?? false))),
             self::productQuery('sale', 'Produkty w promocji',
                 'Gdy masz obniżone ceny i mają być widoczne.', 'sale',
                 ['kafelki', 'rabat', 'przecena', 'zniżka', 'okazje'],
-                ['only_promo' => true]),
+                ['only_promo' => true],
+                fn (array $query): bool => (bool) ($query['only_promo'] ?? false)),
             self::productQuery('popular', 'Najczęściej wypożyczane',
                 'Gdy klient nie wie, co wybrać, i szuka sprawdzonego sprzętu.', 'popular',
                 ['kafelki', 'popularne', 'bestseller', 'hity'],
-                ['sort' => ServiceGridCriteria::SORT_POPULAR], requiresModule: 'rentals'),
+                ['sort' => ServiceGridCriteria::SORT_POPULAR],
+                fn (array $query): bool => ! ($query['only_promo'] ?? false) && ($query['sort'] ?? null) === ServiceGridCriteria::SORT_POPULAR,
+                requiresModule: 'rentals'),
             new SectionPreset('included', 'service_features', SectionGroup::Products,
                 Terminology::forCurrentTenant()->featuresBlockLabel(),
                 'Lista tego, co klient dostaje. Pobiera się sama z karty produktu.', 'included',
@@ -128,46 +147,33 @@ final class SectionLibrary
      */
     public static function matching(string $type, array $data): ?SectionPreset
     {
-        $cards = self::all();
-
-        if ($type !== 'content_grid') {
-            foreach ($cards as $card) {
-                if ($card->type === $type) {
-                    return $card;
-                }
+        foreach (self::all() as $card) {
+            if ($card->type === $type && $card->matches($data)) {
+                return $card;
             }
-
-            return null;
         }
 
-        $key = match ($data['content_type'] ?? null) {
-            'services' => self::productGridKey($data),
-            'posts' => 'news',
-            'promotions' => 'promos',
-            'portfolio' => 'portfolio',
-            'locations' => 'branches',
-            default => null,
-        };
-
-        return $key === null ? null : $cards[$key];
+        return null;
     }
 
-    /** @param  array<string, mixed>  $data */
-    private static function productGridKey(array $data): ?string
+    private static function categoryTiles(string $key, CategoryTileLayout $layout, string $label, string $description, string $picture): SectionPreset
     {
-        if (($data['mode'] ?? null) !== 'query') {
-            return 'picked';
-        }
+        return new SectionPreset($key, 'category_tiles', SectionGroup::Categories, $label, $description, $picture,
+            ['kategorie', 'kafelki', 'rodzaje sprzętu', 'oferta'], ['layout' => $layout->value], requiresModule: 'rentals',
+            matcher: fn (array $data): bool => CategoryTileLayout::resolve(is_string($data['layout'] ?? null) ? $data['layout'] : null) === $layout);
+    }
 
-        $query = is_array($data['query'] ?? null) ? $data['query'] : [];
-        $sort = $query['sort'] ?? null;
-
-        return match (true) {
-            (bool) ($query['only_promo'] ?? false) => 'sale',
-            $sort === ServiceGridCriteria::SORT_POPULAR => 'popular',
-            $sort === ServiceGridCriteria::SORT_NEWEST, (bool) ($query['only_new'] ?? false) => 'newest',
-            default => null,
-        };
+    /**
+     * An automatic product list whose criteria pass $rule.
+     *
+     * @param  Closure(array<string, mixed>): bool  $rule  gets the block's `query` group
+     * @return Closure(array<string, mixed>): bool
+     */
+    private static function automaticList(Closure $rule): Closure
+    {
+        return fn (array $data): bool => ($data['content_type'] ?? null) === 'services'
+            && ($data['mode'] ?? null) === 'query'
+            && $rule(is_array($data['query'] ?? null) ? $data['query'] : []);
     }
 
     /** @param  array<int, string>  $synonyms */
@@ -178,14 +184,15 @@ final class SectionLibrary
             'mode' => 'manual',
             'columns' => '4',
             'heading' => $label,
-        ]);
+        ], matcher: fn (array $data): bool => ($data['content_type'] ?? null) === 'services' && ($data['mode'] ?? null) !== 'query');
     }
 
     /**
      * @param  array<int, string>  $synonyms
      * @param  array<string, mixed>  $query
+     * @param  Closure(array<string, mixed>): bool  $rule  which stored criteria are this card
      */
-    private static function productQuery(string $key, string $label, string $description, string $picture, array $synonyms, array $query, ?string $requiresModule = null): SectionPreset
+    private static function productQuery(string $key, string $label, string $description, string $picture, array $synonyms, array $query, Closure $rule, ?string $requiresModule = null): SectionPreset
     {
         return new SectionPreset($key, 'content_grid', SectionGroup::Products, $label, $description, $picture, $synonyms, [
             'content_type' => 'services',
@@ -193,7 +200,7 @@ final class SectionLibrary
             'columns' => '4',
             'heading' => $label,
             'query' => [...BuilderBlocks::gridQueryDefaults(), 'limit' => 8, ...$query],
-        ], requiresModule: $requiresModule);
+        ], requiresModule: $requiresModule, matcher: self::automaticList($rule));
     }
 
     /** @param  array<int, string>  $synonyms */
@@ -202,6 +209,6 @@ final class SectionLibrary
         return new SectionPreset($key, 'content_grid', SectionGroup::Company, $label, $description, $picture, $synonyms, [
             'content_type' => $contentType,
             'heading' => $label,
-        ]);
+        ], matcher: fn (array $data): bool => ($data['content_type'] ?? null) === $contentType);
     }
 }

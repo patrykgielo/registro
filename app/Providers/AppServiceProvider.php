@@ -128,6 +128,7 @@ class AppServiceProvider extends ServiceProvider
         // per Livewire request); scoped = the memo is dropped with the request, never shared.
         $this->app->scoped(\App\Support\ContentGrid\ContentGridDiagnostics::class);
         $this->app->scoped(\App\Support\ContentGrid\GridCategoryOptions::class);
+        $this->app->scoped(\App\Filament\Support\CategoryBlockDiagnostics::class);
 
         // Resolved link targets are tenant data memoised for the request: scoped, never a singleton.
         $this->app->scoped(\App\Support\Cms\LinkResolver::class);

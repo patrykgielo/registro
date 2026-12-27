@@ -45,8 +45,8 @@ strona ustawiona jako główna → `/`. **Jedyne miejsce, które zna kształt ad
 - `resolve()` zwraca `LinkResolution` (`status` `Ok|Hidden|Missing`, `path` także dla ukrytego celu, `name`, `reason` po
   polsku). Z niego korzystają picker, menu, audyt (`LinkAudit`) i komenda.
 
-Siedem miejsc renderu zastąpiło `LinkTarget::href($x)`: hero, cta-banner, content-grid (`ServiceGridCriteria::$seeAllRef`),
-`partials/content-block`, `cms/partials/builder-blocks`, `portfolio/show`, `services/show`. Przyciski bez poprawnego celu są
+Miejsca renderu zastąpiły `LinkTarget::href($x)`: hero, cta-banner, content-grid (`ServiceGridCriteria::$seeAllRef`),
+`cms/partials/builder-blocks` (także strona realizacji), `services/show`. Przyciski bez poprawnego celu są
 odfiltrowywane przed pętlą (hero, cta-banner), więc nie zostaje pusty kontener.
 
 ## Pole w panelu (`App\Filament\Forms\Components\LinkPicker`)

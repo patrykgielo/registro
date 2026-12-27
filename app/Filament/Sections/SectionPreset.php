@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Sections;
 
+use Closure;
 use Illuminate\Support\Str;
 
 /**
@@ -18,6 +19,8 @@ final readonly class SectionPreset
     /**
      * @param  array<int, string>  $synonyms  extra words the search finds the card by
      * @param  array<string, mixed>  $state
+     * @param  (Closure(array<string, mixed>): bool)|null  $matcher  which stored sections of the type are this card;
+     *                                                               null = every one of them
      */
     public function __construct(
         public string $key,
@@ -30,7 +33,14 @@ final readonly class SectionPreset
         public array $state = [],
         public bool $superAdminOnly = false,
         public ?string $requiresModule = null,
+        private ?Closure $matcher = null,
     ) {}
+
+    /** @param  array<string, mixed>  $data  the data of a stored section of this card's type */
+    public function matches(array $data): bool
+    {
+        return $this->matcher === null || ($this->matcher)($data);
+    }
 
     /** Lower case without Polish diacritics - the form `section-library.js` compares a query with. */
     public function searchText(): string

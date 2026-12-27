@@ -8,6 +8,7 @@ use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Sections\SectionLibrary;
 use App\Filament\Sections\SectionPreset;
 use App\Support\ContentGrid\ServiceGridCriteria;
+use App\Support\Storefront\ProductTabsBlock;
 use Filament\Forms\Components\Builder\Block;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Js;
@@ -44,6 +45,8 @@ final class BuilderBlockSummary
         'three_columns' => ['column_1', 'column_2', 'column_3'],
         'hero' => ['title', 'subtitle'],
         'content_grid' => ['heading', 'subheading'],
+        'category_tiles' => ['heading', 'subheading'],
+        'product_tabs' => ['heading', 'subheading'],
         'feature_list' => ['heading', 'subheading'],
         'cta_banner' => ['heading', 'subheading'],
         'custom_html' => ['html'],
@@ -152,6 +155,10 @@ final class BuilderBlockSummary
             $badges[] = ['warn', 'Nie pokaże się na tej stronie'];
         }
 
+        if ($type === 'category_tiles' || $type === 'product_tabs') {
+            return [...$badges, ...self::categoryBadges($type, $data)];
+        }
+
         if ($type !== 'content_grid') {
             return $badges;
         }
@@ -164,6 +171,31 @@ final class BuilderBlockSummary
             if (is_numeric($limit) && (int) $limit >= 1 && (int) $limit <= ServiceGridCriteria::MAX_QUERY_ITEMS) {
                 $badges[] = ['ok', 'Do '.(int) $limit.' '.((int) $limit === 1 ? 'produktu' : 'produktów')];
             }
+        }
+
+        return $badges;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<int, array{0: string, 1: string}>
+     */
+    private static function categoryBadges(string $type, array $data): array
+    {
+        $badges = [];
+
+        if (($data['source'] ?? null) === 'picked') {
+            $count = count(array_filter((array) ($data['category_ids'] ?? [])));
+
+            $badges[] = $count === 0
+                ? ['warn', 'Wybierz kategorie']
+                : ['ok', $count.' '.self::plural($count, 'wybrana kategoria', 'wybrane kategorie', 'wybranych kategorii')];
+        }
+
+        $perTab = $data['per_tab'] ?? null;
+
+        if ($type === 'product_tabs' && is_numeric($perTab) && in_array((int) $perTab, ProductTabsBlock::PER_TAB, true)) {
+            $badges[] = ['ok', 'Do '.(int) $perTab.' produktów w zakładce'];
         }
 
         return $badges;

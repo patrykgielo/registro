@@ -123,14 +123,12 @@ class SectionBuilder extends Builder
         return parent::blocks(is_array($blocks) ? BuilderBlockSummary::apply($blocks) : $blocks);
     }
 
-    /** What decides which types the public page prints: the page layout or the product's type. */
+    /** What decides which types the public page prints: the product's type. */
     public function getVariant(): ?string
     {
-        $value = match ($this->editor) {
-            SectionEditor::Page => $this->evaluate(fn (Get $get): mixed => $get('layout')),
-            SectionEditor::Product => $this->evaluate(fn (Get $get, ?Model $record): mixed => $record?->getAttribute('service_type') ?? $get('service_type')),
-            default => null,
-        };
+        $value = $this->editor === SectionEditor::Product
+            ? $this->evaluate(fn (Get $get, ?Model $record): mixed => $record?->getAttribute('service_type') ?? $get('service_type'))
+            : null;
 
         if ($value instanceof BackedEnum) {
             $value = $value->value;

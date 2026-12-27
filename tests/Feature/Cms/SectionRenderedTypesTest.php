@@ -12,6 +12,7 @@ use App\Models\Page;
 use App\Models\PortfolioItem;
 use App\Models\Post;
 use App\Models\Promotion;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -142,6 +143,17 @@ class SectionRenderedTypesTest extends TestCase
                 'slug' => 'w-siatce',
             ])->id;
 
+        // The two category blocks render nothing without a category that has a product.
+        if (! RentalCategory::query()->withoutGlobalScopes()->where('slug', 'kategoria')->exists()) {
+            $category = RentalCategory::create(['organization_id' => $this->org->id, 'name' => 'Kategoria', 'slug' => 'kategoria', 'is_active' => true]);
+            Service::factory()->itemRental()->create([
+                'organization_id' => $this->org->id,
+                'rental_category_id' => $category->id,
+                'name' => 'Produkt w kategorii',
+                'slug' => 'w-kategorii',
+            ]);
+        }
+
         $mark = fn (string $type): string => "zz{$type}zz";
 
         $blocks = [
@@ -155,6 +167,8 @@ class SectionRenderedTypesTest extends TestCase
             'three_columns' => ['column_1' => '<p>'.$mark('three_columns').'</p>', 'column_2' => '<p>b</p>', 'column_3' => '<p>c</p>'],
             'hero' => ['title' => $mark('hero'), 'background_type' => 'gradient', 'cta_buttons' => []],
             'content_grid' => ['content_type' => 'services', 'mode' => 'manual', 'content_items' => [$product], 'columns' => '3', 'heading' => $mark('content_grid')],
+            'category_tiles' => ['heading' => $mark('category_tiles')],
+            'product_tabs' => ['heading' => $mark('product_tabs')],
             'feature_list' => ['heading' => $mark('feature_list'), 'layout' => 'grid', 'columns' => '3', 'features' => [['icon' => 'check-circle', 'title' => 'Atut', 'description' => 'Opis']]],
             'cta_banner' => ['heading' => $mark('cta_banner'), 'cta_buttons' => []],
             'custom_html' => ['html' => '<p>'.$mark('custom_html').'</p>'],

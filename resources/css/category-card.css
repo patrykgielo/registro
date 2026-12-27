@@ -239,6 +239,15 @@
     .category-card__go { display: none; }
 }
 
+/* Price switched off: no padded hole where it was */
+.product-card--category .product-card__price:empty { padding-top: 0; }
+.product-card--industrial.product-card--category .product-card__price:empty { padding-bottom: 14px; }
+
+/* A page layout with wide margins can leave under 240px: two tiles would be unreadable */
+@container category-grid (max-width: 239px) {
+    .category-grid .product-grid__list { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 320px phones: keep the longest Polish words whole */
 @container category-grid (max-width: 299px) {
     .product-card--category .product-card__model { font-size: 13.5px; line-height: 18px; letter-spacing: -0.015em; }

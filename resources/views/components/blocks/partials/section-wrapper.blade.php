@@ -3,6 +3,9 @@
 @php
     use Illuminate\Support\Facades\Storage;
 
+    // Stored content is untrusted and every setting read here is a single value: a list would be a 500.
+    $data = array_filter((array) $data, 'is_scalar');
+
     // Background settings
     $backgroundType = $data['background_type'] ?? 'none';
     $backgroundColor = $data['background_color'] ?? '#ffffff';
@@ -83,7 +86,7 @@
 
 <section
     @if($cssId) id="{{ $cssId }}" @endif
-    class="{{ $sectionClasses }}"
+    class="{{ trim($sectionClasses.' '.$attributes->get('class')) }}"
     @if($bgStyle) style="{{ $bgStyle }}" @endif>
 
     {{-- Overlay (only for image background with overlay enabled) --}}

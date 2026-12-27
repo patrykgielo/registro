@@ -1,5 +1,6 @@
 import './bootstrap';
 import './booking-wizard';
+import './product-tabs';
 import { revenueChart } from './charts/revenue-chart.js';
 import Alpine from 'alpinejs';
 import Focus from '@alpinejs/focus';

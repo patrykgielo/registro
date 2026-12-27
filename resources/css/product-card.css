@@ -282,18 +282,21 @@
     line-height: 20px;
 }
 
+/* Basis 0 with the automatic minimum: the name never gets narrower than its longest word, the value takes
+   the squeeze. Only a word wider than three quarters of the row breaks */
 .product-card__spec-label {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 1 0;
+    max-width: 75%;
     line-height: 18px;
     color: var(--pc-ink-3);
     text-wrap: pretty;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 /* A short value stays on one line; a long one wraps inside its share of the row */
 .product-card__spec-value {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 66%;
     text-align: right;
     font-weight: 500;
@@ -303,9 +306,16 @@
 
 .product-card__spec-value:only-child {
     flex: 1 1 auto;
-    min-width: 0;
     max-width: 100%;
     text-align: left;
+}
+
+/* A tile too narrow for two columns (wide page margins): the value goes under its name */
+.product-card__spec-list { container: product-specs / inline-size; }
+
+@container product-specs (max-width: 175px) {
+    .product-card__spec { display: block; }
+    .product-card__spec-value { display: block; max-width: 100%; text-align: left; }
 }
 
 .product-card__excerpt {
@@ -717,6 +727,33 @@ input:checked + .product-card {
 input:focus-visible + .product-card {
     outline: 3px solid var(--pc-accent);
     outline-offset: 7px;
+}
+
+/* ── Phone slider (mobile="slider"), a grid again from tablet up ───────────── */
+
+@media (max-width: 639px) {
+    /* Over the side padding around the grid, so the next tile shows past the screen edge */
+    /* The category blocks' section gives back the page layout's side padding, so it spans the screen */
+    .category-section { margin-inline: calc(-1 * var(--page-gutter, 0px)); }
+
+    .product-grid--slider { margin-inline: calc(-1 * var(--pg-bleed, 16px)); }
+
+    .product-grid--catalog.product-grid--slider.product-grid--surface { padding: 8px 0; border-radius: 0; }
+
+    /* The padding is room for the hover lift and the focus ring, which the scroller would clip */
+    .product-grid--slider .product-grid__list {
+        grid-auto-flow: column;
+        grid-auto-columns: min(78%, 288px);
+        grid-template-columns: none;
+        margin: -12px 0;
+        padding: 12px 16px;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 16px;
+    }
+
+    .product-grid--slider .product-grid__list > * { margin-bottom: 0; scroll-snap-align: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

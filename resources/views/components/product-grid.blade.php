@@ -8,7 +8,9 @@
 
     Props: style (ProductCardStyle|null = site setting), theme ('light'|'dark'), columns (2|3|4, a
     maximum: the real count follows the grid's width), headingLevel, linked, animate (ms between
-    cards for the scroll reveal), surface (give the frameless catalogue style its own background).
+    cards for the scroll reveal), surface (give the frameless catalogue style its own background),
+    mobile ("slider": on a phone one row that scrolls sideways, out to the screen edges; --pg-bleed is the
+    side padding around the grid, 16px unless set).
 --}}
 @props([
     'style' => null,
@@ -21,6 +23,7 @@
     'animate' => null,
     'surface' => false,
     'listTag' => 'div',
+    'mobile' => null,
 ])
 
 @php
@@ -45,6 +48,7 @@
     'product-grid--'.$cardTheme,
     'product-grid--cols-'.$cardColumns,
     'product-grid--surface' => $surface,
+    'product-grid--slider' => $mobile === 'slider',
 ]) }}>
     @if($services !== null)
         <ul class="product-grid__list" role="list">

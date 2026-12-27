@@ -6,7 +6,7 @@
         <label class="sb-lib__label" for="sb-lib-search">Szukaj sekcji</label>
         <div class="sb-lib__search">
             <input class="sb-lib__input" id="sb-lib-search" type="search" x-ref="search" x-model="query"
-                   placeholder="np. produkty, zdjęcie, przycisk" autocomplete="off" x-on:keydown.enter.prevent>
+                   placeholder="np. kategorie, produkty, zdjęcie" autocomplete="off" x-on:keydown.enter.prevent>
             <button class="sb-lib__button" type="button" x-cloak x-show="query !== ''" x-on:click="reset">Wyczyść</button>
         </div>
         <nav class="sb-lib__jump" aria-label="Grupy sekcji" x-show="query.trim() === ''">
@@ -44,7 +44,7 @@
         @endforeach
 
         <div class="sb-lib__empty" x-cloak x-show="total === 0">
-            <p>Nie ma sekcji pasującej do „<span x-text="query.trim()"></span>”.<br>Spróbuj: „produkty”, „zdjęcie” albo „przycisk”.</p>
+            <p>Nie ma sekcji pasującej do „<span x-text="query.trim()"></span>”.<br>Spróbuj: „kategorie”, „zdjęcie” albo „przycisk”.</p>
             <button class="sb-lib__button" type="button" x-on:click="reset">Pokaż wszystkie sekcje</button>
         </div>
     </div>

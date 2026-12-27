@@ -9,9 +9,11 @@ use App\Enums\ServiceType;
 use App\Models\Organization;
 use App\Models\RentalCategory;
 use App\Models\Service;
+use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGrid\ServiceGridQuery;
 use App\Support\Heroicons;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,17 +25,17 @@ use Illuminate\Support\Collection;
  */
 final class CategoryTiles
 {
-    /** @return Collection<int, CategoryTileData> in the order of the panel's category list */
-    public static function forTenant(?Organization $organization, CategoryTileLayout $layout = CategoryTileLayout::Photo): Collection
+    /**
+     * @param  array<mixed>|null  $onlyIds  only these categories, in this order (see activeCategories())
+     * @return Collection<int, CategoryTileData> in the order of $onlyIds, without it of the panel's category list
+     */
+    public static function forTenant(?Organization $organization, CategoryTileLayout $layout = CategoryTileLayout::Photo, ?array $onlyIds = null): Collection
     {
         if ($organization === null) {
             return collect();
         }
 
-        $categories = self::categories($organization)
-            ->ordered()
-            ->orderBy('id')
-            ->get(['id', 'name', 'slug', 'icon', 'image', 'image_is_cutout']);
+        $categories = self::activeCategories($organization, $onlyIds);
 
         if ($categories->isEmpty()) {
             return collect();
@@ -90,11 +92,37 @@ final class CategoryTiles
             ->count();
     }
 
+    /**
+     * The tenant's active categories in the order of the panel's list, or - with $onlyIds - those of them that
+     * are named, in the order they are named. Ids of other tenants, disabled or deleted categories, repeats and
+     * values that are not ids are ignored.
+     *
+     * @param  array<mixed>|null  $onlyIds
+     * @return EloquentCollection<int, RentalCategory>
+     */
+    public static function activeCategories(Organization $organization, ?array $onlyIds = null): EloquentCollection
+    {
+        $picked = $onlyIds === null ? null : ServiceGridCriteria::fromBlockData(['category_ids' => $onlyIds])->categoryIds;
+
+        $categories = self::categories($organization)
+            ->when($picked !== null, fn (Builder $query) => $query->whereIn('id', $picked))
+            ->ordered()
+            ->orderBy('id')
+            // organization_id: Service::publicCategory() compares it to build the product's address.
+            ->get(['id', 'organization_id', 'name', 'slug', 'icon', 'image', 'image_is_cutout', 'is_active']);
+
+        return $picked === null
+            ? $categories
+            : $categories->sortBy(fn (RentalCategory $category) => array_search((int) $category->id, $picked, true))->values();
+    }
+
     /** @return Builder<RentalCategory> */
     private static function categories(Organization $organization): Builder
     {
         return RentalCategory::query()
             ->where('organization_id', $organization->id)
+            // A name of symbols only leaves an empty slug: no address to link to.
+            ->where('slug', '!=', '')
             ->active();
     }
 

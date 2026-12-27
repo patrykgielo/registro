@@ -2,7 +2,7 @@
     Grid of category tiles on top of x-product-grid.
 
     Props: tiles (CategoryTileData), layout, columns (2|3|4, a maximum), style (null = site setting),
-    theme, surface, headingLevel.
+    theme, surface, headingLevel, showCount, showPrice.
 --}}
 @props([
     'tiles',
@@ -12,6 +12,8 @@
     'theme' => 'light',
     'surface' => false,
     'headingLevel' => 'h2',
+    'showCount' => true,
+    'showPrice' => true,
 ])
 
 @php
@@ -33,6 +35,6 @@
     {{ $attributes->class(['category-grid', 'category-grid--'.$cardLayout->value]) }}
 >
     @foreach($tiles as $tile)
-        <li><x-category-card :tile="$tile" :layout="$cardLayout" :heading-level="$headingLevel" /></li>
+        <li><x-category-card :tile="$tile" :layout="$cardLayout" :heading-level="$headingLevel" :show-count="$showCount" :show-price="$showPrice" /></li>
     @endforeach
 </x-product-grid>

@@ -182,6 +182,19 @@ bez utraty treści.
 Odrzucone: wtyczki (inny model danych albo słabe utrzymanie), `blockPreviews()` (każda edycja w osobnym oknie, drugi
 szablon do utrzymania), dowolne układanie elementów jak w kreatorach stron (za dużo decyzji dla właściciela).
 
+### Odstępstwa w 4B-3 od powyższego opisu
+- Zakładki nie używają funkcji okna: jedno zapytanie zwraca identyfikatory w kolejności `ServiceGridQuery`
+  (także „najczęściej wynajmowane”), drugie same modele. Liczba zapytań jest stała.
+- W trybie „Wszystkie aktywne” blok zakładek pokazuje osiem pierwszych niepustych kategorii.
+- Kategoria z pustym adresem (nazwa z samych znaków specjalnych) nie ma kafla ani zakładki, a jej produkty mają
+  adres jak produkty bez kategorii.
+- Wybór kategorii nie jest polem wymaganym: po usunięciu wybranych kategorii stronę nadal da się zapisać, a
+  sekcja nie pokazuje się, dopóki ktoś nie wybierze nowych.
+- Plakietka na liście sekcji mówi o wybranych kategoriach tylko w trybie „Wybrane”; liczbę dla „Wszystkich”
+  pokazuje diagnoza w formularzu bloku, bo nagłówek nie pyta bazy.
+- Strona realizacji też korzysta ze wspólnego rozdzielacza i zachowuje swoje kolory cytatu i przycisku.
+- Na układzie „Strona główna” pokazują się teraz wszystkie zapisane sekcje, także te, które wcześniej pomijał.
+
 ### Podział na PR-y
 | PR | Zakres | Zależy od |
 |---|---|---|

@@ -19,6 +19,7 @@ i **Produkty** (zakładka „Treść”).
 | Grupa | Karty |
 |---|---|
 | Początek strony | Baner główny |
+| Kategorie | Kafle ze zdjęciem, Kafle z nazwą na zdjęciu, Kafle z ikoną, Produkty w zakładkach |
 | Produkty | Wybrane produkty, Nowości, Produkty w promocji, Najczęściej wypożyczane |
 | Zachęta do kontaktu | Baner z przyciskami, Ramka z przyciskiem |
 | O firmie | Atuty firmy, Realizacje, Oddziały, Aktualności, Promocje, Cytat |
@@ -26,8 +27,47 @@ i **Produkty** (zakładka „Treść”).
 | Zaawansowane | Własny HTML (widzi tylko super-admin) |
 
 Biblioteka pokazuje tylko to, co dana strona potrafi wyświetlić i co masz włączone w swojej firmie.
-Układ **strony głównej** oraz **strona produktu** mają krótszą listę niż zwykła strona. Na stronie
-produktu w usłudze na termin jest dodatkowa karta z listą „co zawiera”.
+**Strona produktu** ma krótszą listę niż zwykła strona. Na stronie produktu w usłudze na termin jest
+dodatkowa karta z listą „co zawiera”. Karty z grupy „Kategorie” wymagają włączonej wypożyczalni.
+
+## Kategorie na stronie
+
+Obie sekcje same biorą dane z Twoich kategorii i produktów. Najpierw przypisz produkty do kategorii
+(**Kategorie wypożyczeń** w panelu) i ustaw tam kolejność kategorii.
+
+### Kafle kategorii
+
+**Kiedy:** klient ma szybko wybrać rodzaj sprzętu, np. tuż pod banerem.
+
+**Co ustawiasz:**
+
+- **Wygląd kafli:** „Zdjęcie nad nazwą”, „Nazwa na zdjęciu” albo „Ikona”.
+- **Które kategorie:** „Wszystkie aktywne” albo „Wybrane” (pokażą się w kolejności wybierania).
+- **Kolumny na komputerze:** 2, 3 lub 4.
+- **Więcej opcji:** liczba produktów, cena „od”, link „Zobacz całą wypożyczalnię”, styl i kolorystyka kafelków.
+
+**Co widzi klient:** nazwę kategorii, liczbę produktów i cenę „od” (albo „Cena na zapytanie”). Na telefonie
+kafle stoją po dwa w rzędzie. Zdjęcie dodasz w kategorii, w polu **Zdjęcie**; bez niego kafel bierze zdjęcie
+pierwszego produktu, a gdy i tego nie ma, pokazuje ikonę. Kategoria pojawia się, gdy ma co najmniej jeden
+widoczny produkt. Po usunięciu kategorii wybranych ręcznie wybierz w sekcji nowe.
+
+### Produkty w zakładkach
+
+**Kiedy:** chcesz pokazać konkretny sprzęt z kilku kategorii bez układania kilku list jedna pod drugą.
+
+**Co ustawiasz:**
+
+- **Które kategorie:** wszystkie aktywne (pierwsze osiem) albo wybrane, najwyżej osiem.
+- **Produktów w zakładce:** 4 lub 8.
+- **Kolejność produktów:** Twoja kolejność, najczęściej wynajmowane, cena rosnąco lub malejąco, najnowsze.
+- **Więcej opcji:** styl i kolorystyka kafelków.
+
+**Co widzi klient:** zakładki z nazwami kategorii, pod nimi produkty i link „Zobacz wszystkie” do kategorii.
+Na telefonie pasek zakładek i produkty przesuwa się palcem w bok, a brzeg następnego produktu wystaje
+z ekranu. Gdy zostaje jedna kategoria, sekcja pokazuje ją bez paska zakładek.
+
+Nad polami obu sekcji panel pisze, co pokaże strona, np. ile kategorii i ile z nich nie ma zdjęcia, z linkiem
+do listy kategorii.
 
 ## Porządkowanie
 
@@ -38,8 +78,8 @@ produktu w usłudze na termin jest dodatkowa karta z listą „co zawiera”.
 - **Usuń** — panel pyta o potwierdzenie. Sekcja znika ze strony po zapisaniu.
 
 Przy sekcji mogą stać krótkie oznaczenia, np. „Do 8 produktów”, „Wybierz elementy” (uzupełnij listę
-przed zapisem) albo „Nie pokaże się na tej stronie” (po zmianie układu strony — przenieś treść do
-sekcji z biblioteki albo wróć do poprzedniego układu).
+przed zapisem) albo „Nie pokaże się na tej stronie” (na stronie produktu — przenieś treść do
+sekcji z biblioteki).
 
 Gdy zapis się nie uda, sekcje z brakującymi albo błędnymi polami dostają oznaczenie **„Uzupełnij pola”** —
 rozwiń je, popraw i zapisz ponownie.

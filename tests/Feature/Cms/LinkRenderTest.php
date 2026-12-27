@@ -119,7 +119,7 @@ class LinkRenderTest extends TestCase
 
         $html = $this->html();
 
-        $this->assertSame(2, substr_count($html, 'href="/wypozyczalnia/wiertarki"'), 'hero + banner (the cta block has no renderer in the home layout)');
+        $this->assertSame(3, substr_count($html, 'href="/wypozyczalnia/wiertarki"'), 'hero + banner + cta');
         $this->assertStringContainsString('Przycisk hero', $html);
     }
 
