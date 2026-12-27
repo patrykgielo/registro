@@ -6,7 +6,6 @@ use App\Http\Middleware\ResolveTenant;
 use App\Models\Organization;
 use App\Models\Service;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Pagination\Paginator;
 use Tests\TestCase;
 
 /**
