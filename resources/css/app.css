@@ -12,10 +12,22 @@
 /* Storefront product tiles (x-product-grid, x-product-card) */
 @import './product-card.css';
 
+/* Category tiles (x-category-grid, x-category-card): after product-card.css, it overrides it */
+@import './category-card.css';
+
 /* Source scanning for Tailwind class detection */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+
+/* A horizontal scroller without a visible scrollbar (category pills, filter rows) */
+@utility scrollbar-hide {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
 
 /* ============================================================================
    Base Styles — v5.0 (Stripe/Linear/Vercel inspired)

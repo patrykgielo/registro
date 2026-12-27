@@ -102,4 +102,9 @@ return [
         'text' => 'Please come back soon.',
         'configure' => 'Set up the home page',
     ],
+    'category_tile' => [
+        'count' => ':count product|:count products',
+        'offer_label' => 'In our range',
+        'browse' => 'View equipment',
+    ],
 ];

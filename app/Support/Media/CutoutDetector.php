@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Media;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -34,6 +35,14 @@ final class CutoutDetector
         private readonly int $maxPixels = 12_500_000,
         private readonly int $maxBytes = 6144 * 1024,
     ) {}
+
+    /** For a model's `saving` hook: judge the photo only when it changed; a flag set by the caller wins. */
+    public function judge(Model $model, string $photoColumn, string $flagColumn): void
+    {
+        if ($model->isDirty($photoColumn) && ! $model->isDirty($flagColumn)) {
+            $model->{$flagColumn} = $this->detect($model->{$photoColumn});
+        }
+    }
 
     /**
      * Does not throw. null = unknown: no file, not readable, not a JPEG or PNG (GD here has no WebP), or

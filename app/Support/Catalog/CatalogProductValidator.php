@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\Organization;
 use App\Models\Service;
 use App\Models\ServiceUnit;
+use App\Support\Heroicons;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -54,19 +55,13 @@ final class CatalogProductValidator
     private const IMAGE_KEYS = ['url', 'path', 'alt', 'caption', 'credit', 'license', 'source_page'];
 
     /**
-     * heroicon names the admin forms offer (BaseResource::getHeroiconOptions — `s-*.svg`).
+     * heroicon names the admin forms offer (BaseResource::getHeroiconOptions).
      *
      * @return array<int, string>
      */
     public static function heroiconNames(): array
     {
-        $files = glob(base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg').'/s-*.svg') ?: [];
-
-        if ($files === []) {
-            return ['sparkles', 'rectangle-stack', 'paint-brush', 'sun', 'squares-plus', 'swatch', 'beaker', 'shield-check'];
-        }
-
-        return array_map(fn (string $f) => substr(basename($f, '.svg'), 2), $files);
+        return Heroicons::names('s');
     }
 
     /**

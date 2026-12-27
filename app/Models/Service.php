@@ -386,9 +386,7 @@ class Service extends Model
 
         // The tile never reads the file: judge the photo once, when it changes (null when removed).
         static::saving(function (Service $service) {
-            if ($service->isDirty('featured_image') && ! $service->isDirty('featured_image_is_cutout')) {
-                $service->featured_image_is_cutout = app(CutoutDetector::class)->detect($service->featured_image);
-            }
+            app(CutoutDetector::class)->judge($service, 'featured_image', 'featured_image_is_cutout');
         });
 
         static::updating(function (Service $service) {

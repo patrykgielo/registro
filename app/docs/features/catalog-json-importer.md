@@ -209,9 +209,7 @@ Where it is **deliberately stricter**:
 
 Remaining parity: field maxima (name/brand/excerpt/meta/features/specs), the long-rate pair rules
 (`requiredWith`, `lte:price_per_day`, at least 0.01, threshold 1-365), the weekly rate at least 0.01, `stock.quantity` min 1 and its
-single-location condition, icon list. One known form bug is *not* mirrored: `BaseResource::
-getHeroiconOptions()` mangles icon names containing "s-" (`arrows-pointing-in` → `arrowpointing-in`);
-the importer accepts the real heroicon names (a test pins the exact difference).
+single-location condition, icon list (both read `App\Support\Heroicons`, so the two lists are the same).
 
 ## Stock — what makes a product bookable
 

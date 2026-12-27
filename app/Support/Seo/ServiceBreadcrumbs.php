@@ -48,6 +48,16 @@ final class ServiceBreadcrumbs
     }
 
     /**
+     * The trail of the rental catalogue: Start -> Wypożyczalnia.
+     *
+     * @return array<int, array{name: string, url: ?string}>
+     */
+    public static function forCatalogue(): array
+    {
+        return [self::home(), self::rentalRoot()];
+    }
+
+    /**
      * The trail of a rental category page: Start -> Wypożyczalnia -> Kategoria.
      *
      * @return array<int, array{name: string, url: ?string}>
