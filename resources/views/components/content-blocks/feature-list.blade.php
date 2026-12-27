@@ -70,7 +70,7 @@
                             <div class="flex gap-4">
                                 <div class="flex-shrink-0">
                                     <div class="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
-                                        <x-dynamic-component :component="'heroicon-o-' . strtolower($feature['icon'] ?? 'star')" class="w-6 h-6 text-primary-600" />
+                                        <x-dynamic-component :component="\App\Support\Heroicons::component(strtolower($feature['icon'] ?? 'star'))" class="w-6 h-6 text-primary-600" />
                                     </div>
                                 </div>
                                 <div>
@@ -87,7 +87,7 @@
                     @foreach($features as $feature)
                         <div class="text-center">
                             <div class="w-16 h-16 bg-primary-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                                <x-dynamic-component :component="'heroicon-o-' . strtolower($feature['icon'] ?? 'star')" class="w-8 h-8 text-primary-600" />
+                                <x-dynamic-component :component="\App\Support\Heroicons::component(strtolower($feature['icon'] ?? 'star'))" class="w-8 h-8 text-primary-600" />
                             </div>
                             <h3 class="text-xl font-bold text-gray-900 mb-2">{{ $feature['title'] ?? '' }}</h3>
                             <p class="text-gray-600">{{ $feature['description'] ?? '' }}</p>

@@ -12,6 +12,7 @@ use App\Support\ContentGrid\GridCategoryOptions;
 use App\Support\ContentGrid\GridDiagnosis;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
+use App\Support\Heroicons;
 use App\Support\TenantFeature;
 use Closure;
 use Filament\Actions;
@@ -681,6 +682,7 @@ class BuilderBlocks
                                             Forms\Components\Select::make('icon')
                                                 ->label('Ikona Heroicon')
                                                 ->options(fn () => self::getHeroiconOptions())
+                                                ->afterStateHydrated(fn (Forms\Components\Select $component, mixed $state) => $component->state(Heroicons::repair($state, 'o')))
                                                 ->getSearchResultsUsing(function (string $search): array {
                                                     $allOptions = self::getHeroiconOptions();
                                                     $search = strtolower($search);
@@ -1287,41 +1289,12 @@ class BuilderBlocks
     }
 
     /**
-     * Get available Heroicon outline icons for selection.
-     *
-     * Dynamically scans blade-heroicons package for o-* (outline) icons.
-     * Auto-updates when package is updated.
+     * Heroicon outline icons for selection.
      *
      * @return array<string, string> Icon name => Human-readable label
      */
     protected static function getHeroiconOptions(): array
     {
-        $iconPath = base_path('vendor/blade-ui-kit/blade-heroicons/resources/svg');
-        $files = glob($iconPath.'/o-*.svg');
-
-        if (empty($files)) {
-            // Fallback to common icons if scan fails
-            return [
-                'star' => 'Star',
-                'sparkles' => 'Sparkles',
-                'shield-check' => 'Shield Check',
-                'clock' => 'Clock',
-                'check-circle' => 'Check Circle',
-                'arrow-right' => 'Arrow Right',
-            ];
-        }
-
-        $icons = [];
-        foreach ($files as $file) {
-            $name = str_replace('.svg', '', basename($file));
-            $name = str_replace('o-', '', $name);
-
-            // Format: "arrow-down" => "Arrow Down"
-            $icons[$name] = ucwords(str_replace('-', ' ', $name));
-        }
-
-        asort($icons);
-
-        return $icons;
+        return Heroicons::options('o');
     }
 }

@@ -69,7 +69,7 @@
                                     @if($isActive) aria-current="page" @endif
                                 >
                                     <x-dynamic-component
-                                        :component="'heroicon-m-' . ($cat->icon ?: 'archive-box')"
+                                        :component="\App\Support\Heroicons::component($cat->icon, 'm')"
                                         class="h-4 w-4 shrink-0 {{ $isActive ? 'text-brand' : 'text-text-muted' }}"
                                         aria-hidden="true"
                                     />
@@ -100,7 +100,7 @@
                         >
                             @if($cat->icon)
                                 <x-dynamic-component
-                                    :component="'heroicon-m-' . $cat->icon"
+                                    :component="\App\Support\Heroicons::component($cat->icon, 'm')"
                                     class="h-3.5 w-3.5"
                                     aria-hidden="true"
                                 />
@@ -122,7 +122,7 @@
                             class="flex items-center justify-center w-10 h-10 rounded-xl bg-brand-subtle text-brand shrink-0"
                             aria-hidden="true"
                         >
-                            <x-dynamic-component :component="'heroicon-m-' . $category->icon" class="h-5 w-5" />
+                            <x-dynamic-component :component="\App\Support\Heroicons::component($category->icon, 'm')" class="h-5 w-5" />
                         </div>
                     @endif
                     <h1 class="min-w-0 break-words text-2xl md:text-3xl font-bold text-text-primary tracking-tight">
@@ -175,12 +175,7 @@
 
                 <x-product-grid :services="$services" :availability="$locationAvailability" heading-level="h2" />
 
-                @if($services->hasPages())
-                    {{-- The default view draws the current and disabled items shorter than the 44px links --}}
-                    <div class="mt-10 [&_[aria-current]>span]:min-h-11 [&_[aria-disabled]>span]:min-h-11 [&_nav>div:first-child>span]:min-h-11">
-                        {{ $services->links() }}
-                    </div>
-                @endif
+                <x-storefront.pagination :paginator="$services" />
             @elseif($listing->isFiltered() && $categoryTotal > 0)
                 <div class="text-center px-4 py-12 rounded-xl border border-border bg-surface-raised">
                     <x-heroicon-o-magnifying-glass class="h-12 w-12 text-text-muted mx-auto mb-4" aria-hidden="true" />

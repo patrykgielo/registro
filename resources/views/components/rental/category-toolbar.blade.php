@@ -1,14 +1,15 @@
 {{--
-    Search, sort and "available today" for one category list. A plain GET form: it works without JavaScript.
+    Search, sort and "available today" for one category list, or for the whole catalogue (`?all=1`).
+    A plain GET form: it works without JavaScript.
 
     With JavaScript the address is rebuilt without empty and default values, and a pointer change of the
     select or the checkbox submits at once. Keyboard changes do not (arrowing through a closed select fires
     `change` on every step, WCAG 3.2.2): the submit button is always there.
 
-    Props: category (RentalCategory), listing (CategoryListing).
+    Props: category (RentalCategory; null on the whole catalogue), listing (CategoryListing).
 --}}
 @props([
-    'category',
+    'category' => null,
     'listing',
 ])
 
@@ -20,13 +21,16 @@
         'price_desc' => __('rentals.category.sort.price_desc'),
         'newest' => __('rentals.category.sort.newest'),
     ];
+    $listUrl = fn (array $query = []): string => $category
+        ? route('rental.category', ['category' => $category] + $query)
+        : route('rental.index', $query);
 @endphp
 
 <form
     method="get"
-    action="{{ route('rental.category', $category) }}"
+    action="{{ $category ? route('rental.category', $category) : route('rental.index') }}"
     role="search"
-    aria-label="{{ __('rentals.category.toolbar_label') }}"
+    aria-label="{{ $category ? __('rentals.category.toolbar_label') : __('rentals.index.toolbar_label') }}"
     autocomplete="off"
     x-data="{
         byPointer: false,
@@ -50,16 +54,17 @@
         'sm:grid-cols-[minmax(0,1fr)_14rem] xl:grid-cols-[minmax(0,1fr)_14rem_auto_auto]',
     ]) }}
 >
-    <x-ui.input
-        type="search"
+    @if($listing->all)
+        <input type="hidden" name="all" value="1">
+    @endif
+
+    <x-storefront.search-field
         name="q"
         id="category-search"
-        icon="magnifying-glass"
-        maxlength="80"
-        enterkeyhint="search"
-        :value="$listing->search"
         :label="__('rentals.category.search_label')"
-        class="col-span-2 sm:col-span-1 [&_input]:h-11"
+        :value="$listing->search"
+        :clear-url="$listUrl(\Illuminate\Support\Arr::except($listing->query(), 'q'))"
+        class="col-span-2 sm:col-span-1"
     />
 
     {{-- Not x-ui.select: its arrow data URI holds double quotes that cut the class attribute short --}}

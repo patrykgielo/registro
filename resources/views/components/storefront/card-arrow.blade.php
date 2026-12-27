@@ -1,0 +1,1 @@
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9h11"></path><path d="M10 4.5L14.5 9 10 13.5"></path></svg>
