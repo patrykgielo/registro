@@ -33,7 +33,7 @@ final class SubmitInquiry
      */
     public function handle(
         Organization $organization,
-        Service $service,
+        ?Service $service,
         array $data,
         ?User $customer,
         ?Location $location,
@@ -41,8 +41,8 @@ final class SubmitInquiry
     ): Inquiry {
         $inquiry = new Inquiry($data);
         $inquiry->organization_id = $organization->id;
-        $inquiry->service_id = $service->id;
-        $inquiry->service_name = $service->name;
+        $inquiry->service_id = $service?->id;
+        $inquiry->service_name = $service?->name;
         $inquiry->location_id = $location?->organization_id === $organization->id ? $location->id : null;
         $inquiry->user_id = $customer?->id;
         $inquiry->source_path = $sourcePath;

@@ -145,9 +145,9 @@ When `TenantFeature::active('mobile_service')` is on and the customer's location
 
 ---
 
-## Journey 3: Price-on-Request Inquiry
+## Journey 3: Inquiry
 
-Applies to any `Service` with `price_on_request = true`.
+Three entry points, one form: `price_on_request` products ("Zapytaj o cenę"), priced products ("Masz pytanie? Zapytaj"), and the page block `inquiry_form` (`POST /zapytanie`, product optional). The price-on-request path:
 
 ```
 Product / service detail page (/wypozyczalnia/{category}/{service} or /uslugi/{service})
@@ -159,7 +159,7 @@ Product / service detail page (/wypozyczalnia/{category}/{service} or /uslugi/{s
   → Modal confirms submission
 ```
 
-Route: `service.inquiry`, controller: `ServiceInquiryController::store`.
+Routes: `service.inquiry` (`ServiceInquiryController`) and `inquiry.store` (`InquiryController`), both on `InquiryFormController` and the same limiter.
 
 `InquiryReceivedNotification` is queued on `emails` and carries the inquiry id and the panel URL only.
 
@@ -216,7 +216,7 @@ On cancel: `OrderCancelledNotification` queued → customer email.
 | Service catalogue (`/uslugi`) | Full access | Full access |
 | Item/service detail | Full access | Full access |
 | Availability calendar API | Full access | Full access |
-| Price-on-request inquiry | Full access (throttled 5/min) | Full access |
+| Inquiry (price or question) | Full access (throttled 5/min) | Full access |
 | Add to cart | Redirected to `/login` | Allowed |
 | Cart & checkout | Redirected to `/login` | Allowed |
 | Booking wizard | Redirected to `/login` | Allowed |

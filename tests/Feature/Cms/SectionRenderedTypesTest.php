@@ -169,6 +169,7 @@ class SectionRenderedTypesTest extends TestCase
             'content_grid' => ['content_type' => 'services', 'mode' => 'manual', 'content_items' => [$product], 'columns' => '3', 'heading' => $mark('content_grid')],
             'category_tiles' => ['heading' => $mark('category_tiles')],
             'product_tabs' => ['heading' => $mark('product_tabs')],
+            'inquiry_form' => ['heading' => $mark('inquiry_form')],
             'feature_list' => ['heading' => $mark('feature_list'), 'layout' => 'grid', 'columns' => '3', 'features' => [['icon' => 'check-circle', 'title' => 'Atut', 'description' => 'Opis']]],
             'cta_banner' => ['heading' => $mark('cta_banner'), 'cta_buttons' => []],
             'custom_html' => ['html' => '<p>'.$mark('custom_html').'</p>'],

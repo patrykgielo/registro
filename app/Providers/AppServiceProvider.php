@@ -21,7 +21,7 @@ use App\Events\PasswordResetRequested;
 use App\Events\RentalCancelled;
 use App\Events\TenantRegistered;
 use App\Events\UserRegistered;
-use App\Http\Controllers\ServiceInquiryController;
+use App\Http\Controllers\InquiryFormController;
 use App\Listeners\LogAuthenticationEvents;
 use App\Listeners\RecordAnalyticsOnOrderPaid;
 use App\Listeners\SendRentalCancelledNotification;
@@ -220,8 +220,9 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * The public inquiry form sends an e-mail to the company, so it is counted per address it
-     * comes from (every attempt) and per e-mail typed in (stored inquiries only, per company):
-     * one mailbox cannot be named from many addresses.
+     * comes from (every attempt; stored inquiries per company, so one sender cannot spend the
+     * company's notices) and per e-mail typed in (stored only, per company): one mailbox cannot
+     * be named from many addresses.
      */
     private function registerInquiryRateLimiter(): void
     {
@@ -233,21 +234,23 @@ class AppServiceProvider extends ServiceProvider
             );
 
             $ip = IpBucket::for($request->ip());
+            // The host names the company on a shared stack; a dedicated one has only one.
+            $company = config('app.tenant_slug') ?: $request->getHost();
+            $stored = fn () => $request->attributes->get(InquiryFormController::STORED) === true;
 
             $limits = [
                 Limit::perMinute(5)->by('ip:'.$ip)->response($tooMany),
                 Limit::perHour(30)->by('ip-hour:'.$ip)->response($tooMany),
+                Limit::perHour(10)->by('stored-hour:'.$company.':'.$ip)->after($stored)->response($tooMany),
+                Limit::perDay(30)->by('stored-day:'.$company.':'.$ip)->after($stored)->response($tooMany),
             ];
 
             $email = $request->input('email');
 
             if (is_string($email) && trim($email) !== '') {
-                // The host names the company on a shared stack; a dedicated one has only one.
-                $company = config('app.tenant_slug') ?: $request->getHost();
-
                 $limits[] = Limit::perHour(5)
                     ->by('email:'.$company.':'.hash('sha256', mb_strtolower(trim($email))))
-                    ->after(fn () => $request->attributes->get(ServiceInquiryController::STORED) === true)
+                    ->after($stored)
                     ->response($tooMany);
             }
 

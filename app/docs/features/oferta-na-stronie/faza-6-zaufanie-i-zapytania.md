@@ -1,6 +1,6 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🟡 w trakcie: 6A zaimplementowane (2026-12-28, gałąź `feature/inquiry-registry`), 6B–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B w budowie (`feature/inquiry-block`), 6C–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
 według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
@@ -88,13 +88,37 @@ Kolejność: **6A → 6B → 6C → 6D → 6E → 6F**. 6B i 6E zmieniają te sa
 
 ## 6B. Blok „Zapytaj o sprzęt”
 
-Formularz wydzielony z okna w `services/show.blade.php` do jednego komponentu z unikalnymi identyfikatorami (okno i blok mogą
-być na jednej stronie). Nowa trasa bez produktu. Przy produktach z ceną formularz pojawia się jako „Masz pytanie? Zapytaj”
-i nie zasłania rezerwacji.
+Decyzje spisane 2026-12-28, przed kodem (gałąź `feature/inquiry-block`). Wygląd: wariant B2, formularz obok karty kontaktu.
+
+**Jeden formularz, trzy miejsca.** `<x-inquiry.form>` zastępuje kod wpisany w okno w `services/show.blade.php`. Identyfikatory
+pól mają losowy przedrostek, bo okno i blok (albo dwa bloki) mogą być na jednej stronie.
+
+| Miejsce | Trasa | Produkt | Wiadomość |
+|---|---|---|---|
+| Produkt „cena na zapytanie” (okno) | `service.inquiry` | z adresu | opcjonalna, jak dotąd |
+| Produkt z ceną: „Masz pytanie? Zapytaj” pod rezerwacją (to samo okno) | `service.inquiry` | z adresu | wymagana |
+| Blok na stronie | `inquiry.store`, `POST /zapytanie` | wybór z listy, opcjonalny | wymagana |
+
+- **Trasa bez produktu** ma ten sam limiter co produkt, więc drugi formularz nie podwaja limitu. Reguły pól, ochrona przed
+  botami i zapis są wspólne. Pytać można tylko o produkt widoczny na stronie; ukryty, cudzy i nieistniejący dają tę samą
+  odpowiedź, żeby formularz nie zdradzał szkiców oferty.
+- **Limit zapisanych zapytań** na adres IP i firmę: 10 na godzinę i 30 na dobę, poniżej limitu powiadomień firmy (20 i 100).
+  Bez tego jedna osoba wyczerpałaby powiadomienia na cały dzień.
+- **Lista „Sprzęt”:** aktywne produkty według kategorii, pierwsza pozycja „Nie wiem, doradźcie”. Powyżej 200 produktów pole
+  znika, a klient pisze o sprzęcie w wiadomości: dłuższa lista nie pomaga na telefonie i powiększa każdą stronę.
+- **Karta kontaktu:** wybrany oddział → aktywny oddział główny → dane firmy z ustawień, zawsze jeden komplet, bez mieszania
+  telefonu firmy z adresem oddziału. Puste wiersze znikają. Bez telefonu i e-maila karty nie ma, a formularz zajmuje całą
+  szerokość. Klasa ustalająca kontakt jest osobna, bo użyje jej pasek z 6C.
+- **Kto może wstawić blok:** firma z modułem `rentals` lub `services`, czyli ta, która widzi „Zapytania” w panelu. Bez modułu
+  blok i przyciski przy produkcie się nie drukują, a obie trasy zwracają 404: zapytania nikt by nie zobaczył.
+- **Bez JavaScriptu** formularz nie działa: przycisk jest nieaktywny, a strona podaje telefon, jeśli go zna.
+- **Gdzie:** strony, wpisy, promocje i realizacje. Nie na stronie produktu, która ma własny przycisk.
+- **Poza 6B:** wybór oddziału w formularzu, stała kotwica do bloku i przycisk na telefonie (6C).
 
 ## 6C. Kontakt oddziału i pasek kontaktu
 
-- Jedna klasa ustala kontakt w kolejności: wybrany oddział → aktywny oddział główny → dane firmy z ustawień. Decyzja z 2026-09-19
+- Kontakt ustala `ContactDetails` z 6B (wybrany oddział → aktywny oddział główny → dane firmy z ustawień). Przyciski „Zadzwoń”
+  na stronie produktu też mają z niej korzystać; dziś wstawiają numer firmy wprost, więc dwa numery w polu dają zły link. Decyzja z 2026-09-19
   (dokumenty zamówień używają danych firmy) zostaje bez zmian.
 - „Czynne dziś do 17:00” tylko z wierszy, które `OpeningHoursParser` rozumie. Gdy nie rozumie, strona nie pisze o godzinach,
   a formularz oddziału pokazuje podpowiedź. Święta: patrz decyzja 4.

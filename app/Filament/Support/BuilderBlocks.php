@@ -12,6 +12,7 @@ use App\Support\ContentGrid\GridDiagnosis;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
 use App\Support\Heroicons;
+use App\Support\Storefront\ContactDetails;
 use App\Support\TenantFeature;
 use Closure;
 use Filament\Actions;
@@ -652,6 +653,15 @@ class BuilderBlocks
                 ]),
 
             ...CategoryBlocks::make($directory),
+
+            BlockShell::make('inquiry_form', 'Zapytaj o sprzęt', 'heroicon-o-chat-bubble-left-right', $directory, [
+                Forms\Components\Toggle::make('show_contact')
+                    ->label('Pokaż kartę kontaktu')
+                    ->default(true)
+                    ->helperText(fn (): ?string => ContactDetails::current() === null
+                        ? 'Brak telefonu i e-maila: dodaj je przy oddziale albo w Ustawieniach systemu, w zakładce „Contact”.'
+                        : null),
+            ], heading: 'Zapytaj o sprzęt'),
 
             Forms\Components\Builder\Block::make('feature_list')
                 ->label('Atuty firmy')

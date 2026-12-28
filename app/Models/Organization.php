@@ -184,6 +184,15 @@ class Organization extends Model
     }
 
     /**
+     * "Price on request" products are made in the services resource too, so either module means the
+     * panel lists inquiries - and without both nobody would ever see one.
+     */
+    public function receivesInquiries(): bool
+    {
+        return $this->hasModule('rentals') || $this->hasModule('services');
+    }
+
+    /**
      * Check if this organization supports time-slot appointments.
      */
     public function supportsAppointments(): bool

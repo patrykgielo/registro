@@ -138,6 +138,9 @@
     @elseif($block['type'] === 'product_tabs')
         <x-content-blocks.product-tabs :data="$block['data']" />
 
+    @elseif($block['type'] === 'inquiry_form')
+        <x-content-blocks.inquiry-form :data="$block['data']" />
+
     @elseif($block['type'] === 'feature_list')
         <x-content-blocks.feature-list :data="$block['data']" />
 

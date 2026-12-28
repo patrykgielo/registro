@@ -245,6 +245,7 @@ nie korzystają ze zmiennej, a bez niej przyjmuje się 0.
 - `cta` → Inline CTA box
 - `category_tiles` → kafle kategorii wypożyczalni
 - `product_tabs` → produkty kategorii w zakładkach
+- `inquiry_form` → formularz „Zapytaj o sprzęt” z kartą kontaktu
 - `two_columns` → 2-kolumnowy layout
 - `three_columns` → 3-kolumnowy layout
 - `quote` → Blockquote z autorem

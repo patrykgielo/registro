@@ -88,7 +88,7 @@ class SectionLibraryTest extends TestCase
     public static function pageCards(): array
     {
         $keys = [
-            'hero', 'tiles_photo', 'tiles_overlay', 'tiles_icon', 'tabs', 'picked', 'newest', 'sale', 'popular', 'banner', 'frame', 'features', 'portfolio', 'branches',
+            'hero', 'tiles_photo', 'tiles_overlay', 'tiles_icon', 'tabs', 'picked', 'newest', 'sale', 'popular', 'banner', 'frame', 'inquiry', 'features', 'portfolio', 'branches',
             'news', 'promos', 'quote', 'text', 'image', 'gallery', 'video', 'cols2', 'cols3', 'html',
         ];
 
@@ -150,6 +150,7 @@ class SectionLibraryTest extends TestCase
             'feature_list' => $this->assertNotEmpty($data['layout']),
             'category_tiles' => $this->assertSame('all', $data['source']),
             'product_tabs' => $this->assertSame('manual', $data['sort']),
+            'inquiry_form' => $this->assertSame(['Zapytaj o sprzęt', true], [$data['heading'], $data['show_contact']]),
             default => null,
         };
 

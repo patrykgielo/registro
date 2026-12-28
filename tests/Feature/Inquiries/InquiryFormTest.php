@@ -262,13 +262,11 @@ class InquiryFormTest extends TestCase
         $this->assertNothingStored();
     }
 
-    public function test_an_inactive_or_priced_product_takes_no_inquiry(): void
+    public function test_an_inactive_product_takes_no_inquiry(): void
     {
         $this->product($this->org, 'wylaczony', ['is_active' => false]);
-        $this->product($this->org, 'z-cena', ['price_on_request' => false]);
 
         $this->submit(self::HOST, slug: 'wylaczony')->assertNotFound();
-        $this->submit(self::HOST, slug: 'z-cena')->assertStatus(422);
 
         $this->assertNothingStored();
     }
@@ -307,8 +305,10 @@ class InquiryFormTest extends TestCase
             ->assertOk()
             ->assertSee('contact_confirm_url', false)
             ->assertSee('form_token', false)
-            ->assertSee("'Accept': 'application/json'", false)
             ->assertSee(__('services.inquiry.privacy_notice'))
             ->assertSee(__('services.inquiry.privacy_link'));
+
+        // Without it validation errors and the 429 come back as HTML. The request lives in the bundle.
+        $this->assertStringContainsString("Accept: 'application/json'", file_get_contents(resource_path('js/inquiry-form.js')));
     }
 }

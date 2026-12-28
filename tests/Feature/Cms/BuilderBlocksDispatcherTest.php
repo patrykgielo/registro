@@ -44,7 +44,7 @@ class BuilderBlocksDispatcherTest extends TestCase
     {
         $broken = ['text', ['data' => []], ['type' => ['x'], 'data' => []], ['type' => 'nobody', 'data' => []]];
 
-        foreach (['image', 'gallery', 'video', 'cta', 'quote', 'two_columns', 'three_columns', 'category_tiles', 'product_tabs'] as $type) {
+        foreach (['image', 'gallery', 'video', 'cta', 'quote', 'two_columns', 'three_columns', 'category_tiles', 'product_tabs', 'inquiry_form'] as $type) {
             $broken[] = ['type' => $type];
             $broken[] = ['type' => $type, 'data' => 'x'];
             $broken[] = ['type' => $type, 'data' => []];
@@ -104,7 +104,7 @@ class BuilderBlocksDispatcherTest extends TestCase
             'column of three' => ['three_columns', 'column_2', ['column_1' => '<p>x</p>']],
         ];
 
-        foreach (['hero', 'content_grid', 'feature_list', 'cta_banner', 'text_block', 'category_tiles', 'product_tabs'] as $type) {
+        foreach (['hero', 'content_grid', 'feature_list', 'cta_banner', 'text_block', 'category_tiles', 'product_tabs', 'inquiry_form'] as $type) {
             foreach (['background_color', 'css_classes', 'css_id', 'gradient_from', 'background_image'] as $key) {
                 $cases["{$key} of {$type}"] = [$type, $key, [
                     'background_type' => $key === 'background_image' ? 'image' : ($key === 'gradient_from' ? 'gradient' : 'solid'),

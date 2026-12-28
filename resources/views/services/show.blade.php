@@ -19,6 +19,9 @@
     $rentalEnabled = app(\App\Support\Settings\SettingsManager::class)->isRentalEnabled();
     $contactPhone = app(\App\Support\Settings\SettingsManager::class)->contactInformation()['phone'] ?? null;
     $specs = $service->metadata['specs'] ?? [];
+    // Without it the inquiry routes answer 404: no button, no modal (the phone stays)
+    $takesInquiries = (bool) \App\Support\TenantFeature::currentTenant()?->receivesInquiries();
+    $askLink = 'inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-sm font-medium text-(--brand-ink,var(--color-brand)) underline underline-offset-4 transition-opacity duration-200 ease-out hover:opacity-80 active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none';
 @endphp
 
 @section('content')
@@ -222,15 +225,17 @@
                         {{-- Price-on-request: inquiry CTA instead of cart --}}
                         <div class="space-y-3">
                             <p class="text-sm text-text-muted text-center">{{ __('services.show.price_individual') }}</p>
-                            <button
-                                type="button"
-                                x-data
-                                @click="$dispatch('open-inquiry-modal')"
-                                class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
-                                aria-haspopup="dialog"
-                            >
-                                {{ __('services.show.ask_price') }}
-                            </button>
+                            @if($takesInquiries)
+                                <button
+                                    type="button"
+                                    x-data
+                                    @click="$dispatch('open-inquiry-modal')"
+                                    class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
+                                    aria-haspopup="dialog"
+                                >
+                                    {{ __('services.show.ask_price') }}
+                                </button>
+                            @endif
                             @if($contactPhone)
                                 <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
@@ -277,6 +282,20 @@
                                 </x-ui.button>
                             @endif
                         </div>
+                        @endif
+
+                        {{-- Priced product: a question instead of a booking; secondary to the CTA above --}}
+                        @if($takesInquiries && ! $service->price_on_request)
+                            <div class="-mt-3 text-center">
+                                <button
+                                    type="button"
+                                    @click="$dispatch('open-inquiry-modal')"
+                                    class="{{ $askLink }}"
+                                    aria-haspopup="dialog"
+                                >
+                                    {{ __('services.show.have_question') }}
+                                </button>
+                            </div>
                         @endif
 
                         {{-- Availability badge — same $availableQuantity as the badge
@@ -483,318 +502,6 @@
                         {{-- ─── /Availability Calendar ─── --}}
                     </x-ui.card>
 
-                    {{-- ─── Inquiry Modal (price_on_request) — must stay inside x-data scope for x-teleport to work ─── --}}
-                    @if($service->price_on_request)
-                    @php
-                        $inquiryPrivacyPath = app(\App\Support\Cms\LegalLinks::class)->privacyPath(request()->attributes->get('tenant'));
-                    @endphp
-                    <template x-teleport="body">
-        <div
-            x-data="{
-                open: false,
-                name: '',
-                email: '',
-                phone: '',
-                message: '',
-                date_from: '',
-                date_to: '',
-                contact_confirm_url: '',
-                form_token: @js(app(\App\Support\Inquiries\InquiryFormGuard::class)->token()),
-                loading: false,
-                success: false,
-                error: '',
-                errors: {},
-                reset() {
-                    this.name = '';
-                    this.email = '';
-                    this.phone = '';
-                    this.message = '';
-                    this.date_from = '';
-                    this.date_to = '';
-                    this.contact_confirm_url = '';
-                    this.loading = false;
-                    this.success = false;
-                    this.error = '';
-                    this.errors = {};
-                },
-                showErrors(errors) {
-                    this.errors = Object.fromEntries(Object.entries(errors).map(([field, messages]) => [field, messages[0]]));
-                    this.error = this.errors.form_token ?? @js(__('services.inquiry.check_fields'));
-                    const first = Object.keys(this.errors).find(field => document.getElementById('inquiry-' + field));
-                    if (first) {
-                        this.$nextTick(() => document.getElementById('inquiry-' + first).focus());
-                    }
-                },
-                submit() {
-                    this.loading = true;
-                    this.error = '';
-                    this.errors = {};
-                    fetch('{{ route('service.inquiry', $service) }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
-                        },
-                        body: JSON.stringify({
-                            name: this.name,
-                            email: this.email,
-                            phone: this.phone,
-                            message: this.message,
-                            date_from: this.date_from,
-                            date_to: this.date_to,
-                            contact_confirm_url: this.contact_confirm_url,
-                            form_token: this.form_token
-                        })
-                    })
-                    .then(async r => {
-                        const d = await r.json().catch(() => ({}));
-                        if (r.ok && d.success) {
-                            this.success = true;
-                        } else if (r.status === 422 && d.errors) {
-                            this.showErrors(d.errors);
-                        } else if (r.status === 429 && d.message) {
-                            this.error = d.message;
-                        } else if (r.status === 419) {
-                            this.error = @js(__('services.inquiry.reload'));
-                        } else {
-                            this.error = @js(__('services.show.error_generic'));
-                        }
-                    })
-                    .catch(() => {
-                        this.error = @js(__('services.inquiry.network_error'));
-                    })
-                    .finally(() => {
-                        this.loading = false;
-                    });
-                }
-            }"
-            x-on:open-inquiry-modal.window="open = true; reset()"
-            x-on:keydown.escape.window="open = false"
-            x-show="open"
-            x-cloak
-            role="dialog"
-            aria-modal="true"
-            aria-label="{{ __('services.show.ask_price') }}"
-            class="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center px-4"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-        >
-            {{-- Backdrop --}}
-            <div
-                class="absolute inset-0 bg-surface-overlay"
-                @click="open = false"
-                aria-hidden="true"
-            ></div>
-
-            {{-- Panel --}}
-            <div
-                class="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-raised shadow-xl"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                x-trap.inert.noscroll="open"
-            >
-                {{-- Header --}}
-                <div class="flex items-center justify-between border-b border-border px-6 py-4">
-                    <h2 class="text-base font-semibold text-text-primary" id="inquiry-modal-title">
-                        {{ __('services.show.ask_price') }}
-                    </h2>
-                    <button
-                        @click="open = false"
-                        type="button"
-                        class="flex items-center justify-center min-h-9 min-w-9 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-sunken transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                        aria-label="{{ __('services.show.close_dialog') }}"
-                    >
-                        <x-heroicon-m-x-mark class="h-5 w-5" />
-                    </button>
-                </div>
-
-                <div class="px-6 py-5">
-                    {{-- Service name context --}}
-                    <p class="text-sm text-text-muted mb-5">
-                        {!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}
-                    </p>
-
-                    {{-- Success state --}}
-                    <div
-                        x-show="success"
-                        x-transition
-                        class="rounded-xl bg-success/5 border border-success/20 p-4 text-sm text-success"
-                        role="status"
-                        aria-live="polite"
-                    >
-                        {{ __('services.show.inquiry_thanks') }}
-                    </div>
-
-                    {{-- Form --}}
-                    <form
-                        x-show="!success"
-                        @submit.prevent="submit()"
-                        novalidate
-                        class="space-y-4"
-                        aria-labelledby="inquiry-modal-title"
-                    >
-                        <div>
-                            <label for="inquiry-name" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.full_name') }} <span class="text-error" aria-hidden="true">*</span>
-                            </label>
-                            <input
-                                id="inquiry-name"
-                                :aria-invalid="errors.name ? 'true' : 'false'"
-                                aria-describedby="inquiry-name-error"
-                                type="text"
-                                x-model="name"
-                                required
-                                aria-required="true"
-                                maxlength="100"
-                                autocomplete="name"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="{{ __('services.show.full_name_placeholder') }}"
-                            >
-                            <p id="inquiry-name-error" x-show="errors.name" x-text="errors.name" x-cloak class="mt-1 text-sm text-error"></p>
-                        </div>
-
-                        <div>
-                            <label for="inquiry-email" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.email') }} <span class="text-error" aria-hidden="true">*</span>
-                            </label>
-                            <input
-                                id="inquiry-email"
-                                :aria-invalid="errors.email ? 'true' : 'false'"
-                                aria-describedby="inquiry-email-error"
-                                type="email"
-                                x-model="email"
-                                required
-                                aria-required="true"
-                                maxlength="255"
-                                autocomplete="email"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="{{ __('services.show.email_placeholder') }}"
-                            >
-                            <p id="inquiry-email-error" x-show="errors.email" x-text="errors.email" x-cloak class="mt-1 text-sm text-error"></p>
-                        </div>
-
-                        <div>
-                            <label for="inquiry-phone" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.phone') }}
-                            </label>
-                            <input
-                                id="inquiry-phone"
-                                :aria-invalid="errors.phone ? 'true' : 'false'"
-                                aria-describedby="inquiry-phone-error"
-                                type="tel"
-                                x-model="phone"
-                                maxlength="20"
-                                autocomplete="tel"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="+48 600 000 000"
-                            >
-                            <p id="inquiry-phone-error" x-show="errors.phone" x-text="errors.phone" x-cloak class="mt-1 text-sm text-error"></p>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label for="inquiry-date_from" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                    {{ __('services.inquiry.date_from') }}
-                                </label>
-                                <input
-                                    id="inquiry-date_from"
-                                    :aria-invalid="errors.date_from ? 'true' : 'false'"
-                                    aria-describedby="inquiry-date_from-error"
-                                    type="date"
-                                    x-model="date_from"
-                                    min="{{ today()->toDateString() }}"
-                                    class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                >
-                                <p id="inquiry-date_from-error" x-show="errors.date_from" x-text="errors.date_from" x-cloak class="mt-1 text-sm text-error"></p>
-                            </div>
-                            <div>
-                                <label for="inquiry-date_to" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                    {{ __('services.inquiry.date_to') }}
-                                </label>
-                                <input
-                                    id="inquiry-date_to"
-                                    :aria-invalid="errors.date_to ? 'true' : 'false'"
-                                    aria-describedby="inquiry-date_to-error"
-                                    type="date"
-                                    x-model="date_to"
-                                    min="{{ today()->toDateString() }}"
-                                    class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                >
-                                <p id="inquiry-date_to-error" x-show="errors.date_to" x-text="errors.date_to" x-cloak class="mt-1 text-sm text-error"></p>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label for="inquiry-message" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.message') }}
-                            </label>
-                            <textarea
-                                id="inquiry-message"
-                                :aria-invalid="errors.message ? 'true' : 'false'"
-                                aria-describedby="inquiry-message-error"
-                                x-model="message"
-                                rows="3"
-                                maxlength="1000"
-                                class="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow resize-none"
-                                placeholder="{{ __('services.show.message_placeholder') }}"
-                            ></textarea>
-                            <p id="inquiry-message-error" x-show="errors.message" x-text="errors.message" x-cloak class="mt-1 text-sm text-error"></p>
-                        </div>
-
-                        {{-- Honeypot: people never see or reach it --}}
-                        <div class="sr-only" aria-hidden="true">
-                            <label for="inquiry-confirm">{{ __('services.inquiry.leave_empty') }}</label>
-                            <input id="inquiry-confirm" type="text" x-model="contact_confirm_url" tabindex="-1" autocomplete="off">
-                        </div>
-
-                        <p class="text-xs text-text-muted">
-                            {{ __('services.inquiry.privacy_notice') }}
-                            @if($inquiryPrivacyPath)
-                                <a href="{{ $inquiryPrivacyPath }}" target="_blank" rel="noopener" class="underline text-text-secondary hover:text-brand">{{ __('services.inquiry.privacy_link') }}</a>
-                            @endif
-                        </p>
-
-                        {{-- Error message --}}
-                        <div
-                            x-show="error"
-                            x-text="error"
-                            role="alert"
-                            aria-live="assertive"
-                            class="text-sm text-error"
-                        ></div>
-
-                        <button
-                            type="submit"
-                            :disabled="loading"
-                            :aria-busy="loading"
-                            class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                            <span x-show="!loading">{{ __('services.show.send_inquiry') }}</span>
-                            <span x-show="loading" x-cloak class="flex items-center gap-2" aria-hidden="true">
-                                <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                                {{ __('services.show.sending') }}
-                            </span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-                    </template>
-                    @endif
-                    {{-- ─── /Inquiry Modal ─── --}}
-
                 </div>
             </div>
 
@@ -950,6 +657,20 @@
                         {{ __('services.show.register_to_book') }}
                     </x-ui.button>
                 @endauth
+
+                @if($takesInquiries && ! $service->price_on_request)
+                    <div class="mt-3">
+                        <button
+                            type="button"
+                            x-data
+                            @click="$dispatch('open-inquiry-modal')"
+                            class="{{ $askLink }}"
+                            aria-haspopup="dialog"
+                        >
+                            {{ __('services.show.have_question') }}
+                        </button>
+                    </div>
+                @endif
             </div>
         </div>
     </x-layout.section>
@@ -1041,6 +762,78 @@
             </x-layout.grid>
         </x-layout.section>
     @endif
+@endif
+
+{{-- ─── Inquiry modal: one per page, for both branches ─── --}}
+@if($takesInquiries)
+@php
+    $inquiryTitle = $service->price_on_request ? __('services.show.ask_price') : __('services.show.ask_about_product');
+@endphp
+<div x-data>
+    <template x-teleport="body">
+        <div
+            x-data="{ open: false }"
+            x-on:open-inquiry-modal.window="open = true"
+            x-on:keydown.escape.window="open = false"
+            x-show="open"
+            x-cloak
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="inquiry-modal-title"
+            class="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center px-4"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+        >
+            {{-- Backdrop --}}
+            <div class="absolute inset-0 bg-surface-overlay" @click="open = false" aria-hidden="true"></div>
+
+            {{-- Panel --}}
+            <div
+                class="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-raised shadow-xl"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 scale-95"
+                x-transition:enter-end="opacity-100 scale-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-95"
+                x-trap.inert.noscroll="open"
+            >
+                {{-- Header --}}
+                <div class="flex items-center justify-between gap-3 border-b border-border px-6 py-3">
+                    <h2 class="text-base font-semibold text-text-primary" id="inquiry-modal-title">
+                        {{ $inquiryTitle }}
+                    </h2>
+                    <button
+                        @click="open = false"
+                        type="button"
+                        class="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-sunken transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        aria-label="{{ __('services.show.close_dialog') }}"
+                    >
+                        <x-heroicon-m-x-mark class="h-5 w-5" />
+                    </button>
+                </div>
+
+                <div class="px-6 py-5">
+                    {{-- Service name context --}}
+                    <p class="text-sm text-text-muted mb-5">
+                        {!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}
+                    </p>
+
+                    <x-inquiry.form
+                        :action="route('service.inquiry', $service)"
+                        title-id="inquiry-modal-title"
+                        :message-required="! $service->price_on_request"
+                        x-on:open-inquiry-modal.window="reset()"
+                    />
+                </div>
+            </div>
+        </div>
+    </template>
+</div>
 @endif
 
 @endsection

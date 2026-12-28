@@ -405,7 +405,7 @@ class InquiryHardeningTest extends TestCase
     {
         $path = \App\Models\Service::withoutGlobalScope('organization')->where('slug', 'wycena')->sole()->publicUrl(false);
 
-        $this->get(self::HOST.$path)->assertOk()->assertSee('grid grid-cols-1 sm:grid-cols-2 gap-3', false);
+        $this->get(self::HOST.$path)->assertOk()->assertSee('grid grid-cols-1 gap-x-3 gap-y-4 @sm:grid-cols-2', false);
     }
 
     public function test_a_company_without_the_rentals_module_still_sees_its_inquiries(): void

@@ -13,7 +13,7 @@ zalogowanie. Nie ma zakupów jako gość (guest checkout).
 | Katalog usług (`/uslugi`) | Pełny dostęp | Pełny dostęp |
 | Szczegóły przedmiotu/usługi | Pełny dostęp | Pełny dostęp |
 | API kalendarza dostępności | Pełny dostęp | Pełny dostęp |
-| Zapytanie o cenę (price-on-request) | Pełny dostęp (throttled 5/min) | Pełny dostęp |
+| Zapytanie o cenę lub sprzęt | Pełny dostęp (throttled 5/min) | Pełny dostęp |
 | Dodanie do koszyka | Przekierowanie do `/login` | Dozwolone |
 | Koszyk i checkout | Przekierowanie do `/login` | Dozwolone |
 | Kreator rezerwacji (booking wizard) | Przekierowanie do `/login` | Dozwolone |
@@ -34,7 +34,7 @@ lub kroku kreatora, z którego przyszedł).
 - Marketing/analityka mogą śledzić zachowanie przeglądających gości
   (katalog, zapytania) oddzielnie od lejka zakupowego zalogowanych
   użytkowników — patrz kroki lejka w [Proces zakupowy](purchase-process.md).
-- Przepływ zapytania (`price_on_request`) to jedyna akcja zbliżona do zakupu,
+- Przepływ zapytania to jedyna akcja zbliżona do zakupu,
   którą gość *może* wykonać bez rejestracji — przydatne dla przedmiotów
   o wysokiej wartości lub wymagających indywidualnej wyceny, gdzie wymuszanie
   rejestracji z góry oznaczałoby utratę leada.

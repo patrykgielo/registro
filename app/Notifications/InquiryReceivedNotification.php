@@ -54,6 +54,7 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
         $organization = $inquiry->organization;
         $location = $inquiry->location()->withoutGlobalScope('organization')->first();
         $notGiven = __('services.inquiry.not_given', [], 'pl');
+        $product = $inquiry->service_name ?? __('services.inquiry.general_question', [], 'pl');
 
         try {
             $emailService->sendFromTemplate(
@@ -64,9 +65,9 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
                     'customer_name' => $inquiry->name,
                     'customer_email' => $inquiry->email,
                     'customer_phone' => $inquiry->phone ?? $notGiven,
-                    'product_name' => $inquiry->service_name ?? $notGiven,
+                    'product_name' => $product,
                     // The subject is logged and limited to 255 characters: no name, a short product.
-                    'product_short' => Str::limit($inquiry->service_name ?? $notGiven, 80),
+                    'product_short' => Str::limit($product, 80),
                     'dates' => $inquiry->datesLabel() ?? $notGiven,
                     'location_name' => $location?->name ?? $notGiven,
                     'message' => $inquiry->message ?? '',
