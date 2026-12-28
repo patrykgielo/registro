@@ -189,7 +189,7 @@ i `RentalProductLinksQueryCountTest` (liczba zapytań 2 vs 8 produktów). Fabryk
 `throttle:5,1` bez trzeciego parametru liczy po samym użytkowniku (gość: domena + IP), **nie po trasie**. Wszystkie takie
 trasy mają jeden wspólny licznik: przeglądanie katalogu zużywa limit formularza, a trasa z długim oknem (`throttle:1,1440`)
 nadaje to okno całemu sklepowi. Pisz `throttle:5,1,nazwa` albo nazwany limiter z własnym `->by()`. Wykryte 2026-12-28 na
-pobieraniu danych klienta (`app/docs/features/profil-klienta-email-i-dane.md`).
+pobieraniu danych klienta (`app/docs/features/profil-klienta-email-i-dane.md`). Pilnuje tego `ThrottleCountersTest`.
 
 ## Kilka formularzy na stronie = osobny `$errorBag` na każdy
 

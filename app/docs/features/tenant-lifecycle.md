@@ -313,7 +313,7 @@ Migration `database/migrations/2026_06_30_000001_fix_lifecycle_fk_constraints.ph
 
 ## 5. PII anonymization
 
-`app/Services/Lifecycle/OrganizationAnonymizationService.php`. `anonymize(Organization $org): array{orders,appointments,rentals,payments}` wraps four private methods in a single `DB::transaction()`. Returns per-model affected counts.
+`app/Services/Lifecycle/OrganizationAnonymizationService.php`. `anonymize(Organization $org): array{orders,appointments,rentals,payments,inquiries}` wraps four private methods and the deletion of customer inquiries in a single `DB::transaction()`. Returns per-model affected counts.
 
 **Why `DB::table()` (not Eloquent):** the `Order` model has a `booted() updating()` immutable guard protecting `rodo_accepted_ip` and accounting fields. `DB::table()` bypasses Eloquent events entirely, allowing those PII fields to be cleared while leaving the accounting fields untouched. It also avoids loading models for bulk updates.
 
@@ -403,7 +403,7 @@ Returns a full copy of an organization's data to its owner on service terminatio
 `generate(Organization $org): string` → relative path on disk **`local`** (e.g. `exports/org-1/20260630_120000.zip`).
 - `DB::table(...)->where('organization_id', $orgId)->chunk(500)` per dataset (bypasses Eloquent global scopes; every query explicitly org-scoped → no cross-tenant data).
 - Streams JSON (array, one row per line) + CSV (UTF-8 BOM, semicolon-delimited) to temp files, then bundles via `ZipArchive`.
-- ZIP contents: `manifest.json` + `{dataset}.json` + `{dataset}.csv` for `orders`, `appointments`, `rentals`, `payments`, `tenant_payments`, `settings` (settings = org-specific rows only, `organization_id = $orgId`).
+- ZIP contents: `manifest.json` + `{dataset}.json` + `{dataset}.csv` for `orders`, `appointments`, `rentals`, `payments`, `tenant_payments`, `inquiries`, `settings` (settings = org-specific rows only, `organization_id = $orgId`).
 - **CSV formula-injection guard** (`sanitizeCsvValue()`, CWE-1236): data values starting with `= + - @ \t \r` are prefixed with `'` so Excel/LibreOffice treat them as text.
 - Temp files unlinked in a `finally` block and on any throw; on failure the partial ZIP is deleted and the exception re-thrown.
 

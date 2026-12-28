@@ -36,7 +36,7 @@ flowchart TD
     WIZARD --> CONFIRM_APT[Appointment confirmed]
     CONFIRM_APT --> EMAIL_APT[AppointmentCreatedNotification]
 
-    INQUIRY --> EMAIL_INQ[InquiryNotification → admin]
+    INQUIRY --> EMAIL_INQ[Inquiry saved, InquiryReceivedNotification → company]
 
     REG_C --> ACCOUNT[Customer account\nJourney 4]
     ACCOUNT --> MY_APT[/my-appointments]
@@ -153,16 +153,17 @@ Applies to any `Service` with `price_on_request = true`.
 Product / service detail page (/wypozyczalnia/{category}/{service} or /uslugi/{service})
   → Price hidden; "Zapytaj o cenę" button shown
   → Click → Alpine.js modal opens
-  → POST /uslugi/{service:slug}/zapytaj    (throttle: 5/min, ResolveTenant middleware)
-  → InquiryNotification → tenant owner email (via standard 'mail' channel)
+  → POST /uslugi/{service:slug}/zapytaj    (limiter service-inquiry, ResolveTenant middleware)
+  → Inquiry record (panel "Zapytania")
+  → InquiryReceivedNotification → company e-mail (EmailService, Reply-To = customer)
   → Modal confirms submission
 ```
 
 Route: `service.inquiry`, controller: `ServiceInquiryController::store`.
 
-`InquiryNotification` is `ShouldQueue + ShouldBeUnique` (dedup by service + notifiable), queue: `emails`.
+`InquiryReceivedNotification` is queued on `emails` and carries the inquiry id and the panel URL only.
 
-No follow-up automation — the tenant owner handles the inquiry manually outside the system.
+The company handles the inquiry from the panel (status, internal note) and answers from its own mail program.
 
 ---
 
@@ -242,7 +243,7 @@ All notifications are `ShouldQueue + ShouldBeUnique` and dispatched on the `emai
 | Service area now available | `ServiceAreaAvailableNotification` | EmailService | Queued when admin expands service area |
 | Order payment confirmed | `OrderPaidNotification` (customer variant) | EmailService | Queued on `OrderPaid` event after P24 webhook verify |
 | Order cancelled (TTL or admin) | `OrderCancelledNotification` | EmailService | Queued on `OrderCancelled` event |
-| Price inquiry submitted | `InquiryNotification` | Standard `mail` | Queued; sent to tenant owner (not customer) |
+| Price inquiry submitted | `InquiryReceivedNotification` | EmailService | Queued; sent to the company (not the customer) |
 | Data downloaded | `DataExportCompletedNotification` | Standard `mail` | Queued by the download itself: a security notice, not a link to a file |
 
 `ShouldBeUnique` dedup window is 5 minutes for order notifications. Channel `EmailService` routes through the tenant's configured email provider (`app/Services/Email/EmailService.php` + `EmailServiceChannel`); `mail` channel uses Laravel's default mailer.
