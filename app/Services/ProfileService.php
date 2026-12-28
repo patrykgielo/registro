@@ -204,64 +204,6 @@ class ProfileService
     }
 
     /**
-     * Request account deletion - sends confirmation email.
-     */
-    public function requestAccountDeletion(User $user): string
-    {
-        $token = $user->requestAccountDeletion();
-
-        // Calculate deletion date (7 days grace period)
-        $deletionDate = now()->addDays(7)->format('d.m.Y');
-
-        $this->emailService->send(
-            to: $user->email,
-            templateKey: TemplateKey::ACCOUNT_DELETION_REQUESTED->value,
-            variables: [
-                'customer_name' => $user->name,
-                'deletion_date' => $deletionDate,
-                'cancel_url' => route('profile.delete.cancel'),
-                'confirm_url' => route('profile.delete.confirm', ['token' => $token]),
-            ],
-            metadata: [
-                'user_id' => $user->id,
-                'type' => 'account_deletion',
-            ],
-            language: $user->preferred_language
-        );
-
-        return $token;
-    }
-
-    /**
-     * Confirm account deletion with token.
-     */
-    public function confirmAccountDeletion(User $user, string $token): bool
-    {
-        $email = $user->email;
-        $name = $user->name;
-        $language = $user->preferred_language;
-
-        $success = $user->confirmAccountDeletion($token);
-
-        if ($success) {
-            // Send final confirmation (before anonymization happens)
-            $this->emailService->send(
-                to: $email,
-                templateKey: TemplateKey::ACCOUNT_DELETION_COMPLETED->value,
-                variables: [
-                    'customer_name' => $name,
-                ],
-                metadata: [
-                    'type' => 'account_deletion_completed',
-                ],
-                language: $language
-            );
-        }
-
-        return $success;
-    }
-
-    /**
      * Mask email for privacy (show first 2 chars + domain).
      */
     protected function maskEmail(string $email): string

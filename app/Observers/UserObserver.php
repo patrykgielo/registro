@@ -5,29 +5,36 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class UserObserver
 {
     /**
-     * Handle the User "updated" event.
+     * Someone changing their own password through another model instance (a panel form)
+     * leaves the signed-in instance holding the old hash, which
+     * App\Http\Middleware\AuthenticateSession would then write into the session and sign
+     * them out on the next request.
      *
-     * NOTE: Role change detection was removed because:
-     * - getOriginal('roles') doesn't work for BelongsToMany relations
-     * - Roles are stored in pivot table (model_has_roles), not user columns
-     * - Previous implementation incorrectly cleared ALL sessions on ANY user update
-     *
-     * If role change session invalidation is needed in future, implement via:
-     * - Spatie Permission events (RoleAttached, RoleDetached)
-     * - Custom listener on syncRoles/assignRole calls
-     *
-     * @see https://spatie.be/docs/laravel-permission/v6/advanced-usage/events
+     * Role changes do not end sessions here: getOriginal() does not work for BelongsToMany.
      */
     public function updated(User $user): void
     {
-        // Reserved for future security-critical field change detection
-        // Example: invalidate sessions if email or password changes
-        // Currently no action needed - role changes use different mechanism
+        if (! $user->wasChanged('password')) {
+            return;
+        }
+
+        $guard = Auth::guard('web');
+        $current = $guard->hasUser() ? $guard->user() : null;
+
+        if (! $current instanceof User || $current === $user || ! $current->is($user)) {
+            return;
+        }
+
+        $current->setRawAttributes(
+            array_merge($current->getAttributes(), ['password' => $user->getAttributes()['password']])
+        );
+        $current->syncOriginalAttribute('password');
     }
 
     /**

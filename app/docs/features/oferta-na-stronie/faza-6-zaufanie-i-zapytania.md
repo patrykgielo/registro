@@ -1,39 +1,122 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🔵 zaplanowana.
+**Status:** 🔵 przygotowana do startu (specyfikacja 2026-12-28). Czeka na wybór wyglądu z makiet i odpowiedzi z sekcji
+„Decyzje właściciela”. Kod powstaje dopiero po nich.
 
 ## Cel biznesowy
 
-Benchmark 207 stron wypożyczalni: telefon i godziny w nagłówku są w PL standardem, FAQ i opinie
-są wśród 12 elementów konwersji, a formularz zapytania z obietnicą czasu odpowiedzi to norma
-u liderów. Registro wygrywa dostępnością online, ale przegrywa na zaufaniu.
+Benchmark 207 stron wypożyczalni: telefon i godziny w nagłówku są w Polsce standardem, pytania i odpowiedzi oraz opinie
+należą do 12 elementów konwersji, a formularz zapytania z obietnicą czasu odpowiedzi to norma u liderów. Registro wygrywa
+dostępnością online, a przegrywa na zaufaniu.
 
-## Stan dziś (zmierzony)
-Brak encji FAQ i bloku FAQ; brak paska kontaktu; zapytanie z produktu (`/uslugi/{slug}/zapytaj`,
-`routes/web.php:137`) wysyłane tylko mailem, bez rekordu w panelu; karta oddziału w siatce
-pokazuje dane, które oddział ma uzupełnione (lokalnie `firma`: brak adresu, telefonu, godzin);
-brak modelu opinii (pola ocen ręczne — wyłączone z widoku w Fazie 0.5).
+## Stan dziś (sprawdzony w kodzie 2026-12-28)
 
-## Zakres
-- **6.1 FAQ:** model `Faq` (pytanie, odpowiedź, zakres: ogólne/kategoria/produkt, kolejność,
-  aktywne); blok „FAQ" (akordeon, wybór zakresu); sekcja FAQ na stronie kategorii i produktu;
-  JSON-LD `FAQPage` tylko dla widocznych pytań.
-- **6.2 Pasek kontaktu:** telefon, godziny dziś („czynne do 17:00") z oddziału głównego lub
-  wybranego; na mobile przyklejony przycisk „Zadzwoń / Zapytaj"; ustawienia w panelu (włącz,
-  pozycja). Sygnał danych: oddział bez telefonu/godzin → komunikat w panelu.
-- **6.3 Rejestr zapytań:** model `Inquiry` (produkt opcjonalnie, dane kontaktowe, treść, status
-  nowe/w toku/zamknięte, czas pierwszej odpowiedzi), zasób w panelu, powiadomienie jak dziś,
-  retencja danych zgodna z RODO; blok „Zapytaj o sprzęt"; limit szybkości i antyspam
-  (honeypot) jak w istniejących formularzach.
-- **6.4 Blok oddziałów:** adres, godziny, telefon, mapa (istniejący picker mapy z Lokalizacji,
-  Faza 1), link „Wyznacz trasę".
-- **6.5 Opinie:** (a) import opinii Google (Places API — koszt i limity do zbadania) albo
-  (b) własne opinie po zakończonym wynajmie (zaproszenie mailem, weryfikacja zamówienia,
-  moderacja). Ocena na karcie i `aggregateRating` w JSON-LD wyłącznie z tych danych.
+| Część | Co jest | Czego brakuje |
+|---|---|---|
+| FAQ | nic | model, blok, sekcje na stronach |
+| Kontakt | telefon w stopce i na stronie produktu; nagłówek dostaje `contact-phone`, ale go nie pokazuje | pasek, godziny „dziś”, przycisk na telefonie |
+| Godziny | wolny tekst w oddziale (`{label, hours}`); `OpeningHoursParser` rozumie jednoznaczne wiersze, resztę pomija | święta i wyjątki, „czynne teraz” |
+| Zapytania | formularz tylko przy produktach „cena na zapytanie” (`ServiceInquiryController`, 422 dla pozostałych), sam e-mail | zapis w bazie, lista w panelu, formularz ogólny, ochrona przed spamem |
+| Oddziały | karta z adresem, godzinami, telefonem, zdjęciami, linkiem do mapy i JSON-LD (`location-card`) | „Wyznacz trasę”, tryb „wszystkie oddziały” |
+| Opinie | nic; pola ocen w `services` są ukryte celowo (`ProductCardHonestyTest`) | wszystko |
+
+Usterki istniejącego formularza zapytania, do naprawy w 6A:
+
+- Skrypt nie wysyła `Accept: application/json`, więc błędy walidacji i 429 wracają jako HTML i klient widzi tylko ogólny komunikat.
+- Gdy firma nie ustawi `checkout.inquiry_email` ani `email.from_address`, wiadomość idzie na adres `noreply@…` z ustawień
+  domyślnych, a klient widzi potwierdzenie wysłania.
+- Trasa ma `throttle:5,1` bez prefiksu, więc przeglądanie katalogu zużywa jej limit.
+- E-mail ma polski tekst na sztywno, nie ma `Reply-To` ani wyglądu firmy.
+
+## Podział na paczki
+
+Jedna paczka to jeden PR. Rozmiary są szacunkiem na podstawie PR-ów fazy 4.
+
+| Paczka | Zakres | Rozmiar | Zależy od |
+|---|---|---|---|
+| **6A Rejestr zapytań** (6.3) | tabela i model `Inquiry`, zasób w panelu, naprawa powyższych usterek, ochrona przed spamem, retencja i eksport danych | 30–40 plików, 2–3 migracje | decyzje 1–3 |
+| **6B Blok „Zapytaj o sprzęt”** (6.3) | wspólny formularz (okno przy produkcie i blok na stronie), trasa bez produktu, karta w bibliotece sekcji | 20–25 plików | 6A |
+| **6C Kontakt oddziału i pasek kontaktu** (6.2) | jedno miejsce ustalania kontaktu, „czynne dziś do…”, pasek, przyklejony przycisk na telefonie, ustawienia | 20–30 plików | decyzja 4; „Zapytaj” wymaga 6B |
+| **6D Oddziały** (6.4) | „Wyznacz trasę”, tryb „wszystkie oddziały” | 8–12 plików | — |
+| **6E Pytania i odpowiedzi** (6.1) | model `Faq`, zasób, blok, sekcje na stronie kategorii i produktu | 30–40 plików, 1–2 migracje | — |
+| **6F Własne opinie** (6.5) | zaproszenie po zakończonym wynajmie, formularz, moderacja, odpowiedź firmy, ocena na karcie | 40–55 plików, 3–4 migracje | decyzja 5; osobna specyfikacja |
+
+Kolejność: **6A → 6B → 6C → 6D → 6E → 6F**. 6B i 6E zmieniają te same pliki rejestru bloków, więc nie idą równolegle.
+
+## 6A. Rejestr zapytań
+
+- **`Inquiry`** (`BelongsToOrganization`): produkt (opcjonalnie), oddział (opcjonalnie), klient (gdy zalogowany), imię, e-mail,
+  telefon, daty od–do (opcjonalnie), treść, status `new` / `in_progress` / `closed`, notatka wewnętrzna, kto i kiedy zmienił
+  status po raz pierwszy, data zamknięcia. **Bez** cechy `Auditable`: skopiowałaby dane osobowe do dziennika audytu.
+- **Panel „Zapytania”:** lista z licznikiem nowych, filtr statusu i produktu, widok z treścią, „Odpowiedz e-mailem”
+  (`mailto:` z tematem), zmiana statusu, notatka. Panel nie wysyła odpowiedzi sam, więc „czas odpowiedzi” to czas do pierwszej
+  zmiany statusu i tak jest podpisany.
+- **Uprawnienie** `inquiries.manage`: nowa migracja, bo seedery nie działają przy wdrożeniu.
+- **Powiadomienie:** przez `EmailService::sendFromTemplate()` z wyglądem firmy, `Reply-To` klienta, identyfikatorem zapytania
+  w metadanych. Gdy brak prawdziwego adresu odbiorcy: zapytanie i tak zapisuje się w panelu, a panel pokazuje ostrzeżenie.
+- **Ochrona:** nazwany limiter na adres IP i adres e-mail, ukryte pole-pułapka, minimalny czas wypełniania. Zadanie w kolejce
+  dostaje identyfikator, nie treść.
+- **RODO:** krótka informacja przy formularzu z linkiem do polityki prywatności, bez pola zgody (odpowiedź na zapytanie nie
+  wymaga zgody; marketing wymagałby osobnej). Zapytania usuwa zadanie w harmonogramie po okresie z ustawień. Trzeba je dopisać do:
+  eksportu danych klienta, eksportu i czyszczenia firmy, usuwania konta oraz tabeli w `compliance/data-retention-policy.md`.
+
+## 6B. Blok „Zapytaj o sprzęt”
+
+Formularz wydzielony z okna w `services/show.blade.php` do jednego komponentu z unikalnymi identyfikatorami (okno i blok mogą
+być na jednej stronie). Nowa trasa bez produktu. Przy produktach z ceną formularz pojawia się jako „Masz pytanie? Zapytaj”
+i nie zasłania rezerwacji.
+
+## 6C. Kontakt oddziału i pasek kontaktu
+
+- Jedna klasa ustala kontakt w kolejności: wybrany oddział → aktywny oddział główny → dane firmy z ustawień. Decyzja z 2026-09-19
+  (dokumenty zamówień używają danych firmy) zostaje bez zmian.
+- „Czynne dziś do 17:00” tylko z wierszy, które `OpeningHoursParser` rozumie. Gdy nie rozumie, strona nie pisze o godzinach,
+  a formularz oddziału pokazuje podpowiedź. Święta: patrz decyzja 4.
+- Pasek nad nagłówkiem zmienia wysokość `fixed top-0 h-16` i wszystkich `sticky top-20`. Najpierw wysokość nagłówka trafia do
+  jednej zmiennej CSS, potem dochodzi pasek.
+- Przyklejony przycisk na telefonie jest ukryty w koszyku, kasie i na koncie, zostawia miejsce na komunikaty (`toast`)
+  i dolną krawędź telefonu.
+
+## 6D. Oddziały
+
+„Wyznacz trasę” (link do nawigacji, bez kosztu API), tryb „wszystkie aktywne oddziały” obok ręcznego wyboru, oznaczenie oddziału
+wybranego przez klienta. Osadzonej mapy nie ma: wymaga zgody na pliki cookie Google i nie daje nic ponad link.
+
+## 6E. Pytania i odpowiedzi
+
+- `Faq`: pytanie, odpowiedź (tekst z podstawowym formatowaniem), zakres ogólne / kategoria wypożyczalni / produkt, kolejność, aktywne.
+- Blok „Pytania i odpowiedzi” oraz sekcje na stronie kategorii i produktu; `<details>`, działa bez JavaScriptu.
+- **Bez `FAQPage` w JSON-LD.** Google przestał pokazywać te wyniki 2026-05-07, więc znacznik nic nie daje, a dwa źródła na jednej
+  stronie by się dublowały. To zmiana względem pierwotnego planu.
+
+## 6F. Własne opinie (kierunek)
+
+- Opinię wystawia tylko klient z zakończonym wynajmem, jednorazowym linkiem z wiadomości. Zaproszenie dostaje **każdy** klient.
+- Negatywne opinie są publikowane; moderacja odrzuca tylko treści bezprawne i spam, z powodem w rejestrze.
+- Przy opiniach stoi informacja, jak są zbierane i sprawdzane. To obowiązek z ustawy o przeciwdziałaniu nieuczciwym praktykom
+  rynkowym (art. 6 ust. 4 pkt 7, art. 7 pkt 25–26).
+- `aggregateRating` wyłącznie dla produktu i tylko z tych opinii. Oceny samej firmy Google nie dopuszcza.
+- Opinie z Google: na początek sam link „Zobacz nasze opinie w Google”. Treści opinii nie wolno zapisywać, API zwraca najwyżej 5,
+  kosztuje powyżej 1000 wywołań miesięcznie, a warunki dla EOG trzeba sprawdzić z prawnikiem.
+
+## Decyzje właściciela
+
+| # | Pytanie | Propozycja |
+|---|---|---|
+| 1 | Jak długo trzymać zamknięte zapytania? | 12 miesięcy od zamknięcia, do zmiany w ustawieniach firmy |
+| 2 | Kto widzi zapytania? | właściciel i pracownicy z nowym uprawnieniem; domyślnie role, które dziś obsługują zamówienia |
+| 3 | Czy „Zapytaj” ma być też przy produktach z ceną? | tak, jako mniejszy link pod rezerwacją |
+| 4 | Godziny: wystarczy obecny tekst czy osobne pola z wyjątkami i świętami? | na start obecny tekst i pole „Dziś zamknięte / inne godziny”; osobne pola później |
+| 5 | Opinie: własne czy z Google? | własne po wynajmie, plus link do Google |
+| 6 | Wygląd | makiety: pasek kontaktu, formularz, FAQ, oddziały |
 
 ## Testy (minimum)
-FAQPage zawiera tylko aktywne pytania; zapytanie tworzy rekord i wysyła mail; antyspam;
-izolacja tenanta; opinia bez zakończonego zamówienia odrzucona.
+
+Zapytanie tworzy rekord i wysyła wiadomość z `Reply-To`; brak adresu odbiorcy nie gubi zapytania; błędy walidacji i limit wracają
+jako JSON; pole-pułapka i limiter; izolacja firm; zapytanie w eksporcie danych klienta i usunięte po okresie retencji; „czynne dziś”
+dla godzin rozumianych i nierozumianych; pasek nie zasłania nagłówka ani kotwic; FAQ pokazuje tylko aktywne wpisy; opinia bez
+zakończonego wynajmu odrzucona.
 
 ## Poza zakresem
-Czat na żywo, integracja z CRM.
+
+Czat na żywo, integracja z CRM, wysyłanie odpowiedzi z panelu, osadzona mapa.

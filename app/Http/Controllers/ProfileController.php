@@ -12,6 +12,7 @@ use App\Models\CarBrand;
 use App\Models\User;
 use App\Models\VehicleType;
 use App\Notifications\DataExportCompletedNotification;
+use App\Services\Gdpr\AccountDeletionService;
 use App\Services\Gdpr\DataExportService;
 use App\Services\ProfileService;
 use App\Support\Settings\SettingsManager;
@@ -19,14 +20,18 @@ use App\Support\TenantFeature;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    private const DELETION_TOKEN = 'account_deletion_token';
+
     public function __construct(
         protected ProfileService $profileService,
-        protected SettingsManager $settings
+        protected SettingsManager $settings,
+        protected AccountDeletionService $accountDeletion
     ) {}
 
     /**
@@ -109,6 +114,7 @@ class ProfileController extends Controller
     {
         return view('profile.pages.security', [
             'user' => $request->user(),
+            'deletion' => $this->accountDeletion->overview($request->user()),
         ]);
     }
 
@@ -218,37 +224,64 @@ class ProfileController extends Controller
      */
     public function requestDeletion(RequestDeletionRequest $request): RedirectResponse
     {
-        $this->profileService->requestAccountDeletion($request->user());
+        $outcome = $this->accountDeletion->request($request->user());
+
+        if ($outcome !== AccountDeletionService::SENT) {
+            return $this->deletionRefused($outcome);
+        }
+
+        // Read by the 'profile-deletion-mail' limiter; request(), because the FormRequest is a copy.
+        request()->attributes->set('profile_deletion_mail_sent', true);
 
         return redirect()->route('profile.security')
-            ->with('success', __('Link potwierdzający usunięcie konta został wysłany na Twój email.'));
+            ->with('success', __('account.deletion.link_sent'));
     }
 
     /**
-     * Confirm account deletion via token link.
+     * The link in the message. Moves the token out of the address (trackers, browser history,
+     * referrers) into the session and changes nothing else.
      */
-    public function confirmDeletion(Request $request, string $token): RedirectResponse
+    public function openDeletionLink(Request $request, string $token): RedirectResponse
+    {
+        if (! $request->user()->deletionTokenMatches($token)) {
+            return $this->deletionRefused(AccountDeletionService::INVALID);
+        }
+
+        $request->session()->put(self::DELETION_TOKEN, $token);
+
+        return redirect()->route('profile.delete.review');
+    }
+
+    public function showDeletionConfirmation(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
 
-        if (! $user) {
-            return redirect()->route('login')
-                ->with('error', __('Musisz być zalogowany, aby usunąć konto.'));
+        if (! $user->deletionTokenMatches((string) $request->session()->get(self::DELETION_TOKEN))) {
+            return $this->deletionRefused(AccountDeletionService::INVALID);
         }
 
-        $success = $this->profileService->confirmAccountDeletion($user, $token);
+        return response()->view('profile.pages.delete-account-confirm', [
+            'user' => $user,
+            'deletion' => $this->accountDeletion->overview($user),
+        ])->header('Cache-Control', 'no-store, private');
+    }
 
-        if ($success) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+    public function performDeletion(Request $request): RedirectResponse
+    {
+        $token = (string) $request->session()->pull(self::DELETION_TOKEN);
+        $outcome = $this->accountDeletion->confirm($request->user(), $token);
 
-            return redirect()->route('home')
-                ->with('success', __('Twoje konto zostało usunięte.'));
+        if ($outcome !== AccountDeletionService::DELETED) {
+            return $this->deletionRefused($outcome);
         }
 
-        return redirect()->route('profile.security')
-            ->with('error', __('Link potwierdzający jest nieprawidłowy.'));
+        // Not logout(): that writes an audit row with this person's IP after it was cleared.
+        Auth::guard('web')->logoutCurrentDevice();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('home')
+            ->with('success', __('account.deletion.deleted'));
     }
 
     /**
@@ -256,10 +289,25 @@ class ProfileController extends Controller
      */
     public function cancelDeletion(Request $request): RedirectResponse
     {
-        $request->user()->cancelAccountDeletion();
+        $this->accountDeletion->cancel($request->user());
 
         return redirect()->route('profile.security')
-            ->with('success', __('Żądanie usunięcia konta zostało anulowane.'));
+            ->with('success', __('account.deletion.cancelled'));
+    }
+
+    private function deletionRefused(string $outcome): RedirectResponse
+    {
+        $message = match ($outcome) {
+            AccountDeletionService::BLOCKED => __('account.deletion.blocked'),
+            AccountDeletionService::BUSINESS => __('account.deletion.business'),
+            AccountDeletionService::SEND_FAILED => __('account.deletion.send_failed'),
+            AccountDeletionService::SUPPRESSED => __('account.deletion.suppressed', [
+                'contact' => $this->accountDeletion->contactLine(),
+            ]),
+            default => __('account.deletion.invalid_link'),
+        };
+
+        return redirect()->route('profile.security')->with('error', $message);
     }
 
     /**

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -43,6 +44,9 @@ class User extends Authenticatable implements FilamentUser, HasName
      * move together.
      */
     public const PASSWORD_SETUP_TTL_HOURS = 24;
+
+    /** How long the account deletion link and the pending request behind it stay valid. */
+    public const ACCOUNT_DELETION_TTL_HOURS = 24;
 
     /**
      * Fields to exclude from audit logging (sensitive data)
@@ -710,6 +714,9 @@ class User extends Authenticatable implements FilamentUser, HasName
                 'pending_email' => null,
                 'pending_email_token' => null,
                 'pending_email_expires_at' => null,
+                // The deletion link went to the old address.
+                'deletion_requested_at' => null,
+                'deletion_token' => null,
             ]);
         } catch (UniqueConstraintViolationException) {
             // Taken between the check above and the write. Drop the unsaved attributes first.
@@ -724,12 +731,14 @@ class User extends Authenticatable implements FilamentUser, HasName
 
     /**
      * A new password ends what was started or remembered under the old one: a pending email
-     * change (whoever asked for it keeps the link) and every "remember me" cookie.
-     * Live sessions are not touched.
+     * change (whoever asked for it keeps the link), a pending deletion request and every
+     * "remember me" cookie.
+     * Other live sessions end by themselves, see App\Http\Middleware\AuthenticateSession.
      */
     public function revokeAfterPasswordChange(): void
     {
         $this->cancelEmailChange();
+        $this->cancelAccountDeletion();
 
         $this->setRememberToken(Str::random(60));
         $this->save();
@@ -762,9 +771,17 @@ class User extends Authenticatable implements FilamentUser, HasName
     // =========================================================================
 
     /**
-     * Request account deletion.
+     * Whether the owner deleted the account (the older placeholder had no random part).
+     */
+    public function isAnonymized(): bool
+    {
+        return preg_match('/^deleted_'.$this->id.'(_[a-z0-9]{16})?@deleted\.local$/', (string) $this->email) === 1;
+    }
+
+    /**
+     * Start a deletion request. Only the hash is stored.
      *
-     * @return string The confirmation token
+     * @return string The token for the confirmation link
      */
     public function requestAccountDeletion(): string
     {
@@ -772,58 +789,25 @@ class User extends Authenticatable implements FilamentUser, HasName
 
         $this->update([
             'deletion_requested_at' => now(),
-            'deletion_token' => $token,
+            'deletion_token' => hash('sha256', $token),
         ]);
 
         return $token;
     }
 
-    /**
-     * Confirm account deletion with token.
-     * Anonymizes user data instead of hard delete (preserves appointment history).
-     *
-     * @param  string  $token  The confirmation token
-     * @return bool True if successful
-     */
-    public function confirmAccountDeletion(string $token): bool
+    public function deletionTokenMatches(string $token): bool
     {
-        if ($this->deletion_token !== $token) {
-            return false;
+        return $this->hasPendingDeletion()
+            && hash_equals((string) $this->deletion_token, hash('sha256', $token));
+    }
+
+    public function deletionExpiresAt(): ?Carbon
+    {
+        if ($this->deletion_token === null || $this->deletion_requested_at === null) {
+            return null;
         }
 
-        // Anonymize user data
-        $this->update([
-            'first_name' => 'Usunięty',
-            'last_name' => 'Użytkownik',
-            'email' => "deleted_{$this->id}@deleted.local",
-            'phone_e164' => null,
-            'street_name' => null,
-            'street_number' => null,
-            'city' => null,
-            'postal_code' => null,
-            'access_notes' => null,
-            'password' => bcrypt(Str::random(32)),
-            'remember_token' => null,
-            // Clear all consent data
-            'sms_consent_given_at' => null,
-            'sms_consent_ip' => null,
-            'sms_consent_user_agent' => null,
-            'email_marketing_consent_at' => null,
-            'email_marketing_consent_ip' => null,
-            'email_newsletter_consent_at' => null,
-            'email_newsletter_consent_ip' => null,
-            'sms_marketing_consent_at' => null,
-            'sms_marketing_consent_ip' => null,
-            // Clear deletion request
-            'deletion_requested_at' => null,
-            'deletion_token' => null,
-        ]);
-
-        // Delete related data
-        $this->vehicles()->delete();
-        $this->addresses()->delete();
-
-        return true;
+        return $this->deletion_requested_at->copy()->addHours(self::ACCOUNT_DELETION_TTL_HOURS);
     }
 
     /**
@@ -838,11 +822,11 @@ class User extends Authenticatable implements FilamentUser, HasName
     }
 
     /**
-     * Check if there's a pending deletion request.
+     * Check if there's a pending deletion request (an expired one does not count).
      */
     public function hasPendingDeletion(): bool
     {
-        return $this->deletion_requested_at !== null;
+        return $this->deletionExpiresAt()?->isFuture() ?? false;
     }
 
     // =========================================================================

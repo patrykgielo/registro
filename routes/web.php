@@ -410,8 +410,12 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
 
         // Account Deletion
         Route::post('/usun-konto', [ProfileController::class, 'requestDeletion'])->name('delete.request')
-            ->middleware('throttle:profile-password-check');
-        Route::get('/usun-konto/potwierdz/{token}', [ProfileController::class, 'confirmDeletion'])->name('delete.confirm');
+            ->middleware(['throttle:profile-password-check', 'throttle:profile-deletion-mail']);
+        // No GET deletes anything: mail scanners follow links. The link in the message moves the
+        // token into the session, so the page with the button has none in its address.
+        Route::get('/usun-konto/potwierdz/{token}', [ProfileController::class, 'openDeletionLink'])->name('delete.confirm');
+        Route::get('/usun-konto/potwierdz', [ProfileController::class, 'showDeletionConfirmation'])->name('delete.review');
+        Route::post('/usun-konto/potwierdz', [ProfileController::class, 'performDeletion'])->name('delete.perform');
         Route::post('/usun-konto/anuluj', [ProfileController::class, 'cancelDeletion'])->name('delete.cancel');
 
         // GDPR Data Export (Art. 20 - Right to data portability)

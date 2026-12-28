@@ -10,6 +10,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -89,6 +90,36 @@ class TenantMemberCreationPivotTest extends TestCase
         $created = User::where('email', 'piotr@example.test')->firstOrFail();
 
         $this->assertTrue($created->canAccessTenant($this->tenant));
+    }
+
+    public static function createdRoles(): array
+    {
+        return [['customer', 'customer'], ['staff', 'staff'], ['admin', 'admin']];
+    }
+
+    #[DataProvider('createdRoles')]
+    public function test_the_membership_label_follows_the_role(string $role, string $label): void
+    {
+        $roleId = Role::firstOrCreate(['name' => $role, 'guard_name' => 'web'])->id;
+
+        Livewire::test(CreateUser::class)
+            ->fillForm([
+                'first_name' => 'Piotr',
+                'last_name' => 'Kowalski',
+                'email' => 'piotr@example.test',
+                'password' => 'sekretne-haslo-123',
+                'password_confirmation' => 'sekretne-haslo-123',
+                'send_setup_email' => false,
+                'roles' => [$roleId],
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('organization_user', [
+            'user_id' => User::where('email', 'piotr@example.test')->value('id'),
+            'organization_id' => $this->tenant->id,
+            'role' => $label,
+        ]);
     }
 
     public function test_a_tenant_admin_may_create_users(): void
