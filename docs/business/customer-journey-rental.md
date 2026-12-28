@@ -94,9 +94,9 @@ Przelewy24 — jest pobierana fizycznie (gotówką lub kartą) przy odbiorze.
 | `partial_return` | Admin oznaczył częściowy zwrot |
 | `forfeited` | Admin oznaczył przepadek (przypadek uszkodzenia), nieodwracalne |
 
-## Moje konto: e-mail i kopia danych
+## Moje konto: e-mail, kopia danych i usunięcie konta
 
-Zalogowany klient sam zmienia adres e-mail i pobiera swoje dane, bez kontaktu z wypożyczalnią
+Zalogowany klient sam zmienia adres e-mail, pobiera swoje dane i usuwa konto, bez kontaktu z wypożyczalnią
 (**Moje konto → Bezpieczeństwo**).
 
 **Zmiana adresu e-mail**
@@ -113,6 +113,27 @@ Wiadomość ze zmianą adresu można wysłać 3 razy na godzinę.
 Przycisk „Pobierz moje dane (JSON)” od razu zapisuje plik. Są w nim dane klienta i firmy, adresy, rezerwacje, zamówienia
 z tej wypożyczalni i zgody. Dane można pobrać 3 razy na godzinę. Po pobraniu klient dostaje e-mail z informacją, że to
 zrobiono, żeby zauważył, gdyby zrobił to ktoś inny.
+
+**Zmiana hasła**
+
+Po zmianie hasła klient zostaje zalogowany tam, gdzie je zmienił. Na pozostałych urządzeniach trzeba zalogować się nowym
+hasłem. Tak samo jest po ustawieniu hasła z linku w wiadomości.
+
+**Usunięcie konta (art. 17 RODO)**
+
+1. Klient wybiera „Usuń moje konto”, czyta, co zniknie, a co zostanie, i podaje hasło.
+2. Dostaje wiadomość z linkiem ważnym 24 godziny. Prośbę można do tego czasu anulować na stronie „Bezpieczeństwo”.
+3. Link otwiera stronę potwierdzenia. Konto znika dopiero po naciśnięciu przycisku na tej stronie.
+4. Na dotychczasowy adres przychodzi wiadomość, co zostało usunięte i co zostaje.
+
+Od razu znikają dane z konta, zapisane adresy i pojazdy, koszyki i zgody. Dane w zamówieniach, wypożyczeniach i wizytach
+zostają na czas wymagany przepisami, więc wypożyczalnia nadal ma komplet dokumentów.
+
+Zanim konto zniknie, trzeba zamknąć otwarte sprawy: zamówienie w toku, pobraną i nierozliczoną kaucję, wypożyczenie
+wpisane przez obsługę, nadchodzącą wizytę. Klient widzi listę tych spraw i kontakt do wypożyczalni. Dlatego po zwrocie
+sprzętu zamknij zamówienie i oznacz kaucję jako zwróconą.
+
+Konta pracownika i właściciela firmy nie usuwa się w ten sposób. Zajmuje się tym administrator.
 
 ---
 

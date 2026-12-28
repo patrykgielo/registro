@@ -26,10 +26,13 @@ class CreateUser extends CreateRecord
         // the operator creating a platform account on the root domain.
         if ($tenant = TenantFeature::currentTenant()) {
             // The pivot role is display-only (Platform → Members reads it; nothing
-            // authorizes on it), but hardcoding 'staff' would label a freshly
-            // created co-admin as staff to whoever looks there — and minting a
-            // co-admin is the whole reason this page is open to tenant admins.
-            $pivotRole = $this->record->hasRole('admin') ? 'admin' : 'staff';
+            // authorizes on it), so it should say what was created: a co-admin, an
+            // employee or a customer.
+            $pivotRole = match (true) {
+                $this->record->hasAnyRole(['super-admin', 'admin']) => 'admin',
+                $this->record->hasRole('staff') => 'staff',
+                default => 'customer',
+            };
 
             $this->record->organizations()->syncWithoutDetaching([$tenant->id => ['role' => $pivotRole]]);
         }
