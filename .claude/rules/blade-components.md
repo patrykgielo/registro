@@ -185,3 +185,13 @@ use `published_at`, Promotion adds a date window, Service depends on `service_ty
 page**, not a missing icon. We build names from stored data (`'heroicon-o-' . strtolower($feature['icon'])`, rentals,
 `components/ios/*`), so any field that feeds an icon name must be a `Select`/`Rule::in()` over Heroicon slugs, never free
 text. An empty/unknown slug still fails as before with `SvgNotFound`. Background: `app/docs/features/package-upgrades.md`.
+
+## `@include` w widoku z `@extends` tylko wewnątrz `@section`
+
+Wszystko poza sekcją drukuje się PRZED layoutem, czyli przed `<!DOCTYPE html>`, i przeglądarka przechodzi w tryb zgodności.
+Strona wygląda „prawie dobrze”, więc nikt tego nie zgłasza (2026-12-28, okna na stronie Bezpieczeństwo).
+
+## Handler w `onclick` musi istnieć na tej samej stronie
+
+`onclick="openX()"` bez definicji nie daje błędu w testach ani na ekranie, przycisk po prostu nic nie robi. Gdy przycisk
+tylko prowadzi pod adres, użyj `<a href>`.

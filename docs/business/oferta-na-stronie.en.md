@@ -94,7 +94,7 @@ will see it:
 The **"Show in menu"** switch on a page works together with the tree: on adds the page to the end
 of the menu, off removes it; removing the item in the menu editor turns the switch off.
 
-**Privacy policy and terms in the footer** (from the next UAT release). These two links sit at the very bottom of every shop page and are set
+**Privacy policy and terms in the footer.** These two links sit at the very bottom of every shop page and are set
 separately from the menu:
 
 1. Add a page with the document text (**Content → Pages**, "Treść → Strony") and publish it.

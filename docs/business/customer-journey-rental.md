@@ -94,6 +94,28 @@ Przelewy24 — jest pobierana fizycznie (gotówką lub kartą) przy odbiorze.
 | `partial_return` | Admin oznaczył częściowy zwrot |
 | `forfeited` | Admin oznaczył przepadek (przypadek uszkodzenia), nieodwracalne |
 
+## Moje konto: e-mail i kopia danych
+
+Zalogowany klient sam zmienia adres e-mail i pobiera swoje dane, bez kontaktu z wypożyczalnią
+(**Moje konto → Bezpieczeństwo**).
+
+**Zmiana adresu e-mail**
+
+1. Klient podaje nowy adres i swoje hasło.
+2. Na nowy adres przychodzi link ważny 24 godziny. Na dotychczasowy adres przychodzi informacja o zmianie.
+3. Zmiana następuje po kliknięciu linku; klient musi być zalogowany. Do tego czasu działa dotychczasowy adres.
+4. Oczekującą zmianę można anulować na tej samej stronie. Zmiana hasła też ją anuluje.
+
+Wiadomość ze zmianą adresu można wysłać 3 razy na godzinę.
+
+**Pobranie danych (art. 20 RODO)**
+
+Przycisk „Pobierz moje dane (JSON)” od razu zapisuje plik. Są w nim dane klienta i firmy, adresy, rezerwacje, zamówienia
+z tej wypożyczalni i zgody. Dane można pobrać 3 razy na godzinę. Po pobraniu klient dostaje e-mail z informacją, że to
+zrobiono, żeby zauważył, gdyby zrobił to ktoś inny.
+
+---
+
 ## Maszyna stanów wypożyczenia
 
 Pod spodem istnieją dwa równoległe przepływy, które oba tworzą wiersze

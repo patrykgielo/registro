@@ -50,17 +50,17 @@
             </div>
         </div>
 
-        {{-- Email (read-only, change via security tab) --}}
+        {{-- Email (read-only, changed on the security page) --}}
         <div class="mt-4 p-4 bg-gray-50 rounded-lg">
             <label class="block text-sm font-medium text-gray-700 mb-1">
                 {{ __('Adres email') }}
             </label>
-            <div class="flex items-center justify-between">
-                <span class="text-gray-800">{{ $user->email }}</span>
-                <button type="button" onclick="window.location.hash='security'"
-                        class="text-sm text-(--brand-ink,var(--color-brand)) hover:underline">
+            <div class="flex flex-wrap items-center justify-between gap-x-3">
+                <span class="text-gray-800 break-all">{{ $user->email }}</span>
+                <a href="{{ route('profile.security') }}#zmiana-email"
+                   class="inline-flex min-h-11 items-center rounded text-sm text-(--brand-ink,var(--color-brand)) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     {{ __('Zmień email') }} &rarr;
-                </button>
+                </a>
             </div>
             @if($user->hasPendingEmailChange())
                 <p class="mt-2 text-sm text-yellow-600">
