@@ -1,6 +1,6 @@
 # Profil klienta: zmiana e-maila i pobieranie danych
 
-**Status:** 🟢 gotowe do scalenia, 2026-12-28.
+**Status:** ✅ na UAT od `v0.13.0-rc45` (2026-12-28), PR [#352](https://github.com/patrykgielo/registro/pull/352).
 
 Dotyczy `/moje-konto/dane-osobowe` i `/moje-konto/bezpieczenstwo`. Jedna paczka, jeden PR.
 
