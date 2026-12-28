@@ -128,18 +128,20 @@ Route::middleware([ResolveTenant::class, RequireTenant::class])
     ->name('sitemap');
 
 // Service Pages routes (P0: SEO-friendly Polish URLs with rate limiting)
-Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1,services'])->group(function () {
     Route::get('/uslugi', [ServiceController::class, 'index'])->name('services.index');
     Route::get('/uslugi/{service:slug}', [ServiceController::class, 'show'])->name('service.show');
 });
 
-// Service inquiry (price-on-request contact form)
+// Service inquiry (price-on-request contact form). Named limiter: AppServiceProvider.
+// Every positional throttle in this file needs a third argument (its own counter) - without it
+// all of them count into one (ThrottleCountersTest).
 Route::post('/uslugi/{service:slug}/zapytaj', [\App\Http\Controllers\ServiceInquiryController::class, 'store'])
-    ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:5,1'])
+    ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:service-inquiry'])
     ->name('service.inquiry');
 
 // Rental Catalogue routes (public, tenant-scoped)
-Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1,rental-catalogue'])->group(function () {
     Route::get('/wypozyczalnia', [RentalController::class, 'index'])->name('rental.index');
     Route::get('/wypozyczalnia/{category:slug}', [RentalController::class, 'showCategory'])->name('rental.category');
 
@@ -157,7 +159,7 @@ Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])
 });
 
 // Rental availability AJAX endpoints (read-only, higher rate limit)
-Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])->name('rental.')->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1,rental-availability'])->name('rental.')->group(function () {
     Route::get('/api/rental/{service:slug}/dostepnosc', [RentalBookingController::class, 'checkAvailability'])
         ->name('availability');
     Route::get('/api/rental/{service:slug}/kalendarz', [RentalBookingController::class, 'monthlyAvailability'])
@@ -168,7 +170,7 @@ Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1'])
 // LocationContext is session-based, not tied to a logged-in user, and the
 // header switcher this serves is visible to guests too.
 Route::post('/lokalizacja/wybierz', [\App\Http\Controllers\LocationSelectionController::class, 'store'])
-    ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:30,1'])
+    ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:30,1,location-select'])
     ->name('location.select');
 
 // Cart & Checkout routes (Sprint 2+ — new e-commerce flow, requires auth + tenant)
@@ -208,7 +210,7 @@ Route::middleware([ResolveTenant::class, RequireTenant::class, 'auth', CheckRent
 
 // Przelewy24 webhook (no auth, no CSRF — excluded in bootstrap/app.php)
 Route::post('/webhooks/przelewy24', [WebhookController::class, 'przelewy24'])
-    ->middleware([ResolveTenant::class, 'throttle:60,1'])
+    ->middleware([ResolveTenant::class, 'throttle:60,1,p24-webhook'])
     ->name('webhooks.p24');
 
 // Authentication routes (register disabled here, handled manually below with middleware)
@@ -307,10 +309,10 @@ Route::get('/password/setup/{token}', [App\Http\Controllers\Auth\SetPasswordCont
     ->name('password.setup');
 Route::post('/password/setup', [App\Http\Controllers\Auth\SetPasswordController::class, 'store'])
     ->name('password.setup.store')
-    ->middleware('throttle:6,1'); // Rate limit: 6 attempts per minute
+    ->middleware('throttle:6,1,password-setup'); // Rate limit: 6 attempts per minute
 
 // Webhook routes (no authentication required, rate limited)
-Route::prefix('api/webhooks')->name('webhooks.')->middleware('throttle:120,1')->group(function () {
+Route::prefix('api/webhooks')->name('webhooks.')->middleware('throttle:120,1,sms-webhooks')->group(function () {
     Route::post('/smsapi/delivery-status', [SmsApiWebhookController::class, 'handleDeliveryStatus'])
         ->name('smsapi.delivery-status');
 
@@ -329,7 +331,7 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
         // Booking Wizard (new multi-step flow) + old single-page flow's view route —
         // VULN-001: view/AJAX-restore GET endpoints rate limited (60/min per user/IP)
         // to close the gap left by the original fix (only the POST endpoints were throttled).
-        Route::middleware(['throttle:60,1'])->group(function () {
+        Route::middleware(['throttle:60,1,booking-pages'])->group(function () {
             Route::get('/services/{service}/book', [BookingController::class, 'create'])->name('booking.create');
             Route::get('/booking/step/{step}', [BookingController::class, 'showStep'])->name('booking.step');
             Route::get('/booking/change-service', [BookingController::class, 'changeService'])->name('booking.change-service');
@@ -337,7 +339,7 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
         });
 
         // Booking Wizard - Rate Limited POST endpoints
-        Route::middleware(['throttle:30,1'])->group(function () {
+        Route::middleware(['throttle:30,1,booking-steps'])->group(function () {
             Route::post('/booking/step/{step}', [BookingController::class, 'storeStep'])->name('booking.step.store');
             Route::post('/booking/save-progress', [BookingController::class, 'saveProgress'])->name('booking.save-progress');
         });
@@ -347,14 +349,14 @@ Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(f
         // (old single-page flow) computes per-staff slot availability for a single day and
         // has the same-or-worse DoS profile (AppointmentService::getAvailableSlotsAcrossAllStaff()),
         // so it gets the same tier for consistency.
-        Route::middleware(['throttle:20,1'])->group(function () {
+        Route::middleware(['throttle:20,1,booking-availability'])->group(function () {
             Route::get('/booking/unavailable-dates', [BookingController::class, 'getUnavailableDates'])
                 ->name('booking.unavailable-dates');
             Route::get('/booking/available-slots', [BookingController::class, 'getAvailableSlots'])->name('booking.slots');
         });
 
         // Booking confirmation - Stricter rate limit (production only)
-        $confirmThrottle = app()->environment('production') ? 'throttle:10,1' : 'throttle:100,1';
+        $confirmThrottle = app()->environment('production') ? 'throttle:10,1,booking-confirm' : 'throttle:100,1,booking-confirm';
         Route::middleware([$confirmThrottle])->group(function () {
             Route::post('/booking/confirm', [BookingController::class, 'confirm'])->name('booking.confirm');
         });
@@ -459,7 +461,7 @@ if (! app()->isProduction()) {
 if (! config('app.tenant_slug')) {
     Route::get('/platform/organizations/{organization}/data-export', [\App\Http\Controllers\Platform\OrganizationDataExportController::class, 'download'])
         ->name('platform.organization.data-export')
-        ->middleware('throttle:10,1440');
+        ->middleware('throttle:10,1440,platform-data-export');
 }
 
 // =============================================================================

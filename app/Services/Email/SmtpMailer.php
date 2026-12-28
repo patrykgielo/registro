@@ -32,7 +32,7 @@ class SmtpMailer implements EmailGatewayInterface
      * @param  string  $subject  Email subject line
      * @param  string  $htmlBody  HTML email body
      * @param  string|null  $textBody  Plain text email body (optional)
-     * @param  array  $metadata  Additional data (not used for basic SMTP)
+     * @param  array  $metadata  Additional data; `reply_to` sets the Reply-To header
      * @return bool True if sent successfully
      *
      * @throws \Exception If sending fails
@@ -49,9 +49,13 @@ class SmtpMailer implements EmailGatewayInterface
             $this->configureSmtp();
 
             // Send email using Laravel Mail facade
-            Mail::mailer('smtp')->send([], [], function (Message $message) use ($to, $subject, $htmlBody, $textBody) {
+            Mail::mailer('smtp')->send([], [], function (Message $message) use ($to, $subject, $htmlBody, $textBody, $metadata) {
                 $message->to($to)
                     ->subject($subject);
+
+                if (is_string($metadata['reply_to'] ?? null)) {
+                    $message->replyTo($metadata['reply_to']);
+                }
 
                 // Set HTML body
                 $message->html($htmlBody);

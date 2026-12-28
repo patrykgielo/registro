@@ -1,7 +1,7 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🔵 przygotowana do startu (specyfikacja 2026-12-28). Czeka na wybór wyglądu z makiet i odpowiedzi z sekcji
-„Decyzje właściciela”. Kod powstaje dopiero po nich.
+**Status:** 🟡 w trakcie: 6A zaimplementowane (2026-12-28, gałąź `feature/inquiry-registry`), 6B–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
 
@@ -9,7 +9,7 @@ Benchmark 207 stron wypożyczalni: telefon i godziny w nagłówku są w Polsce s
 należą do 12 elementów konwersji, a formularz zapytania z obietnicą czasu odpowiedzi to norma u liderów. Registro wygrywa
 dostępnością online, a przegrywa na zaufaniu.
 
-## Stan dziś (sprawdzony w kodzie 2026-12-28)
+## Stan dziś (sprawdzony w kodzie 2026-12-28, przed 6A)
 
 | Część | Co jest | Czego brakuje |
 |---|---|---|
@@ -60,6 +60,32 @@ Kolejność: **6A → 6B → 6C → 6D → 6E → 6F**. 6B i 6E zmieniają te sa
   wymaga zgody; marketing wymagałby osobnej). Zapytania usuwa zadanie w harmonogramie po okresie z ustawień. Trzeba je dopisać do:
   eksportu danych klienta, eksportu i czyszczenia firmy, usuwania konta oraz tabeli w `compliance/data-retention-policy.md`.
 
+### 6A: rozstrzygnięte przy wdrożeniu
+
+- **Uprawnienie** `inquiries.manage` dostają `super-admin` i `admin` (te role obsługują dziś zamówienia).
+- **Klucze obce:** produkt, oddział, klient i pracownik — `nullOnDelete`; nazwa produktu jest kopią w `service_name`.
+  Firma — `cascadeOnDelete`, bo zapytanie nie jest dokumentem księgowym.
+- **Adres odbiorcy:** `checkout.inquiry_email` tylko z wiersza firmy, potem `email.from_address`: na wspólnym serwerze też
+  tylko z wiersza firmy, globalny wiersz liczy się wyłącznie na osobnym serwerze. Lokalna część `noreply`
+  / `no-reply` / `donotreply` i `hello@example.com` liczą się jak brak (`InquiryRecipient`).
+- **Czas wypełniania:** czas wyrenderowania strony jedzie zaszyfrowany i nie ma górnej granicy. Pułapka i wysłanie
+  w mniej niż 3 s dają zwykłe „wysłano”. Brak lub zły token to błąd „odśwież stronę” (422), żeby człowiek z kartą
+  otwartą sprzed wdrożenia albo po zmianie `APP_KEY` nie stracił zapytania po cichu.
+- **Limity formularza:** 5 na minutę i 30 na godzinę na adres IP (IPv6 po /64, liczy się każda próba); 5 na godzinę na
+  adres e-mail w danej firmie (liczą się tylko zapisane zapytania).
+- **Limity powiadomień** (`config/inquiries.php`): firma 20 na godzinę i 100 na dobę, cały serwer 200 i 1000. Zapytanie
+  zapisuje się zawsze; pominięta wiadomość nie jest wysyłana później.
+- **Link do panelu** w wiadomości powstaje w żądaniu klienta, bo w kolejce nie da się go poprawnie zbudować dla obu
+  modeli serwera. W temacie nie ma nazwiska klienta, bo temat trafia do logów.
+- **Widoczność w panelu:** moduł `rentals` albo `services`, bo produkt z ceną na zapytanie może mieć każda firma.
+- **Eksport konta:** zapytania wysłane po zalogowaniu; wysłane jako gość tylko przy potwierdzonym adresie, bo rejestracja
+  nie sprawdza, czy adres należy do klienta. **Usunięcie konta:** także po e-mailu, bo link potwierdzający otwarto
+  z tej skrzynki; zapytania wysłane z innego konta zostają.
+- **Retencja:** `inquiries:prune` codziennie, okres z `checkout.inquiry_retention_months` (1–36, domyślnie 12). Zamknięcie
+  firmy usuwa zapytania w `OrganizationAnonymizationService`.
+- **Kopie w historii wysyłek** (`email_sends`) znikają razem z zapytaniem: przy usunięciu w panelu, retencji, usunięciu
+  konta i zamknięciu firmy (`InquiryEmailCopies`). Pozostałe po 90 dniach.
+
 ## 6B. Blok „Zapytaj o sprzęt”
 
 Formularz wydzielony z okna w `services/show.blade.php` do jednego komponentu z unikalnymi identyfikatorami (okno i blok mogą
@@ -108,7 +134,7 @@ wybranego przez klienta. Osadzonej mapy nie ma: wymaga zgody na pliki cookie Goo
 | 3 | Czy „Zapytaj” ma być też przy produktach z ceną? | tak, jako mniejszy link pod rezerwacją |
 | 4 | Godziny: wystarczy obecny tekst czy osobne pola z wyjątkami i świętami? | na start obecny tekst i pole „Dziś zamknięte / inne godziny”; osobne pola później |
 | 5 | Opinie: własne czy z Google? | własne po wynajmie, plus link do Google |
-| 6 | Wygląd | makiety: pasek kontaktu, formularz, FAQ, oddziały |
+| 6 | Wygląd | wybrane 2026-12-28: A1 cienki pasek nad nagłówkiem, B2 formularz obok karty kontaktu, D2 nagłówek i „Zapytaj” z lewej, E1 karty oddziałów |
 
 ## Testy (minimum)
 

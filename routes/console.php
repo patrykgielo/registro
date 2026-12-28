@@ -126,6 +126,14 @@ Schedule::command('orders:cleanup-expired')
 |--------------------------------------------------------------------------
 */
 
+// Delete closed customer inquiries past each company's retention period (GDPR)
+// Runs: Daily at 2:15 AM
+Schedule::command('inquiries:prune --force')
+    ->dailyAt('02:15')
+    ->withoutOverlapping()
+    ->name('inquiries:prune')
+    ->onOneServer();
+
 // Delete abandoned carts older than 7 days
 // Runs: Daily at 2:00 AM (alongside GDPR email log cleanup)
 Schedule::command('carts:cleanup-abandoned')

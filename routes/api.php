@@ -26,13 +26,13 @@ $isProduction = app()->environment('production');
 // already loaded on the tenant subdomain (serviceAreaMap.js uses relative URLs),
 // so Host-header-based resolution works transparently. Without this, the query
 // was completely unscoped — see VULN-003 gap #2.
-Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:10,1' : 'throttle:100,1'])->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:10,1,service-area-validate' : 'throttle:100,1,service-area-validate'])->group(function () {
     Route::post('/service-area/validate', [ServiceAreaController::class, 'validateLocation'])
         ->name('api.service-area.validate');
 });
 
 // Service Areas for Map Display (throttled)
-Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:30,1' : 'throttle:300,1'])->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:30,1,service-area-map' : 'throttle:300,1,service-area-map'])->group(function () {
     Route::get('/service-area/areas', [ServiceAreaController::class, 'getServiceAreas'])
         ->name('api.service-area.areas');
 });
@@ -42,7 +42,7 @@ Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? '
 // is on (BelongsToOrganization stamps organization_id from it) and the "outside the area?"
 // check must run against THAT tenant's areas only. Same-origin fetch() from the tenant
 // subdomain, like the two routes above.
-Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:3,1' : 'throttle:30,1'])->group(function () {
+Route::middleware([ResolveTenant::class, RequireTenant::class, $isProduction ? 'throttle:3,1,service-area-waitlist' : 'throttle:30,1,service-area-waitlist'])->group(function () {
     Route::post('/service-area/waitlist', [ServiceAreaWaitlistController::class, 'store'])
         ->name('api.service-area.waitlist');
 });

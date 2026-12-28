@@ -98,6 +98,18 @@ return [
         'default_features_heading' => 'What the service includes',
         'learn_more' => 'Learn more',
     ],
+    'inquiry' => [
+        'date_from' => 'From (optional)',
+        'date_to' => 'To (optional)',
+        'check_fields' => 'Please correct the marked fields.',
+        'too_many' => 'Too many inquiries have been sent. Please try again later.',
+        'reload' => 'Refresh the page and send your inquiry again.',
+        'network_error' => 'Could not connect. Check your internet connection and try again.',
+        'privacy_notice' => 'We will use your details to answer your inquiry.',
+        'privacy_link' => 'Privacy policy',
+        'leave_empty' => 'Leave this field empty',
+        'not_given' => 'not given',
+    ],
     'duration' => [
         'hours' => ':count h',
         'minutes' => ':count min',

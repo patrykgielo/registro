@@ -485,6 +485,9 @@
 
                     {{-- ─── Inquiry Modal (price_on_request) — must stay inside x-data scope for x-teleport to work ─── --}}
                     @if($service->price_on_request)
+                    @php
+                        $inquiryPrivacyPath = app(\App\Support\Cms\LegalLinks::class)->privacyPath(request()->attributes->get('tenant'));
+                    @endphp
                     <template x-teleport="body">
         <div
             x-data="{
@@ -493,44 +496,73 @@
                 email: '',
                 phone: '',
                 message: '',
+                date_from: '',
+                date_to: '',
+                contact_confirm_url: '',
+                form_token: @js(app(\App\Support\Inquiries\InquiryFormGuard::class)->token()),
                 loading: false,
                 success: false,
                 error: '',
+                errors: {},
                 reset() {
                     this.name = '';
                     this.email = '';
                     this.phone = '';
                     this.message = '';
+                    this.date_from = '';
+                    this.date_to = '';
+                    this.contact_confirm_url = '';
                     this.loading = false;
                     this.success = false;
                     this.error = '';
+                    this.errors = {};
+                },
+                showErrors(errors) {
+                    this.errors = Object.fromEntries(Object.entries(errors).map(([field, messages]) => [field, messages[0]]));
+                    this.error = this.errors.form_token ?? @js(__('services.inquiry.check_fields'));
+                    const first = Object.keys(this.errors).find(field => document.getElementById('inquiry-' + field));
+                    if (first) {
+                        this.$nextTick(() => document.getElementById('inquiry-' + first).focus());
+                    }
                 },
                 submit() {
                     this.loading = true;
                     this.error = '';
+                    this.errors = {};
                     fetch('{{ route('service.inquiry', $service) }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
+                            'Accept': 'application/json',
                             'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
                         },
                         body: JSON.stringify({
                             name: this.name,
                             email: this.email,
                             phone: this.phone,
-                            message: this.message
+                            message: this.message,
+                            date_from: this.date_from,
+                            date_to: this.date_to,
+                            contact_confirm_url: this.contact_confirm_url,
+                            form_token: this.form_token
                         })
                     })
-                    .then(r => r.json())
-                    .then(d => {
-                        if (d.success) {
+                    .then(async r => {
+                        const d = await r.json().catch(() => ({}));
+                        if (r.ok && d.success) {
                             this.success = true;
+                        } else if (r.status === 422 && d.errors) {
+                            this.showErrors(d.errors);
+                        } else if (r.status === 429 && d.message) {
+                            this.error = d.message;
+                        } else if (r.status === 419) {
+                            this.error = @js(__('services.inquiry.reload'));
                         } else {
-                            this.error = d.message ?? @js(__('services.show.error_generic'));
+                            this.error = @js(__('services.show.error_generic'));
                         }
                     })
                     .catch(() => {
-                        this.error = @js(__('services.show.error_generic'));
+                        this.error = @js(__('services.inquiry.network_error'));
                     })
                     .finally(() => {
                         this.loading = false;
@@ -561,7 +593,7 @@
 
             {{-- Panel --}}
             <div
-                class="relative w-full max-w-md rounded-2xl bg-surface-raised shadow-xl"
+                class="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-raised shadow-xl"
                 x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 scale-95"
                 x-transition:enter-end="opacity-100 scale-100"
@@ -616,6 +648,8 @@
                             </label>
                             <input
                                 id="inquiry-name"
+                                :aria-invalid="errors.name ? 'true' : 'false'"
+                                aria-describedby="inquiry-name-error"
                                 type="text"
                                 x-model="name"
                                 required
@@ -625,6 +659,7 @@
                                 class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
                                 placeholder="{{ __('services.show.full_name_placeholder') }}"
                             >
+                            <p id="inquiry-name-error" x-show="errors.name" x-text="errors.name" x-cloak class="mt-1 text-sm text-error"></p>
                         </div>
 
                         <div>
@@ -633,6 +668,8 @@
                             </label>
                             <input
                                 id="inquiry-email"
+                                :aria-invalid="errors.email ? 'true' : 'false'"
+                                aria-describedby="inquiry-email-error"
                                 type="email"
                                 x-model="email"
                                 required
@@ -642,6 +679,7 @@
                                 class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
                                 placeholder="{{ __('services.show.email_placeholder') }}"
                             >
+                            <p id="inquiry-email-error" x-show="errors.email" x-text="errors.email" x-cloak class="mt-1 text-sm text-error"></p>
                         </div>
 
                         <div>
@@ -650,6 +688,8 @@
                             </label>
                             <input
                                 id="inquiry-phone"
+                                :aria-invalid="errors.phone ? 'true' : 'false'"
+                                aria-describedby="inquiry-phone-error"
                                 type="tel"
                                 x-model="phone"
                                 maxlength="20"
@@ -657,6 +697,40 @@
                                 class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
                                 placeholder="+48 600 000 000"
                             >
+                            <p id="inquiry-phone-error" x-show="errors.phone" x-text="errors.phone" x-cloak class="mt-1 text-sm text-error"></p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="inquiry-date_from" class="mb-1.5 block text-sm font-medium text-text-primary">
+                                    {{ __('services.inquiry.date_from') }}
+                                </label>
+                                <input
+                                    id="inquiry-date_from"
+                                    :aria-invalid="errors.date_from ? 'true' : 'false'"
+                                    aria-describedby="inquiry-date_from-error"
+                                    type="date"
+                                    x-model="date_from"
+                                    min="{{ today()->toDateString() }}"
+                                    class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
+                                >
+                                <p id="inquiry-date_from-error" x-show="errors.date_from" x-text="errors.date_from" x-cloak class="mt-1 text-sm text-error"></p>
+                            </div>
+                            <div>
+                                <label for="inquiry-date_to" class="mb-1.5 block text-sm font-medium text-text-primary">
+                                    {{ __('services.inquiry.date_to') }}
+                                </label>
+                                <input
+                                    id="inquiry-date_to"
+                                    :aria-invalid="errors.date_to ? 'true' : 'false'"
+                                    aria-describedby="inquiry-date_to-error"
+                                    type="date"
+                                    x-model="date_to"
+                                    min="{{ today()->toDateString() }}"
+                                    class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
+                                >
+                                <p id="inquiry-date_to-error" x-show="errors.date_to" x-text="errors.date_to" x-cloak class="mt-1 text-sm text-error"></p>
+                            </div>
                         </div>
 
                         <div>
@@ -665,13 +739,29 @@
                             </label>
                             <textarea
                                 id="inquiry-message"
+                                :aria-invalid="errors.message ? 'true' : 'false'"
+                                aria-describedby="inquiry-message-error"
                                 x-model="message"
                                 rows="3"
                                 maxlength="1000"
                                 class="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow resize-none"
                                 placeholder="{{ __('services.show.message_placeholder') }}"
                             ></textarea>
+                            <p id="inquiry-message-error" x-show="errors.message" x-text="errors.message" x-cloak class="mt-1 text-sm text-error"></p>
                         </div>
+
+                        {{-- Honeypot: people never see or reach it --}}
+                        <div class="sr-only" aria-hidden="true">
+                            <label for="inquiry-confirm">{{ __('services.inquiry.leave_empty') }}</label>
+                            <input id="inquiry-confirm" type="text" x-model="contact_confirm_url" tabindex="-1" autocomplete="off">
+                        </div>
+
+                        <p class="text-xs text-text-muted">
+                            {{ __('services.inquiry.privacy_notice') }}
+                            @if($inquiryPrivacyPath)
+                                <a href="{{ $inquiryPrivacyPath }}" target="_blank" rel="noopener" class="underline text-text-secondary hover:text-brand">{{ __('services.inquiry.privacy_link') }}</a>
+                            @endif
+                        </p>
 
                         {{-- Error message --}}
                         <div

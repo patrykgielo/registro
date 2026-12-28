@@ -73,6 +73,9 @@ enum TemplateKey: string
     case ADMIN_DAILY_DIGEST = 'admin-daily-digest';
     case ADMIN_USER_CREATED = 'admin-user-created';
 
+    // Inquiries sent from the storefront
+    case INQUIRY_RECEIVED = 'inquiry-received';
+
     /**
      * Get human-readable label for admin UI.
      */
@@ -95,6 +98,7 @@ enum TemplateKey: string
             self::EMAIL_CHANGE_COMPLETED => 'Zmiana email (potwierdzenie)',
             self::ACCOUNT_DELETION_REQUESTED => 'Usuwanie konta (zgloszenie)',
             self::ACCOUNT_DELETION_COMPLETED => 'Usuwanie konta (potwierdzenie)',
+            self::INQUIRY_RECEIVED => 'Nowe zapytanie klienta',
             self::SERVICE_AREA_AVAILABLE => 'Strefa serwisowa dostępna',
             self::ORDER_ACCEPTED_OFFLINE => 'Zamówienie przyjęte (płatność przy odbiorze)',
             self::ORDER_PAID => 'Potwierdzenie zamówienia',

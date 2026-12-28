@@ -386,6 +386,8 @@ return [
         // Service inquiry and contact forms
         'name' => 'name',
         'message' => 'message',
+        'date_from' => 'start of the period',
+        'date_to' => 'end of the period',
 
         // Appointment booking (legacy appointment flow)
         'appointment_date' => 'appointment date',

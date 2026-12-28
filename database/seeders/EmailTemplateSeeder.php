@@ -752,6 +752,28 @@ Best regards, The {{app_name}} Team',
                 'variables' => ['customer_name', 'order_number', 'service_name', 'return_date', 'days_overdue', 'orders_url', 'app_name'],
                 'active' => true,
             ],
+
+            // Inquiry from the storefront, to the company
+            [
+                'key' => TemplateKey::INQUIRY_RECEIVED->value,
+                'language' => 'pl',
+                'subject' => 'Nowe zapytanie: {{product_short}}',
+                'html_body' => '<h1>Nowe zapytanie</h1><p><strong>{{product_name}}</strong></p><p>Od: {{customer_name}}<br>E-mail: {{customer_email}}<br>Telefon: {{customer_phone}}<br>Termin: {{dates}}<br>Oddział: {{location_name}}</p><p style="white-space: pre-wrap;">{{message}}</p><p>Aby odpisać klientowi, użyj przycisku Odpowiedz w swojej poczcie.</p><p><a href="{{panel_url}}">Otwórz zapytanie w panelu</a></p>',
+                'text_body' => "Nowe zapytanie: {{product_name}}\n\nOd: {{customer_name}}\nE-mail: {{customer_email}}\nTelefon: {{customer_phone}}\nTermin: {{dates}}\nOddział: {{location_name}}\n\n{{message}}\n\nZapytanie w panelu: {{panel_url}}",
+                'blade_path' => null,
+                'variables' => ['customer_name', 'customer_email', 'customer_phone', 'product_name', 'product_short', 'dates', 'location_name', 'message', 'panel_url', 'app_name'],
+                'active' => true,
+            ],
+            [
+                'key' => TemplateKey::INQUIRY_RECEIVED->value,
+                'language' => 'en',
+                'subject' => 'New inquiry: {{product_short}}',
+                'html_body' => '<h1>New inquiry</h1><p><strong>{{product_name}}</strong></p><p>From: {{customer_name}}<br>Email: {{customer_email}}<br>Phone: {{customer_phone}}<br>Dates: {{dates}}<br>Branch: {{location_name}}</p><p style="white-space: pre-wrap;">{{message}}</p><p>To answer the customer, use Reply in your mail program.</p><p><a href="{{panel_url}}">Open the inquiry in the panel</a></p>',
+                'text_body' => "New inquiry: {{product_name}}\n\nFrom: {{customer_name}}\nEmail: {{customer_email}}\nPhone: {{customer_phone}}\nDates: {{dates}}\nBranch: {{location_name}}\n\n{{message}}\n\nThe inquiry in the panel: {{panel_url}}",
+                'blade_path' => null,
+                'variables' => ['customer_name', 'customer_email', 'customer_phone', 'product_name', 'product_short', 'dates', 'location_name', 'message', 'panel_url', 'app_name'],
+                'active' => true,
+            ],
         ];
 
         foreach ($templates as $template) {
@@ -774,6 +796,6 @@ Best regards, The {{app_name}} Team',
             );
         }
 
-        $this->command->info('✓ Email templates seeded successfully (46 templates)');
+        $this->command->info('✓ Email templates seeded successfully (48 templates)');
     }
 }

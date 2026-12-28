@@ -44,6 +44,7 @@
 Registro przetwarza w imieniu tenanta dane osobowe zawarte w:
 - `orders` (zamówienia — B2C i B2B), `appointments` (wizyty), `rentals` (wypożyczenia)
 - `payments` (płatności / webhooki P24)
+- `inquiries` (zapytania ze strony)
 - `carts` (koszyki — efemeryczne), `analytics_events` (analityka — Art. 6(1)(f), osobny LIA)
 - `settings` (konfiguracja tenanta)
 
@@ -87,6 +88,7 @@ z zachowaniem rekordu księgowego; **PSEUDONIMIZUJ** = zachowanie z ograniczenie
 | 14 | **Statystyki dzienne** (`statistics_daily_snapshots`) | **365 dni** | Art. 5(1)(e) — dane zagregowane, malejąca wartość | USUŃ (możliwy backfill z zamówień) | `config/retention.php` → `statistics_days = 365`; przy purge org — hard-delete |
 | 15 | **Backupy** | put-beyond-use do wygaśnięcia cyklu backupu | Art. 17(1), motyw 26 RODO | 🔴 brak formalnej polityki — DŁUG (sekcja 6) | brak implementacji |
 | 16 | **Pliki eksportu danych** (ZIP `exports/org-{id}/`) | **8 dni** (link podpisany ważny 7 dni + 1 dzień marginesu) | Art. 5(1)(e) RODO | USUŃ (`organizations:cleanup-exports`, codziennie 04:00) | `config/retention.php` → `export_files_days = 8`; scheduler w `routes/console.php` |
+| 17 | **Zapytania klientów** (`inquiries`: imię, e-mail, telefon, termin, treść, notatka firmy) | **12 miesięcy od zamknięcia** (firma może ustawić 1–36); otwarte zostają | Art. 6(1)(b) i (f) RODO (odpowiedź na pytanie przed umową); Art. 5(1)(e) | USUŃ (`inquiries:prune`, codziennie) | `config/retention.php` → `inquiry_months`; ustawienie `checkout.inquiry_retention_months`; usunięcie konta i purge firmy — natychmiastowy hard-delete |
 
 > **Uwaga interpretacyjna do okresów księgowych:** Art. 112 VAT i Art. 70 Ordynacji liczą 5 lat
 > **od końca roku kalendarzowego**, w którym powstał obowiązek/upłynął termin płatności podatku.
@@ -159,7 +161,7 @@ Komenda **`organizations:export-data {organization}`**
 `OrganizationDataExportService` (`app/Services/Lifecycle/OrganizationDataExportService.php`):
 
 1. Generuje **ZIP** zawierający per zbiór: `{dataset}.json` + `{dataset}.csv` + `manifest.json`.
-   Zbiory: `orders`, `appointments`, `rentals`, `payments`, `tenant_payments`, `settings`.
+   Zbiory: `orders`, `appointments`, `rentals`, `payments`, `tenant_payments`, `inquiries`, `settings`.
 2. Format spełnia Art. 20 RODO: JSON (odczyt maszynowy) + CSV (UTF-8 BOM, średniki — kompatybilny z Excel).
 3. Plik zapisywany na dysku **`local`** (prywatny `storage/app/private/`) — **NIGDY** `public`
    (zawiera PII klientów).
@@ -212,7 +214,7 @@ Komenda **`organizations:export-data {organization}`**
    │   eligibility: lifecycle_state = closed AND purge_after <= now() AND deleted_at IS NULL
    │   w obrębie DB::transaction per org:
    │   1. ANONIMIZUJ PII → orders/appointments/rentals/payments
-   │   2. USUŃ efemeryczne → carts, analytics_events, statistics_daily_snapshots
+   │   2. USUŃ efemeryczne → inquiries, carts, analytics_events, statistics_daily_snapshots
    │   3. SOFT-DELETE org ($org->bypassDeleteGuard = true)
    │      Rekordy księgowe (orders/payments/rentals/tenant_payments) ZOSTAJĄ (zanonimizowane).
    ▼

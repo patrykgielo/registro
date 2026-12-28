@@ -10,6 +10,7 @@ use App\Models\Appointment;
 use App\Models\AuditLog;
 use App\Models\Cart;
 use App\Models\EmailSend;
+use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\OrderItemExtensionRequest;
 use App\Models\Rental;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\UserConsent;
 use App\Models\UserVehicle;
+use App\Support\Inquiries\InquiryEmailCopies;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -230,6 +232,16 @@ class AccountAnonymizer
         // Items go with the cart (cascade). A converted cart belongs to its order.
         Cart::withoutGlobalScope('organization')->where('user_id', $user->id)->where('status', '!=', 'converted')->delete();
         Cart::withoutGlobalScope('organization')->where('user_id', $user->id)->update(['customer_email' => null]);
+
+        // By e-mail too: the deletion link was opened from that mailbox. Another account's
+        // inquiries stay.
+        $inquiries = Inquiry::withoutGlobalScope('organization')
+            ->where(fn (Builder $query) => $query
+                ->where('user_id', $user->id)
+                ->orWhere(fn (Builder $query) => $query->whereNull('user_id')->whereRaw('LOWER(email) = ?', [$email])));
+        // Ids first: the notices sent to the companies are found by them.
+        app(InquiryEmailCopies::class)->delete((clone $inquiries)->pluck('id')->all());
+        $inquiries->delete();
 
         ServiceAreaWaitlist::withoutGlobalScope('organization')->whereRaw('LOWER(email) = ?', [$email])->delete();
 
