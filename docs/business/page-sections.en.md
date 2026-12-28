@@ -22,7 +22,7 @@ Polish, so button names below are quoted as they appear.
 | Początek strony (top of the page) | Baner główny (main banner) |
 | Kategorie (categories) | Kafle ze zdjęciem (tiles with a photo), Kafle z nazwą na zdjęciu (name on the photo), Kafle z ikoną (icon tiles), Produkty w zakładkach (products in tabs) |
 | Produkty (products) | Wybrane produkty, Nowości, Produkty w promocji, Najczęściej wypożyczane |
-| Zachęta do kontaktu (get in touch) | Baner z przyciskami, Ramka z przyciskiem |
+| Zachęta do kontaktu (get in touch) | Zapytaj o sprzęt, Baner z przyciskami, Ramka z przyciskiem |
 | O firmie (about the company) | Atuty firmy, Realizacje, Oddziały, Aktualności, Promocje, Cytat |
 | Tekst i zdjęcia (text and pictures) | Tekst, Zdjęcie, Galeria, Wideo, Dwie kolumny, Trzy kolumny |
 | Zaawansowane (advanced) | Własny HTML (visible to the super-admin only) |

@@ -1,12 +1,18 @@
 # Customer Journey — Inquiry
 
-**For customers:** some products have no public price. Instead of booking, the customer sees an "Ask for a price"
-button and sends a short form.
+**For customers:** a customer can write to the company without an account: from a specific product, or from the
+"Zapytaj o sprzęt" (ask about equipment) block on any page.
 
 **For owners:** every inquiry is saved in the panel under "Zapytania" (inquiries), and you get an email about it.
 You answer the customer from your own mail program. There is no automatic quote or payment in this path.
 
-The button appears on equipment with "Cena do potwierdzenia" (price to be confirmed) turned on.
+## Where the customer sends an inquiry from
+
+| Place | What the customer sees | Message |
+|---|---|---|
+| Product with "Cena do potwierdzenia" (price to be confirmed) | an "Ask for a price" button instead of the price and booking | optional |
+| Product with a price | a small "Have a question? Ask us" link below the booking | required |
+| "Zapytaj o sprzęt" block on a page | a form with an equipment list, next to a contact card | required |
 
 ## Flow
 
@@ -14,6 +20,9 @@ The button appears on equipment with "Cena do potwierdzenia" (price to be confir
 flowchart TD
     A["Product page"] --> B{Price to be confirmed?}
     B -- No --> C["Normal booking — see\nCustomer Journey: Rental"]
+    C --> P["'Have a question? Ask us' link"]
+    P --> E
+    S["Page with the\n'Zapytaj o sprzęt' block"] --> E
     B -- Yes --> D["Price and calendar hidden,\n'Ask for a price' button shown"]
     D --> E["Customer fills in the form"]
     E --> F["Inquiry saved in the panel"]
@@ -23,15 +32,30 @@ flowchart TD
 
 ## What the customer enters
 
-Name and email (required), phone, a from–to period and a message (optional). The form carries a short notice
+Name and email (required), phone and a from–to period (optional), and a message. The form carries a short notice
 about their data with a link to the privacy policy. The link appears once you choose the policy page in the page
 settings.
 
 If the customer is signed in or has a branch selected, the inquiry remembers it.
 
+## The "Zapytaj o sprzęt" block
+
+1. Open a page in the panel, click "Dodaj sekcję" (add section) and pick "Zapytaj o sprzęt" in the "Zachęta do
+   kontaktu" group.
+2. Enter a heading and a subheading, for example "Tell us what you need. We will answer by email."
+3. Decide whether a contact card stands next to the form (the "Pokaż kartę kontaktu" switch).
+
+**The contact card** uses the branch the customer selected, or the main branch when none was selected. So fill in your
+branches' phone, email, address and opening hours. When the selected branch has neither a phone nor an email, the card
+shows the main branch, and when that has none either, the company's contact details from the settings.
+
+**The equipment list** holds the products visible on the site, grouped by category. Nothing has to be picked: the
+first item is "Not sure, please advise". With more than 200 products there is no list, and the customer names the
+equipment in the message.
+
 ## Handling an inquiry
 
-1. Open "Zapytania". The number next to the menu item counts new inquiries. The "Nowe" (new), "W toku" (in progress)
+1. Open "Zapytania". When the customer named no equipment, the "Sprzęt" column says "Nie wskazano". The number next to the menu item counts new inquiries. The "Nowe" (new), "W toku" (in progress)
    and "Zamknięte" (closed) tabs sort the list, and the "Czeka" (waiting) column shows how long an open inquiry has
    been waiting. After a day it is highlighted.
 2. Open the inquiry and use "Odpowiedz e-mailem" (reply by email): your mail program opens with the address and

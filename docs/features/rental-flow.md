@@ -119,11 +119,13 @@ When `Service.price_on_request = true`:
 - "Dodaj do koszyka" replaced by "Zapytaj o cenę" button + optional phone CTA
 - Button dispatches Alpine event `open-inquiry-modal`
 
-**Inquiry modal flow:**
-1. Modal collects: name (required), email (required), phone, dates from/to and message (optional), plus a honeypot and an encrypted render time
-2. Submits via `fetch()` to `POST /uslugi/{service:slug}/zapytaj` (route: `service.inquiry`)
-3. Named limiter `service-inquiry`: 5/min and 30/h per IP, 5 stored inquiries/h per e-mail and company; 429 as JSON
-4. `ServiceInquiryController::store()` filters bots (`InquiryFormGuard`), validates and calls `SubmitInquiry`, which saves the `Inquiry`
+**Priced products** show a small "Masz pytanie? Zapytaj" button below the booking area. It opens the same modal; the message is required there.
+
+**Inquiry modal flow** (one form, `<x-inquiry.form>` + `resources/js/inquiry-form.js`, shared with the page block `inquiry_form`):
+1. Modal collects: name (required), email (required), phone and dates from/to (optional), message (optional for price on request, required otherwise), plus a honeypot and an encrypted render time
+2. Submits via `fetch()` to `POST /uslugi/{service:slug}/zapytaj` (route: `service.inquiry`); the page block posts to `POST /zapytanie` (route: `inquiry.store`) with an optional `service_id`
+3. Named limiter `service-inquiry`: shared by both routes: 5/min and 30/h per IP; stored inquiries: 10/h and 30/day per IP and company, 5/h per e-mail and company; 429 as JSON
+4. Both controllers extend `InquiryFormController`: 404 without the `rentals` or `services` module, bot filter (`InquiryFormGuard`), shared rules, then `SubmitInquiry` saves the `Inquiry`. Only products visible on the site can be asked about
 5. `InquiryReceivedNotification` (queued, carries the id and the panel URL, capped by `InquiryNoticeBudget`) is sent through `EmailService` with Reply-To; recipient from `InquiryRecipient`. A missing address or a mail failure never fails the request
 6. On success: modal shows "Dziękujemy! Skontaktujemy się z Tobą wkrótce."
 

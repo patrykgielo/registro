@@ -21,7 +21,7 @@ i **Produkty** (zakładka „Treść”).
 | Początek strony | Baner główny |
 | Kategorie | Kafle ze zdjęciem, Kafle z nazwą na zdjęciu, Kafle z ikoną, Produkty w zakładkach |
 | Produkty | Wybrane produkty, Nowości, Produkty w promocji, Najczęściej wypożyczane |
-| Zachęta do kontaktu | Baner z przyciskami, Ramka z przyciskiem |
+| Zachęta do kontaktu | Zapytaj o sprzęt, Baner z przyciskami, Ramka z przyciskiem |
 | O firmie | Atuty firmy, Realizacje, Oddziały, Aktualności, Promocje, Cytat |
 | Tekst i zdjęcia | Tekst, Zdjęcie, Galeria, Wideo, Dwie kolumny, Trzy kolumny |
 | Zaawansowane | Własny HTML (widzi tylko super-admin) |

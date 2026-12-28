@@ -23,7 +23,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 |------|--------|
 | [Customer Journey — Booking](customer-journey-booking.md) | `ServiceType::TimeSlot` appointment booking wizard (4–5 steps) |
 | [Customer Journey — Rental](customer-journey-rental.md) | `ServiceType::ItemRental` cart → checkout → payment → pickup → return |
-| [Customer Journey — Inquiry](customer-journey-inquiry.md) | `price_on_request` services — no self-serve price, inquiry modal instead |
+| [Customer Journey — Inquiry](customer-journey-inquiry.md) | Asking for a price, asking about a priced product, and the "Zapytaj o sprzęt" block on a page |
 | [Cancellation](customer-journey-cancellation.md) | Customer-initiated and admin-initiated cancellation, for both appointments and orders |
 | [Customer Journey — Choosing a Branch](customer-journey-locations.en.md) | **Partially implemented (phases 0-2).** Branches with address, hours and gallery are live on the website. Branch selection and per-site availability are planned |
 | [Staff Journey — Working at a Branch](staff-journey-locations.en.md) | **Planned (phase 8).** Branch assignment, handover and return, moving equipment between sites |

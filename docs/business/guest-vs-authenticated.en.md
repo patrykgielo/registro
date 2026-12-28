@@ -13,7 +13,7 @@ There is no guest checkout.
 | Service catalogue (`/uslugi`) | Full access | Full access |
 | Item/service detail | Full access | Full access |
 | Availability calendar API | Full access | Full access |
-| Price-on-request inquiry | Full access (throttled 5/min) | Full access |
+| Inquiry about a price or equipment | Full access (throttled 5/min) | Full access |
 | Add to cart | Redirected to `/login` | Allowed |
 | Cart & checkout | Redirected to `/login` | Allowed |
 | Booking wizard | Redirected to `/login` | Allowed |
@@ -33,7 +33,7 @@ wizard step they came from).
 - Marketing/analytics can track guest browsing behavior (catalogue,
   inquiries) separately from the authenticated purchase funnel — see the
   funnel steps in [Purchase Process](purchase-process.md).
-- The inquiry flow (`price_on_request`) is the one purchase-adjacent action
+- The inquiry flow is the one purchase-adjacent action
   guests *can* complete without registering — useful for high-value or
   custom-quote items where forcing registration upfront would lose the lead.
 
