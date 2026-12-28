@@ -19,6 +19,7 @@ final readonly class SectionPreset
     /**
      * @param  array<int, string>  $synonyms  extra words the search finds the card by
      * @param  array<string, mixed>  $state
+     * @param  string|array<int, string>|null  $requiresModule  a list: any one of them is enough
      * @param  (Closure(array<string, mixed>): bool)|null  $matcher  which stored sections of the type are this card;
      *                                                               null = every one of them
      */
@@ -32,7 +33,7 @@ final readonly class SectionPreset
         public array $synonyms = [],
         public array $state = [],
         public bool $superAdminOnly = false,
-        public ?string $requiresModule = null,
+        public string|array|null $requiresModule = null,
         private ?Closure $matcher = null,
     ) {}
 

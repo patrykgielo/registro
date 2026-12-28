@@ -68,7 +68,7 @@ class InquiriesTable
             ])
             ->toolbarActions([])
             ->emptyStateHeading('Brak zapytań')
-            ->emptyStateDescription('Zapytania wysłane przez klientów ze strony produktu pojawią się tutaj.')
+            ->emptyStateDescription('Zapytania wysłane przez klientów ze strony pojawią się tutaj.')
             ->emptyStateIcon('heroicon-o-chat-bubble-left-right');
     }
 

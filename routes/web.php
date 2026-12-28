@@ -140,6 +140,11 @@ Route::post('/uslugi/{service:slug}/zapytaj', [\App\Http\Controllers\ServiceInqu
     ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:service-inquiry'])
     ->name('service.inquiry');
 
+// The "inquiry_form" page block: no product in the address. Same limiter, so two forms share one limit.
+Route::post('/zapytanie', [\App\Http\Controllers\InquiryController::class, 'store'])
+    ->middleware([ResolveTenant::class, RequireTenant::class, 'throttle:service-inquiry'])
+    ->name('inquiry.store');
+
 // Rental Catalogue routes (public, tenant-scoped)
 Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:60,1,rental-catalogue'])->group(function () {
     Route::get('/wypozyczalnia', [RentalController::class, 'index'])->name('rental.index');

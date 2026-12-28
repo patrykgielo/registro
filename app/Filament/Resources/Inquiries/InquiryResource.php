@@ -44,15 +44,11 @@ class InquiryResource extends BaseResource
         return [];
     }
 
-    /**
-     * "Price on request" products are made in the services resource too, so a company without the
-     * rentals module can receive inquiries: either module shows them.
-     */
     public static function shouldRegisterNavigation(): bool
     {
         $tenant = TenantFeature::currentTenant();
 
-        return $tenant === null || $tenant->hasModule('rentals') || $tenant->hasModule('services');
+        return $tenant === null || $tenant->receivesInquiries();
     }
 
     public static function getEloquentQuery(): Builder

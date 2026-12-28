@@ -73,6 +73,9 @@ final class SectionLibrary
             new SectionPreset('frame', 'cta', SectionGroup::Contact, 'Ramka z przyciskiem',
                 'Mniejsza zachęta z jednym przyciskiem między innymi sekcjami.', 'frame',
                 ['wezwanie', 'przycisk', 'kontakt']),
+            new SectionPreset('inquiry', 'inquiry_form', SectionGroup::Contact, 'Zapytaj o sprzęt',
+                'Formularz z pytaniem od klienta, obok niego telefon i adres.', 'inquiry',
+                ['formularz', 'kontakt', 'zapytanie', 'wiadomość', 'pytanie'], requiresModule: ['rentals', 'services']),
 
             new SectionPreset('features', 'feature_list', SectionGroup::Company, 'Atuty firmy',
                 'Kilka krótkich powodów, dla których warto wypożyczyć u Ciebie.', 'features',
@@ -129,7 +132,8 @@ final class SectionLibrary
                 return false;
             }
 
-            if ($card->requiresModule !== null && $tenant !== null && ! $tenant->hasModule($card->requiresModule)) {
+            if ($card->requiresModule !== null && $tenant !== null
+                && ! collect($card->requiresModule)->contains(fn (string $module): bool => $tenant->hasModule($module))) {
                 return false;
             }
 

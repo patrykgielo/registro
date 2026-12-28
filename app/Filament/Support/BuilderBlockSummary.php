@@ -47,6 +47,7 @@ final class BuilderBlockSummary
         'content_grid' => ['heading', 'subheading'],
         'category_tiles' => ['heading', 'subheading'],
         'product_tabs' => ['heading', 'subheading'],
+        'inquiry_form' => ['heading', 'subheading'],
         'feature_list' => ['heading', 'subheading'],
         'cta_banner' => ['heading', 'subheading'],
         'custom_html' => ['html'],

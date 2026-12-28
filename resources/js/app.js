@@ -2,6 +2,7 @@ import './bootstrap';
 import './booking-wizard';
 import './product-tabs';
 import { revenueChart } from './charts/revenue-chart.js';
+import { inquiryForm } from './inquiry-form.js';
 import Alpine from 'alpinejs';
 import Focus from '@alpinejs/focus';
 import AlpineTrackerPlugin from './tracker/alpine-tracker-plugin.js';
@@ -9,6 +10,7 @@ import AlpineTrackerPlugin from './tracker/alpine-tracker-plugin.js';
 Alpine.plugin(Focus);
 Alpine.plugin(AlpineTrackerPlugin);
 Alpine.data('revenueChart', revenueChart);
+Alpine.data('inquiryForm', inquiryForm);
 window.Alpine = Alpine;
 Alpine.start();
 

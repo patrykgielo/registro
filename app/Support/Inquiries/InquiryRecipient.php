@@ -28,7 +28,7 @@ final class InquiryRecipient
         ];
 
         foreach ($candidates as $candidate) {
-            if (is_string($candidate) && $this->isReal(trim($candidate))) {
+            if (is_string($candidate) && self::isRealAddress(trim($candidate))) {
                 return trim($candidate);
             }
         }
@@ -36,7 +36,8 @@ final class InquiryRecipient
         return null;
     }
 
-    private function isReal(string $address): bool
+    /** False for a "noreply" address or a built-in placeholder: nobody reads those. */
+    public static function isRealAddress(string $address): bool
     {
         if (filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
             return false;
