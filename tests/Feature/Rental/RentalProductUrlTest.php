@@ -8,7 +8,8 @@ use App\Models\Organization;
 use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
-use App\Notifications\InquiryNotification;
+use App\Notifications\InquiryReceivedNotification;
+use App\Support\Inquiries\InquiryFormGuard;
 use App\Support\Settings\SettingsManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -323,13 +324,17 @@ class RentalProductUrlTest extends TestCase
         app(SettingsManager::class)->set('checkout.inquiry_email', 'biuro@example.com');
         $this->rental('wycena', $this->category, ['price_on_request' => true]);
 
+        $token = app(InquiryFormGuard::class)->token();
+        $this->travel(10)->seconds();
+
         $this->postJson(self::HOST.'/uslugi/wycena/zapytaj', [
             'name' => 'Jan Kowalski',
             'email' => 'jan@example.com',
             'phone' => '500100200',
             'message' => 'Ile za tydzień?',
+            'form_token' => $token,
         ])->assertOk()->assertJson(['success' => true]);
 
-        Notification::assertSentOnDemand(InquiryNotification::class);
+        Notification::assertSentOnDemand(InquiryReceivedNotification::class);
     }
 }

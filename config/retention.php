@@ -49,4 +49,10 @@ return [
     // Signed download URLs are valid for 7 days; keep ZIPs for 8 days (TTL + 1 day margin).
     // GDPR art. 5(1)(e): data must not be retained longer than necessary.
     'export_files_days' => 8,
+
+    // --- Closed customer inquiries ---
+    // Each company may set its own value within these bounds.
+    'inquiry_months' => 12,
+    'inquiry_months_min' => 1,
+    'inquiry_months_max' => 36,
 ];

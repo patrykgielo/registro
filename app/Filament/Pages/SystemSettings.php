@@ -328,6 +328,7 @@ class SystemSettings extends Page implements HasForms
                     'withdrawal_label' => ['nullable', 'string', 'max:5000'],
                     'deposit_policy_note' => ['nullable', 'string', 'max:2000'],
                     'inquiry_email' => ['nullable', 'email', 'max:255'],
+                    'inquiry_retention_months' => ['nullable', 'integer', 'min:'.config('retention.inquiry_months_min'), 'max:'.config('retention.inquiry_months_max')],
                     'settlement_online_enabled' => ['nullable', 'boolean'],
                     'settlement_offline_enabled' => ['nullable', 'boolean'],
                     'offline_reservation_hold_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
@@ -1463,14 +1464,27 @@ class SystemSettings extends Page implements HasForms
                             ->columnSpanFull(),
                     ]),
 
-                Section::make('Zapytania o cenę')
-                    ->description('Ustawienia dla produktów z ceną "do potwierdzenia"')
+                Section::make('Zapytania klientów')
+                    ->description('Pytania wysyłane przez klientów ze strony produktu. Zobaczysz je w zakładce „Zapytania”.')
                     ->schema([
                         TextInput::make('checkout.inquiry_email')
-                            ->label('Email dla zapytań o cenę')
+                            ->label('E-mail dla zapytań')
                             ->email()
                             ->placeholder('kontakt@twoja-wypozyczalnia.pl')
-                            ->helperText('Adres email na który trafiają zapytania "Zapytaj o cenę". Domyślnie: adres z ustawień email.'),
+                            ->helperText('Na ten adres przychodzi wiadomość o nowym zapytaniu. Gdy pole jest puste, używany jest adres nadawcy z ustawień e-mail.'),
+
+                        TextInput::make('checkout.inquiry_retention_months')
+                            ->label('Usuwaj zamknięte zapytania po (miesiące)')
+                            ->numeric()
+                            ->minValue((int) config('retention.inquiry_months_min'))
+                            ->maxValue((int) config('retention.inquiry_months_max'))
+                            ->helperText('Liczone od zamknięcia zapytania. Zapytania, które nie są zamknięte, zostają.')
+                            // ->default() does not apply to a settings form that is already filled.
+                            ->afterStateHydrated(function (TextInput $component, mixed $state): void {
+                                if (blank($state)) {
+                                    $component->state((int) config('retention.inquiry_months'));
+                                }
+                            }),
                     ]),
 
                 Section::make('Sposoby rozliczenia')

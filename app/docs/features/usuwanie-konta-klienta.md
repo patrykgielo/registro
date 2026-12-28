@@ -1,6 +1,6 @@
 # Usuwanie konta klienta
 
-**Status:** 🟡 U1 w trakcie (2026-12-28), U2 i U3 przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
+**Status:** 🟡 U1 gotowe (PR #355, na UAT od v0.13.0-rc46), U2 i U3 przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
 
 Dotyczy `/moje-konto/bezpieczenstwo` → „Usuń moje konto” i usuwania klienta w panelu.
 

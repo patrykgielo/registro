@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Lifecycle;
 
 use App\Models\Organization;
+use App\Support\Inquiries\InquiryEmailCopies;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,21 +34,25 @@ class OrganizationAnonymizationService
     /**
      * Anonymize all PII for the given organization.
      *
-     * Processes Orders, Appointments, Rentals, and Payments.
+     * Processes Orders, Appointments, Rentals, and Payments, and deletes customer inquiries
+     * (no retention obligation, so nothing of them is kept).
      * Runs inside a DB transaction; caller is responsible for wrapping in try/catch.
      *
-     * @return array{orders: int, appointments: int, rentals: int, payments: int}
+     * @return array{orders: int, appointments: int, rentals: int, payments: int, inquiries: int}
      */
     public function anonymize(Organization $org): array
     {
         $orgId = $org->id;
-        $counts = ['orders' => 0, 'appointments' => 0, 'rentals' => 0, 'payments' => 0];
+        $counts = ['orders' => 0, 'appointments' => 0, 'rentals' => 0, 'payments' => 0, 'inquiries' => 0];
 
         DB::transaction(function () use ($orgId, &$counts) {
             $counts['orders'] = $this->anonymizeOrders($orgId);
             $counts['appointments'] = $this->anonymizeAppointments($orgId);
             $counts['rentals'] = $this->anonymizeRentals($orgId);
             $counts['payments'] = $this->anonymizePayments($orgId);
+            $inquiries = DB::table('inquiries')->where('organization_id', $orgId);
+            app(InquiryEmailCopies::class)->delete((clone $inquiries)->pluck('id')->all());
+            $counts['inquiries'] = $inquiries->delete();
         });
 
         return $counts;

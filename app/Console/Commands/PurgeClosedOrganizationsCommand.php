@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Log;
  * Eligibility: lifecycle_state = 'closed' AND purge_after <= now() AND deleted_at IS NULL.
  *
  * Per eligible org (in a DB transaction):
- *  1. OrganizationAnonymizationService::anonymize() — PII on orders/appointments/rentals/payments.
+ *  1. OrganizationAnonymizationService::anonymize() — PII on orders/appointments/rentals/payments;
+ *     customer inquiries are deleted.
  *  2. Hard-delete ephemeral data: carts, analytics_events, statistics_daily_snapshots.
  *  3. Soft-delete the organization (bypassDeleteGuard = true to skip app-level guards).
  *     Legal records (orders, payments, tenant_payments, rentals) are intentionally LEFT.
@@ -81,6 +82,7 @@ class PurgeClosedOrganizationsCommand extends Command
                 $carts = DB::table('carts')->where('organization_id', $org->id)->count();
                 $events = DB::table('analytics_events')->where('organization_id', $org->id)->count();
                 $snapshots = DB::table('statistics_daily_snapshots')->where('organization_id', $org->id)->count();
+                $inquiries = DB::table('inquiries')->where('organization_id', $org->id)->count();
 
                 $this->line(
                     "[DRY-RUN] Org #{$org->id} \"{$org->name}\" (slug: {$org->slug}) — "
@@ -92,7 +94,7 @@ class PurgeClosedOrganizationsCommand extends Command
                 );
                 $this->line(
                     "          Delete ephemeral: {$carts} carts, {$events} analytics events, "
-                    ."{$snapshots} statistics snapshots"
+                    ."{$snapshots} statistics snapshots, {$inquiries} inquiries"
                 );
             }
 
@@ -119,6 +121,7 @@ class PurgeClosedOrganizationsCommand extends Command
         $processed = 0;
         $failed = 0;
         $totalAnonymized = ['orders' => 0, 'appointments' => 0, 'rentals' => 0, 'payments' => 0];
+        $totalInquiriesDeleted = 0;
         $totalEphemeralDeleted = ['carts' => 0, 'analytics_events' => 0, 'statistics_snapshots' => 0];
 
         foreach ($eligible as $org) {
@@ -129,7 +132,7 @@ class PurgeClosedOrganizationsCommand extends Command
 
                 // anonymize() has its own DB::transaction; MySQL nests via SAVEPOINT — safe,
                 // rollback from outer transaction unwinds the inner SAVEPOINT automatically.
-                DB::transaction(function () use ($org, &$totalAnonymized, &$ephemeralDeleted) {
+                DB::transaction(function () use ($org, &$totalAnonymized, &$totalInquiriesDeleted, &$ephemeralDeleted) {
                     // Step 1: Anonymize PII (orders, appointments, rentals, payment payloads).
                     $counts = $this->anonymizer->anonymize($org);
 
@@ -137,6 +140,7 @@ class PurgeClosedOrganizationsCommand extends Command
                     $totalAnonymized['appointments'] += $counts['appointments'];
                     $totalAnonymized['rentals'] += $counts['rentals'];
                     $totalAnonymized['payments'] += $counts['payments'];
+                    $totalInquiriesDeleted += $counts['inquiries'];
 
                     // Step 2: Hard-delete ephemeral data (no retention obligation).
                     $ephemeralDeleted['carts'] = Cart::withoutGlobalScope('organization')
@@ -181,7 +185,10 @@ class PurgeClosedOrganizationsCommand extends Command
         $this->line("Anonymized: {$totalAnonymized['orders']} orders, {$totalAnonymized['appointments']} appointments, {$totalAnonymized['rentals']} rentals, {$totalAnonymized['payments']} payments.");
         $this->line("Deleted (ephemeral): {$totalEphemeralDeleted['carts']} carts, {$totalEphemeralDeleted['analytics_events']} analytics events, {$totalEphemeralDeleted['statistics_snapshots']} statistics snapshots.");
 
+        $this->line("Deleted inquiries: {$totalInquiriesDeleted}.");
+
         Log::info('organizations:purge completed', [
+            'inquiries_deleted' => $totalInquiriesDeleted,
             'processed' => $processed,
             'failed' => $failed,
             'anonymized' => $totalAnonymized,

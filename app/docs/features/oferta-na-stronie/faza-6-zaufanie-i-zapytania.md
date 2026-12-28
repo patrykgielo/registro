@@ -1,7 +1,7 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🔵 przygotowana do startu (specyfikacja 2026-12-28). Czeka na wybór wyglądu z makiet i odpowiedzi z sekcji
-„Decyzje właściciela”. Kod powstaje dopiero po nich.
+**Status:** 🟡 w trakcie: 6A od 2026-12-28. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
 
@@ -108,7 +108,7 @@ wybranego przez klienta. Osadzonej mapy nie ma: wymaga zgody na pliki cookie Goo
 | 3 | Czy „Zapytaj” ma być też przy produktach z ceną? | tak, jako mniejszy link pod rezerwacją |
 | 4 | Godziny: wystarczy obecny tekst czy osobne pola z wyjątkami i świętami? | na start obecny tekst i pole „Dziś zamknięte / inne godziny”; osobne pola później |
 | 5 | Opinie: własne czy z Google? | własne po wynajmie, plus link do Google |
-| 6 | Wygląd | makiety: pasek kontaktu, formularz, FAQ, oddziały |
+| 6 | Wygląd | wybrane 2026-12-28: A1 cienki pasek nad nagłówkiem, B2 formularz obok karty kontaktu, D2 nagłówek i „Zapytaj” z lewej, E1 karty oddziałów |
 
 ## Testy (minimum)
 

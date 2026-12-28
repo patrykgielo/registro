@@ -98,6 +98,18 @@ return [
         'default_features_heading' => 'Co zawiera usługa',
         'learn_more' => 'Dowiedz się więcej',
     ],
+    'inquiry' => [
+        'date_from' => 'Od (opcjonalnie)',
+        'date_to' => 'Do (opcjonalnie)',
+        'check_fields' => 'Popraw zaznaczone pola.',
+        'too_many' => 'Wysłano zbyt wiele zapytań. Spróbuj ponownie później.',
+        'reload' => 'Odśwież stronę i wyślij zapytanie jeszcze raz.',
+        'network_error' => 'Nie udało się połączyć. Sprawdź internet i spróbuj ponownie.',
+        'privacy_notice' => 'Twoje dane wykorzystamy, aby odpowiedzieć na zapytanie.',
+        'privacy_link' => 'Polityka prywatności',
+        'leave_empty' => 'Zostaw to pole puste',
+        'not_given' => 'nie podano',
+    ],
     'duration' => [
         'hours' => ':count godz',
         'minutes' => ':count min',

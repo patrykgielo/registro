@@ -64,6 +64,7 @@ class OrganizationDataExportService
                 'rentals' => 'rentals',
                 'payments' => 'payments',
                 'tenant_payments' => 'tenant_payments',
+                'inquiries' => 'inquiries',
             ];
 
             foreach ($datasets as $name => $table) {
@@ -107,7 +108,7 @@ class OrganizationDataExportService
             'timestamp_key' => $timestamp,
             'legal_basis' => 'Art. 28(3)(g) RODO — procesor zwraca dane administratorowi przy zakończeniu usługi',
             'scope' => 'All business data belonging to the organization. Customer PII included as the organization is the data controller.',
-            'datasets' => ['orders', 'appointments', 'rentals', 'payments', 'tenant_payments', 'settings'],
+            'datasets' => ['orders', 'appointments', 'rentals', 'payments', 'tenant_payments', 'inquiries', 'settings'],
             'retention_note' => 'Receiver must comply with RODO/Polish tax law: retain accounting records (invoices) ≥6 years (Art. 112 VAT), anonymize personal data when purpose expires.',
         ];
 
@@ -151,7 +152,7 @@ class OrganizationDataExportService
                         $arr = (array) $row;
 
                         if (! $headersWritten) {
-                            fputcsv($csvHandle, array_keys($arr), ';');
+                            fputcsv($csvHandle, array_keys($arr), ';', escape: '');
                             $headersWritten = true;
                         }
 
@@ -161,7 +162,7 @@ class OrganizationDataExportService
                         fwrite($jsonHandle, '  '.json_encode($arr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
                         $isFirst = false;
 
-                        fputcsv($csvHandle, array_map($this->sanitizeCsvValue(...), array_values($arr)), ';');
+                        fputcsv($csvHandle, array_map($this->sanitizeCsvValue(...), array_values($arr)), ';', escape: '');
                     }
                 });
 
@@ -214,7 +215,7 @@ class OrganizationDataExportService
                         $arr = (array) $row;
 
                         if (! $headersWritten) {
-                            fputcsv($csvHandle, array_keys($arr), ';');
+                            fputcsv($csvHandle, array_keys($arr), ';', escape: '');
                             $headersWritten = true;
                         }
 
@@ -224,7 +225,7 @@ class OrganizationDataExportService
                         fwrite($jsonHandle, '  '.json_encode($arr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
                         $isFirst = false;
 
-                        fputcsv($csvHandle, array_map($this->sanitizeCsvValue(...), array_values($arr)), ';');
+                        fputcsv($csvHandle, array_map($this->sanitizeCsvValue(...), array_values($arr)), ';', escape: '');
                     }
                 });
 
