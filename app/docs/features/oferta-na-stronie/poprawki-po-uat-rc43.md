@@ -1,6 +1,6 @@
 # Poprawki po teście `v0.13.0-rc43` na UAT
 
-**Status:** 🟡 w toku od 2026-12-27.
+**Status:** ✅ na UAT od `v0.13.0-rc44` (2026-12-28), PR [#350](https://github.com/patrykgielo/registro/pull/350).
 
 Cztery usterki znalezione w teście na żywo po wdrożeniu faz 0-5
 ([notatka wydania](../../../../docs/releases/2026-12-27-oferta-na-stronie.md)). Jedna paczka, jeden PR.

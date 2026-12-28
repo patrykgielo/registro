@@ -95,6 +95,7 @@ for the conceptual overview these deep-dive.
 | SMS System | `features/sms-system/` | Stable |
 | SEO Meta Tags | `features/seo-meta-tags.md` | Phase A complete (Post/Portfolio/Page/Service) |
 | Order Handover/Return Protocols | `features/order-protocols.md` | Download-only PDFs, generated on demand |
+| Customer profile: e-mail change and data download | [`features/profil-klienta-email-i-dane.md`](features/profil-klienta-email-i-dane.md) | What the GDPR file contains, the 3-per-hour limit with its own counter, one error bag per form |
 | Post-Login/Registration Return | `features/post-login-return.md` | `IntendedDestination` + `CustomerLandingUrl`, session-only (no `?redirect=`) |
 | Lokalizacje / oddziały (multi-branch) | [`features/lokalizacje/`](features/lokalizacje/README.md) | **Fazy 0-2 zmergowane** (PR #227-#231): oddział jako encja + karta na stronie + stan magazynowy per oddział. **Fazy 3-9 wstrzymane** decyzją właściciela produktu do czasu weryfikacji testów pół-automatycznych |
 | Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–2 zmergowane** (PR #323, #324, #327): poprawki prezentacji, sekcje produktów według reguły z podpowiedziami o danych, pole linku z podpowiedziami i menu jako drzewo. Fazy 3–9 zaplanowane |

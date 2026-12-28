@@ -67,6 +67,7 @@ use App\Support\Settings\SettingsManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -203,12 +204,96 @@ class AppServiceProvider extends ServiceProvider
                 ->after(fn ($response) => $request->attributes->get('checkout_order_created') === true);
         });
 
+        $this->registerProfileRateLimiters();
+
         // Inject $pageType into frontend layout for analytics tracking
         view()->composer('layouts.app', \App\View\Composers\PageTypeComposer::class);
 
         // Livewire admin/platform tenant isolation — see
         // app/docs/security/patterns/livewire-tenant-isolation.md
         $this->registerLivewireTenantIsolation();
+    }
+
+    /**
+     * Named limiters of the customer profile. Each has its own counter; an unprefixed
+     * `throttle:N,M` shares one per user with every other such route, so a few catalogue page
+     * views used to block the data download (and the download then blocked the catalogue).
+     *
+     * All of them count in `after()`, so only the outcome named there is spent. The price:
+     * requests running in parallel are all checked before any of them is counted.
+     */
+    private function registerProfileRateLimiters(): void
+    {
+        // Data download: only a file that was really delivered counts.
+        RateLimiter::for('profile-data-export', function (Request $request) {
+            return Limit::perHour(3)
+                ->by($request->user()?->id ?: $request->ip())
+                ->after(fn ($response) => $response->getStatusCode() === 200)
+                ->response(function (Request $request, array $headers) {
+                    $message = __('account.data_export.limit_reached');
+
+                    if ($request->expectsJson()) {
+                        return response()->json(['message' => $message], 429, $headers);
+                    }
+
+                    return redirect()->route('profile.security')->with('error', $message);
+                });
+        });
+
+        // Email change sends mail to an address the sender types. Only requests that sent it
+        // count (ProfileController::requestEmailChange() marks them).
+        RateLimiter::for('profile-email-change', function (Request $request) {
+            $email = $request->input('email');
+            $target = hash('sha256', mb_strtolower(trim(is_string($email) ? $email : '')));
+
+            $limits = [
+                Limit::perHour(3)->by('user:'.($request->user()?->id ?: $request->ip())),
+                Limit::perHour(3)->by('target:'.$target),
+                Limit::perHour(20)->by('ip:'.$request->ip()),
+            ];
+
+            foreach ($limits as $limit) {
+                $limit->after(fn () => $request->attributes->get('profile_email_change_mail_sent') === true)
+                    ->response(fn (Request $request, array $headers) => $this->profileFormThrottled(
+                        $request, $headers, 'changeEmail', 'email', __('account.email_change.limit_reached')
+                    ));
+            }
+
+            return $limits;
+        });
+
+        // One budget of wrong current passwords for the three forms that ask for it.
+        RateLimiter::for('profile-password-check', function (Request $request) {
+            return Limit::perMinutes(15, 10)
+                ->by($request->user()?->id ?: $request->ip())
+                ->after(fn () => $request->attributes->get('profile_password_check_failed') === true)
+                ->response(function (Request $request, array $headers) {
+                    [$bag, $field] = match ($request->route()?->getName()) {
+                        'profile.password.update' => ['changePassword', 'current_password'],
+                        'profile.delete.request' => ['deleteAccount', 'password'],
+                        default => ['changeEmail', 'password'],
+                    };
+
+                    return $this->profileFormThrottled($request, $headers, $bag, $field, __('account.password_check.limit_reached'));
+                });
+        });
+    }
+
+    /**
+     * Over the limit on a profile form: back to the form, with the message in its own error bag.
+     *
+     * @param  array<string, mixed>  $headers
+     */
+    private function profileFormThrottled(Request $request, array $headers, string $bag, string $field, string $message): \Symfony\Component\HttpFoundation\Response
+    {
+        if ($request->expectsJson()) {
+            // Retry-After only: the X-RateLimit headers would tell which limit was hit.
+            return response()->json(['message' => $message], 429, Arr::only($headers, 'Retry-After'));
+        }
+
+        return redirect()->route('profile.security')
+            ->withInput($request->only('email'))
+            ->withErrors([$field => $message], $bag);
     }
 
     /**

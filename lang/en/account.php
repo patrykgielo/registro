@@ -85,4 +85,25 @@ return [
         'instructions' => 'Check your inbox and click the verification link. Didn\'t receive the message? Send the link again by clicking the button below.',
         'resend' => 'Resend link',
     ],
+    'password_check' => [
+        'limit_reached' => 'Too many incorrect password attempts. Please try again later.',
+    ],
+    'email_change' => [
+        'limit_reached' => 'Too many email change requests. Please try again later.',
+        'fallback_name' => 'there',
+        'hours' => ':count hour|:count hours',
+        'send_failed' => 'We could not send a message to this address. Please try again later.',
+        'cancelled' => 'The email address change has been cancelled.',
+    ],
+    'data_export' => [
+        'filename' => 'my-data',
+        'limit_reached' => 'You can download your data 3 times per hour. Please try again later.',
+        'mail' => [
+            'subject' => 'Your data was downloaded - :company',
+            'greeting' => 'Hi :name,',
+            'downloaded' => 'A file with your data was downloaded from your account at :company on :time.',
+            'not_you' => 'If this was not you, change your password.',
+            'button' => 'Go to security settings',
+        ],
+    ],
 ];

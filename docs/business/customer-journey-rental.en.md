@@ -94,6 +94,28 @@ not VAT-able, and never charged through Przelewy24 — collected physically
 | `partial_return` | Admin marked partial refund |
 | `forfeited` | Admin marked forfeited (damage case), irreversible |
 
+## My account: e-mail and a copy of the data
+
+A signed-in customer changes the e-mail address and downloads their own data without contacting the rental company
+(**My account → Security**, "Moje konto → Bezpieczeństwo").
+
+**Changing the e-mail address**
+
+1. The customer enters the new address and their password.
+2. A link valid for 24 hours goes to the new address. The current address receives a notice about the change.
+3. The change happens after the link is clicked while signed in. Until then the current address keeps working.
+4. A pending change can be cancelled on the same page. Changing the password cancels it too.
+
+The change message can be sent 3 times per hour.
+
+**Downloading the data (GDPR art. 20)**
+
+The "Pobierz moje dane (JSON)" button saves the file at once. It contains the customer's and company details, addresses,
+bookings, orders placed with this rental company and consents. The data can be downloaded 3 times per hour. After the
+download the customer receives an e-mail saying it happened, so that they notice if someone else did it.
+
+---
+
 ## Rental status machine
 
 Two parallel flows exist under the hood and both produce `Rental` rows

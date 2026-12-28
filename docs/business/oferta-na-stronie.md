@@ -92,7 +92,7 @@ nigdy nie trafi na pustą stronę.
 Przełącznik **„Pokaż w menu”** na stronie działa razem z drzewem: włączony dodaje stronę na koniec
 menu, wyłączony ją usuwa; usunięcie pozycji w edytorze menu wyłącza ten przełącznik.
 
-**Polityka prywatności i regulamin w stopce** (od następnego wydania na UAT). Te dwa linki stoją na samym dole każdej strony sklepu i ustawiasz je
+**Polityka prywatności i regulamin w stopce.** Te dwa linki stoją na samym dole każdej strony sklepu i ustawiasz je
 osobno, poza menu:
 
 1. Dodaj stronę z treścią dokumentu (**Treść → Strony**) i ją opublikuj.

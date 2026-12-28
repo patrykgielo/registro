@@ -7,7 +7,9 @@ use App\Http\Requests\Profile\ChangePasswordRequest;
 use App\Http\Requests\Profile\RequestDeletionRequest;
 use App\Http\Requests\Profile\UpdateNotificationsRequest;
 use App\Http\Requests\Profile\UpdatePersonalInfoRequest;
+use App\Models\AuditLog;
 use App\Models\CarBrand;
+use App\Models\User;
 use App\Models\VehicleType;
 use App\Notifications\DataExportCompletedNotification;
 use App\Services\Gdpr\DataExportService;
@@ -134,6 +136,9 @@ class ProfileController extends Controller
             $request->validated('email')
         );
 
+        // Read by the 'profile-email-change' limiter; request(), because the FormRequest is a copy.
+        request()->attributes->set('profile_email_change_mail_sent', true);
+
         return redirect()->route('profile.security')
             ->with('success', __('Link weryfikacyjny został wysłany na nowy adres email.'));
     }
@@ -162,6 +167,17 @@ class ProfileController extends Controller
     }
 
     /**
+     * Drop a pending email change.
+     */
+    public function cancelEmailChange(Request $request): RedirectResponse
+    {
+        $request->user()->cancelEmailChange();
+
+        return redirect()->route('profile.security')
+            ->with('success', __('account.email_change.cancelled'));
+    }
+
+    /**
      * Change password.
      */
     public function changePassword(ChangePasswordRequest $request): RedirectResponse
@@ -171,6 +187,12 @@ class ProfileController extends Controller
             $request->validated('current_password'),
             $request->validated('password')
         );
+
+        // The old "remember me" cookie is now void; give this browser a new one.
+        $guard = Auth::guard('web');
+        if ($request->cookies->has($guard->getRecallerName())) {
+            $guard->login($request->user(), true);
+        }
 
         return redirect()->route('profile.security')
             ->with('success', __('Hasło zostało zmienione.'));
@@ -251,21 +273,47 @@ class ProfileController extends Controller
         $exportedAt = now();
         $data = $dataExportService->exportUserData($user);
 
-        // Generate filename with timestamp
-        $filename = sprintf(
-            'registro_data_export_%s_%s.json',
-            $user->id,
-            $exportedAt->format('Y-m-d_His')
-        );
+        $this->recordDataExport($request);
 
-        // Send confirmation notification (queued)
-        $user->notify(new DataExportCompletedNotification(
-            $user,
-            $exportedAt->format('Y-m-d H:i:s')
-        ));
+        // The notice must never cost the customer the file.
+        try {
+            $tenant = TenantFeature::currentTenant();
+
+            // Security notice (queued). Brand, logo and URL are resolved here: the worker has no tenant.
+            $user->notify(new DataExportCompletedNotification(
+                downloadedAt: $exportedAt->format('d.m.Y H:i'),
+                securityUrl: route('profile.security'),
+                branding: $this->settings->emailBrandingFor($tenant),
+                contact: $this->settings->contactDetailsFor($tenant),
+                language: $user->preferred_language
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $filename = __('account.data_export.filename').'-'.$exportedAt->format('Y-m-d').'.json';
 
         return response()->json($data, 200, [
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Cache-Control' => 'no-store, private',
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * That a download happened, and by whom - none of the downloaded data.
+     */
+    private function recordDataExport(Request $request): void
+    {
+        AuditLog::create([
+            'auditable_type' => User::class,
+            'auditable_id' => $request->user()->id,
+            'event' => AuditLog::EVENT_EXPORTED,
+            'old_values' => null,
+            'new_values' => ['export' => 'personal_data'],
+            'user_id' => $request->user()->id,
+            // REMOTE_ADDR only: forwarded headers are client-controlled (same as Auditable).
+            'ip_address' => $request->server('REMOTE_ADDR'),
+            'user_agent' => $request->userAgent(),
+        ]);
     }
 }
