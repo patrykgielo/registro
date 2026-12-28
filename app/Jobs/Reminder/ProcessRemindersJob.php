@@ -216,6 +216,11 @@ class ProcessRemindersJob implements ShouldBeUnique, ShouldQueue
         SettingsManager $settings,
         array &$stats
     ): void {
+        // The appointment keeps its own copy of the contact details, the account is gone.
+        if ($appointment->customer?->isAnonymized()) {
+            return;
+        }
+
         // Check idempotency - was this reminder already sent?
         if (ReminderLog::alreadySent($appointment->id, $config->id)) {
             $stats['skipped_already_sent']++;

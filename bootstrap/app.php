@@ -75,8 +75,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // the way ResolveTenant does. Appended last so the diff stays a
         // single new line rather than re-ordering the three above. See its
         // own class docblock for why /admin and /platform are unaffected.
+        // AuthenticateSession ends sessions opened under an older password. It runs right
+        // after ResolveTenant, so a "remember me" sign-in it performs knows the tenant; its
+        // docblock says why it is not Laravel's `auth.session`.
         $middleware->web(append: [
             \App\Http\Middleware\ResolveTenant::class,
+            \App\Http\Middleware\AuthenticateSession::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\CheckMaintenanceMode::class,
             \App\Http\Middleware\ShareSelectedLocation::class,

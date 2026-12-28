@@ -25,6 +25,28 @@ use App\Models\Rental;
  */
 class TenantObligationService
 {
+    /** Order states that still have something to happen; also block customer account deletion. */
+    public const IN_FLIGHT_ORDER_STATUSES = ['pending_payment', 'paid', 'confirmed', 'in_progress'];
+
+    /**
+     * @return list<string>
+     */
+    public static function openAppointmentStatuses(): array
+    {
+        return [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value];
+    }
+
+    /**
+     * @return list<string> RentalStatus::blocksAvailability()
+     */
+    public static function openRentalStatuses(): array
+    {
+        return array_values(array_map(
+            fn (RentalStatus $status): string => $status->value,
+            array_filter(RentalStatus::cases(), fn (RentalStatus $status): bool => $status->blocksAvailability())
+        ));
+    }
+
     /**
      * Returns a breakdown of active obligations for the given organization.
      *
@@ -43,25 +65,17 @@ class TenantObligationService
     {
         $appointments = Appointment::withoutGlobalScope('organization')
             ->where('organization_id', $org->id)
-            ->whereIn('status', [
-                AppointmentStatus::Pending->value,
-                AppointmentStatus::Confirmed->value,
-            ])
+            ->whereIn('status', self::openAppointmentStatuses())
             ->count();
 
         $orders = Order::withoutGlobalScope('organization')
             ->where('organization_id', $org->id)
-            ->whereIn('status', ['pending_payment', 'paid', 'confirmed', 'in_progress'])
+            ->whereIn('status', self::IN_FLIGHT_ORDER_STATUSES)
             ->count();
 
         $rentals = Rental::withoutGlobalScope('organization')
             ->where('organization_id', $org->id)
-            ->whereIn('status', [
-                RentalStatus::Held->value,
-                RentalStatus::Pending->value,
-                RentalStatus::Confirmed->value,
-                RentalStatus::Active->value,
-            ])
+            ->whereIn('status', self::openRentalStatuses())
             ->count();
 
         return [

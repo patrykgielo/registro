@@ -262,6 +262,17 @@ class AppServiceProvider extends ServiceProvider
             return $limits;
         });
 
+        // Account deletion mails. Only requests that sent one count
+        // (ProfileController::requestDeletion() marks them).
+        RateLimiter::for('profile-deletion-mail', function (Request $request) {
+            return Limit::perHour(3)
+                ->by($request->user()?->id ?: $request->ip())
+                ->after(fn () => $request->attributes->get('profile_deletion_mail_sent') === true)
+                ->response(fn (Request $request, array $headers) => $this->profileFormThrottled(
+                    $request, $headers, 'deleteAccount', 'password', __('account.deletion.limit_reached')
+                ));
+        });
+
         // One budget of wrong current passwords for the three forms that ask for it.
         RateLimiter::for('profile-password-check', function (Request $request) {
             return Limit::perMinutes(15, 10)

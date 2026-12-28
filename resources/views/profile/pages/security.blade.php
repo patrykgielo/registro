@@ -4,6 +4,6 @@
     @include('profile.partials.tab-security')
 
     {{-- Inside the section: anything outside it is printed before <!DOCTYPE html>. --}}
-    @include('profile.modals.delete-account')
+    @includeWhen($deletion['state'] === 'available', 'profile.modals.delete-account')
     @include('profile.modals.change-email')
 @endsection

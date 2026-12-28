@@ -4,7 +4,7 @@
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('Zmiana adresu email') }}</h2>
 
         <div class="mb-4">
-            <p class="text-gray-600">{{ __('Aktualny email:') }} <strong>{{ $user->email }}</strong></p>
+            <p class="text-gray-600">{{ __('Aktualny email:') }} <strong class="break-words">{{ $user->email }}</strong></p>
         </div>
 
         @if($user->hasPendingEmailChange())
@@ -100,7 +100,7 @@
 
     {{-- Data Export Section (GDPR Art. 20) --}}
     @php($vehiclesActive = \App\Support\TenantFeature::active('vehicles'))
-    <div class="bg-white rounded-lg shadow-md p-6">
+    <div id="pobierz-dane" class="scroll-mt-4 bg-white rounded-lg shadow-md p-6">
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('Pobierz swoje dane') }}</h2>
 
         <p class="text-gray-600 mb-4">
@@ -134,39 +134,5 @@
         </p>
     </div>
 
-    {{-- Delete Account Section --}}
-    <div class="bg-white rounded-lg shadow-md p-6 border-2 border-red-100">
-        <h2 class="text-lg font-semibold text-red-600 mb-4">{{ __('Usunięcie konta') }}</h2>
-
-        @if($user->hasPendingDeletion())
-            <div class="p-4 bg-red-50 border border-red-200 rounded-lg mb-4">
-                <p class="text-red-700">
-                    <svg class="w-5 h-5 inline-block mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                    </svg>
-                    {{ __('Żądanie usunięcia konta zostało złożone.') }}
-                </p>
-                <p class="text-sm text-red-600 mt-1">
-                    {{ __('Sprawdź swoją skrzynkę email, aby potwierdzić usunięcie konta.') }}
-                </p>
-                <form action="{{ route('profile.delete.cancel') }}" method="POST" class="mt-3">
-                    @csrf
-                    <button type="submit"
-                            class="min-h-11 px-4 py-2 bg-white text-red-600 border border-red-300 font-medium rounded-lg hover:bg-red-50">
-                        {{ __('Anuluj żądanie usunięcia') }}
-                    </button>
-                </form>
-            </div>
-        @else
-            <p class="text-gray-600 mb-4">
-                {{ __('Po usunięciu konta wszystkie Twoje dane osobowe zostaną zanonimizowane. Historia wizyt zostanie zachowana w celach księgowych, ale bez powiązania z Twoimi danymi osobowymi.') }}
-            </p>
-
-            <button type="button" id="delete-account-trigger" aria-haspopup="dialog"
-                    x-data x-on:click="$el.focus(); $dispatch('open-delete-account')"
-                    class="min-h-11 px-4 py-2 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
-                {{ __('Usuń moje konto') }}
-            </button>
-        @endif
-    </div>
+    @include('profile.partials.deletion.section')
 </div>

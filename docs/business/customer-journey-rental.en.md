@@ -94,9 +94,9 @@ not VAT-able, and never charged through Przelewy24 — collected physically
 | `partial_return` | Admin marked partial refund |
 | `forfeited` | Admin marked forfeited (damage case), irreversible |
 
-## My account: e-mail and a copy of the data
+## My account: e-mail, a copy of the data and account deletion
 
-A signed-in customer changes the e-mail address and downloads their own data without contacting the rental company
+A signed-in customer changes the e-mail address, downloads their own data and deletes the account without contacting the rental company
 (**My account → Security**, "Moje konto → Bezpieczeństwo").
 
 **Changing the e-mail address**
@@ -113,6 +113,27 @@ The change message can be sent 3 times per hour.
 The "Pobierz moje dane (JSON)" button saves the file at once. It contains the customer's and company details, addresses,
 bookings, orders placed with this rental company and consents. The data can be downloaded 3 times per hour. After the
 download the customer receives an e-mail saying it happened, so that they notice if someone else did it.
+
+**Changing the password**
+
+After a password change the customer stays signed in where they changed it. On other devices they sign in again with the
+new password. The same applies after setting a password from a link in a message.
+
+**Deleting the account (GDPR art. 17)**
+
+1. The customer chooses "Usuń moje konto" (Delete my account), reads what will be removed and what will stay, and enters the password.
+2. They receive a message with a link valid for 24 hours. Until then the request can be cancelled on the Security page.
+3. The link opens a confirmation page. The account is deleted only after the button on that page is pressed.
+4. A message to the current address says what was removed and what stays.
+
+The data on the account, saved addresses and vehicles, carts and consents are removed at once. The data in orders, rentals
+and appointments stays for the period required by law, so the rental company keeps its complete records.
+
+Open matters have to be closed first: an order in progress, a collected deposit that is not settled, a rental entered by
+staff, an upcoming appointment. The customer sees the list and how to contact the rental company. So after the equipment
+is returned, complete the order and mark the deposit as returned.
+
+Staff and company owner accounts are not deleted this way. The administrator handles them.
 
 ---
 

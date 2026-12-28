@@ -1,6 +1,6 @@
 # Usuwanie konta klienta
 
-**Status:** 🔵 specyfikacja 2026-12-28, przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
+**Status:** 🟡 U1 w trakcie (2026-12-28), U2 i U3 przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
 
 Dotyczy `/moje-konto/bezpieczenstwo` → „Usuń moje konto” i usuwania klienta w panelu.
 
@@ -60,10 +60,63 @@ potwierdzeniem, a czyszczenie obejmuje każdą firmę osobno.
 | Paczka | Zakres | Zależy od |
 |---|---|---|
 | **U1** | naprawa przebiegu (1–3, 6–9), usunięcie danych z konta (4), blokada otwartych spraw i kont pracowników, prawdziwe teksty na stronie i w wiadomościach, koniec innych sesji także po zmianie hasła | — |
-| **U2** | czyszczenie zamówień, wypożyczeń i wizyt po okresie (5), codzienne zadanie, wspólna klasa z zamykaniem firmy (`OrganizationAnonymizationService`) | decyzje 1–3 |
+| **U2** | czyszczenie zamówień, wypożyczeń i wizyt po okresie (5) razem z ich wpisami w `audit_logs`, codzienne zadanie, wspólna klasa z zamykaniem firmy (`OrganizationAnonymizationService`); kaucja `collected` w zamkniętej firmie nie może wstrzymywać usunięcia na zawsze (serwer wspólny) | decyzje 1–3 |
 | **U3** | „Usuń” w panelu klientów używa tej samej drogi (10) | U1 |
 
 U1 nie obiecuje więcej, niż robi: strona powie, że dane w zamówieniach zostają na czas wymagany prawem.
+
+## U1: ustalenia przed kodem (2026-12-28)
+
+Odczyt kodu dołożył cztery rzeczy, których tabela na górze nie miała:
+
+- Na serwerze sesje są w Redis (`docker-compose.prod.yml`), więc kasowanie z tabeli `sessions` nikogo nie wylogowuje.
+  Sesje kończy porównanie hasła przy każdym żądaniu (`App\Http\Middleware\AuthenticateSession` w grupie `web`, zaraz po
+  `ResolveTenant`; panele Filament mają odpowiednik z tym samym kluczem sesji).
+- `addresses()->delete()` i `vehicles()->delete()` działają tylko w bieżącej firmie, bo modele mają `BelongsToOrganization`.
+- Znacznik „żądanie złożone” nie wygasa, więc klient ze starą wiadomością nie poprosi o nową.
+- Zmiana danych konta zapisuje starą i nową wartość w `audit_logs`; po usunięciu konta te wpisy też trzeba wyczyścić.
+
+### Kiedy usunięcie jest wstrzymane
+
+Sprawdzane przy żądaniu i drugi raz przy potwierdzeniu, we wszystkich firmach klienta.
+
+| Sprawa | Warunek |
+|---|---|
+| Zamówienie | status inny niż `completed`, `cancelled`, `refunded` |
+| Kaucja | `deposit_status = collected`, niezależnie od statusu zamówienia |
+| Prośba o przedłużenie | `pending` przy niezakończonym zamówieniu |
+| Wypożyczenie wpisane przez obsługę | status blokujący dostępność (`held`, `pending`, `confirmed`, `active`) |
+| Wizyta | `pending` lub `confirmed`, z datą dzisiejszą albo późniejszą |
+| Konto firmowe | rola `super-admin`, `admin`, `staff` albo właściciel firmy. `organization_user.role` nie decyduje: to kolumna opisowa i byli pracownicy zostają w niej na zawsze |
+
+Kaucja `pending` przy zakończonym lub anulowanym zamówieniu nie wstrzymuje: nie została pobrana. Klient widzi, co trzeba
+zamknąć, i dane kontaktowe wypożyczalni. Sprawa w innej firmie jest opisana ogólnie, bez numeru zamówienia.
+
+### Co znika przy potwierdzeniu
+
+Jedna transakcja z blokadą wiersza użytkownika: konto (wszystkie kolumny z danymi osobowymi i tokenami, nowe losowe hasło),
+adresy i pojazdy, koszyki niezamienione w zamówienie, zgłoszenia do listy oczekujących na ten e-mail, adres i treść wysłanych
+wiadomości, adres IP i przeglądarka przy historii zgód, wartości w dzienniku audytu dotyczące konta, token resetu hasła, sesje.
+Zostaje jeden wpis `account_anonymized` bez wartości.
+
+Zostają do U2: dane w zamówieniach, wypożyczeniach i wizytach oraz lista wypisanych. Strona i wiadomości mówią o tym wprost.
+
+### Granice
+
+- Link jest ważny 24 godziny, działa raz i tylko dla zalogowanego właściciela konta. W `users` jest skrót tokenu. Treść
+  wysłanej wiadomości w historii wysyłek zawiera link, ale bez sesji właściciela nic on nie daje.
+- `GET` z wiadomości przenosi token do sesji i przekierowuje na adres bez niego, żeby nie trafił do statystyk, GTM ani
+  historii przeglądarki. Strona z przyciskiem nic nie zmienia, usuwa dopiero `POST`.
+- Adres zastępczy konta ma losową końcówkę (`deleted_{id}_{losowe}@deleted.local`). Sam numer dałoby się zająć
+  rejestracją i na stałe zablokować cudze usunięcie.
+- Numer telefonu nie jest weryfikowany, więc SMS-y po numerze czyścimy tylko wtedy, gdy żadne inne konto go nie ma,
+  a wpis nie wskazuje na zamówienie, wypożyczenie ani wizytę.
+- Zmiana hasła i dokończona zmiana e-maila anulują oczekującą prośbę.
+- Na adres z listy wypisanych nie da się wysłać linku. Klient widzi wtedy kontakt do wypożyczalni.
+- Link anulowania z wiadomości prowadzi do sekcji usuwania konta w profilu; tam jest przycisk.
+- Wiadomość końcowa idzie po zatwierdzeniu transakcji. Jej błąd nie cofa usunięcia.
+- Wpis tej ostatniej wiadomości w historii wysyłek trzyma adres do 90 dni, jak każdy inny.
+- Zmiana e-maila nie kończy innych sesji: wymaga hasła, więc intruz z samą sesją jej nie zrobi. Sesje kończy zmiana hasła.
 
 ## Decyzje właściciela
 

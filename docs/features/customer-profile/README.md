@@ -167,7 +167,8 @@ protected function prepareForValidation(): void
 - Requires current password verification
 - Password confirmation required
 - Minimum 8 characters
-- Cancels a pending e-mail change and rotates the remember-me token
+- Cancels a pending e-mail change and a pending deletion, rotates the remember-me token
+- Ends the account's other sessions (`App\Http\Middleware\AuthenticateSession`), also after a reset, setup link or panel change
 
 ### Email Change
 - Two-step verification process
@@ -186,17 +187,18 @@ protected function prepareForValidation(): void
 - `profile-email-change`: 3 messages per hour per account and per target address, 20 per IP
 - `profile-password-check`: 10 failed current-password checks per 15 minutes, shared by the three forms
 - `profile-data-export`: 3 successful downloads per hour
+- deletion messages: 3 sent per hour per account
 
 ### Form Errors
 - One page, three forms with a `password` field: each request has its own error bag (`changeEmail`, `changePassword`, `deleteAccount`)
 - A dialog whose bag has errors opens by itself
 
 ### Account Deletion
-- Two-step verification process
-- Sends confirmation link to email
-- Token expires after 24 hours
-- Logs out user after deletion
-- Can cancel deletion request before confirmation
+- Password, then a link by e-mail (24 hours, single use), then a button; opening the link deletes nothing
+- Held back while the customer has open matters in any organization; not available to staff and owners
+- Personal data on the account goes at once in every organization; orders, rentals and appointments keep theirs
+- Ends all sessions; cancelling works until the confirmation
+- Rules, data list and next stages: `app/docs/features/usuwanie-konta-klienta.md`
 
 ## Routes Definition
 
