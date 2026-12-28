@@ -227,7 +227,7 @@ class ProfileDataExportContentTest extends TestCase
             'start_date' => '2026-10-01',
             'end_date' => '2026-10-02',
             'status' => RentalStatus::Pending,
-            'pricing_unit' => 'day',
+            'pricing_unit' => 'daily',
             'unit_price_at_booking' => '50.00',
             'total_price' => '100.00',
             'deposit_amount' => '20.00',
