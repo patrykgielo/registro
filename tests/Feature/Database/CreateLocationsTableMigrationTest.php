@@ -100,6 +100,12 @@ class CreateLocationsTableMigrationTest extends TestCase
 
     private const DEPENDENT_CARTS_LOCATION_MIGRATION_PATH = 'database/migrations/2026_09_10_090000_add_location_id_to_carts_table.php';
 
+    /**
+     * `inquiries.location_id` FKs to `locations` too. Newest dependent: rolled back first,
+     * migrated again last.
+     */
+    private const DEPENDENT_INQUIRIES_MIGRATION_PATH = 'database/migrations/2026_12_28_110000_create_inquiries_table.php';
+
     public function test_up_creates_the_table_with_the_expected_columns(): void
     {
         $this->assertTrue(Schema::hasTable('locations'));
@@ -176,6 +182,7 @@ class CreateLocationsTableMigrationTest extends TestCase
         // Dependent FKs first — newest migration first, the order a real
         // `migrate:rollback` always applies (see each DEPENDENT_* constant's
         // own docblock).
+        $this->artisan('migrate:rollback', ['--path' => self::DEPENDENT_INQUIRIES_MIGRATION_PATH])->run();
         $this->artisan('migrate:rollback', ['--path' => self::DEPENDENT_PICKUP_LOCATION_ORDERS_BACKFILL_MIGRATION_PATH])->run();
         $this->artisan('migrate:rollback', ['--path' => self::DEPENDENT_PICKUP_LOCATION_ORDERS_MIGRATION_PATH])->run();
         $this->artisan('migrate:rollback', ['--path' => self::DEPENDENT_ACTIVE_CARTS_BACKFILL_MIGRATION_PATH])->run();
@@ -203,6 +210,7 @@ class CreateLocationsTableMigrationTest extends TestCase
         $this->artisan('migrate', ['--path' => self::DEPENDENT_ACTIVE_CARTS_BACKFILL_MIGRATION_PATH])->run();
         $this->artisan('migrate', ['--path' => self::DEPENDENT_PICKUP_LOCATION_ORDERS_MIGRATION_PATH])->run();
         $this->artisan('migrate', ['--path' => self::DEPENDENT_PICKUP_LOCATION_ORDERS_BACKFILL_MIGRATION_PATH])->run();
+        $this->artisan('migrate', ['--path' => self::DEPENDENT_INQUIRIES_MIGRATION_PATH])->run();
 
         $this->assertTrue(Schema::hasTable('locations'));
         $this->assertSame(0, DB::table('locations')->count());
