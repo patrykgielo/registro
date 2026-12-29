@@ -212,4 +212,4 @@ zmian; nowe bloki widać we wszystkich układach stron; pary `aria-controls`; dw
 
 ## Poza zakresem
 Hierarchia kategorii (podkategorie) — osobna decyzja, wymaga `parent_id` i zmian w imporcie.
-Filtry po parametrach technicznych, FAQ kategorii (Faza 6), pamięć podręczna wyników (Faza 9).
+Filtry po parametrach technicznych, pamięć podręczna wyników (Faza 9).

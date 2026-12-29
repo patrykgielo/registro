@@ -99,7 +99,7 @@ for the conceptual overview these deep-dive.
 | Customer account deletion (specification) | [`features/usuwanie-konta-klienta.md`](features/usuwanie-konta-klienta.md) | What is broken today, what disappears at once, what stays and for how long, delivery in three steps |
 | Post-Login/Registration Return | `features/post-login-return.md` | `IntendedDestination` + `CustomerLandingUrl`, session-only (no `?redirect=`) |
 | Lokalizacje / oddziały (multi-branch) | [`features/lokalizacje/`](features/lokalizacje/README.md) | **Fazy 0-2 zmergowane** (PR #227-#231): oddział jako encja + karta na stronie + stan magazynowy per oddział. **Fazy 3-9 wstrzymane** decyzją właściciela produktu do czasu weryfikacji testów pół-automatycznych |
-| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–5 na UAT.** Faza 6 (zapytania, kontakt, oddziały, pytania i odpowiedzi, opinie) ma specyfikację z podziałem na paczki 6A–6F; fazy 7–9 zaplanowane |
+| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–5 na UAT.** Faza 6: zapytania, kontakt i oddziały (6A–6D) zmergowane, opinie (6F) przed specyfikacją, pytania i odpowiedzi (6E) zrezygnowano; fazy 7–9 zaplanowane |
 
 ### Guides
 

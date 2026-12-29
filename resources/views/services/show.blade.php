@@ -108,8 +108,9 @@
                 </div>
             </div>
 
-            {{-- Pricing + CTA + calendar; right-hand column from lg --}}
-            <div class="lg:col-start-3 lg:row-start-1 lg:row-span-2">
+            {{-- Pricing + CTA + calendar; right-hand column from lg. Stretched to the grid's height, or the sticky card
+                 inside has no room to travel. --}}
+            <div class="lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:self-stretch">
                 @php
                     $calendarId = 'cal-heading-' . $service->id;
                     $calApiUrl  = route('rental.calendar', $service);
@@ -125,9 +126,12 @@
                     $hourRate = $shownAmount($service->price_per_hour);
                     $weekRate = $shownAmount($service->weeklyRate());
                     $deposit  = $shownAmount($service->deposit_amount);
+                    $priceWording = \App\Support\Storefront\RentalLinePrice::scriptWording();
                 @endphp
+                {{-- data-sticky-follow: resources/js/sticky-follow.js, for a card taller than the screen --}}
                 <div
-                    class="sticky top-[calc(var(--header-offset)+1rem)]"
+                    class="sticky top-[calc(var(--header-offset)+1rem)] print:static"
+                    data-sticky-follow
                     x-data="availabilityCalendar({
                         apiUrl:       '{{ $calApiUrl }}',
                         today:        '{{ $todayStr }}',
@@ -204,12 +208,22 @@
                         {{-- Price breakdown (when dates selected) --}}
                         @if($dayRate > 0)
                         <div x-show="rentalDays > 0" x-transition class="rounded-lg bg-surface-sunken p-4 space-y-1.5 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-text-secondary">
+                            {{-- The total drops to its own line when the breakdown needs the width --}}
+                            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                <span class="min-w-0 text-text-secondary" x-show="!weeklyApplies">
                                     <span x-text="rentalDays"></span> <span x-text="rentalDays === 1 ? @js(__('services.show.day')) : @js(__('services.show.days'))"></span>
                                     &times; <span x-text="formatPrice(unitPrice)"></span> {{ __('common.currency') }}
                                 </span>
-                                <span class="font-medium text-text-primary" x-text="formatPrice(totalPrice) + ' ' + @js(__('common.currency'))"></span>
+                                {{-- Weekly rate: "days × daily rate" would not add up, so the terms the cart prints --}}
+                                <span class="min-w-0 text-text-secondary" x-show="weeklyApplies" data-weekly-breakdown>
+                                    <span class="flex flex-wrap gap-x-1" aria-hidden="true">
+                                        <template x-for="term in breakdownTerms" :key="term">
+                                            <span class="whitespace-nowrap" x-text="term"></span>
+                                        </template>
+                                    </span>
+                                    <span class="sr-only" x-text="spokenBreakdown"></span>
+                                </span>
+                                <span class="ml-auto shrink-0 whitespace-nowrap font-medium text-text-primary" x-text="formatPrice(totalPrice) + ' ' + @js(__('common.currency'))"></span>
                             </div>
                             <template x-if="isDiscounted">
                                 <div class="text-xs text-success">{{ __('services.show.long_discount') }}</div>
@@ -795,6 +809,15 @@
 @push('scripts')
 <script>
 function availabilityCalendar({ apiUrl, today, currentYear, currentMonth, pricePerDay, pricePerDayLong, thresholdDays, pricePerWeek, depositAmount, selectedLocationId }) {
+    {{-- Words of RentalLinePrice, so the price of the picked dates reads as it will in the cart --}}
+    const wording = @js($priceWording);
+    const pluralRules = new Intl.PluralRules(@js(str_replace('_', '-', app()->getLocale())));
+    const duration = (forms, count) => {
+        const category = pluralRules.select(count);
+
+        return forms[category === 'one' ? 0 : category === 'few' ? 1 : forms.length - 1].replace(':count', count);
+    };
+
     return {
         // ── State ─────────────────────────────────────────────────
         year:         currentYear,
@@ -830,15 +853,33 @@ function availabilityCalendar({ apiUrl, today, currentYear, currentMonth, priceP
             if (this.pricePerDayLong > 0 && this.thresholdDays > 0 && this.rentalDays >= this.thresholdDays) return this.pricePerDayLong;
             return this.pricePerDay;
         },
+        {{-- The rule of RentalAvailabilityService::calculatePricing() --}}
+        get weeklyApplies() {
+            return this.pricePerWeek > 0 && this.rentalDays >= 7 && this.pricePerWeek / 7 < this.unitPrice;
+        },
         get totalPrice() {
             if (this.rentalDays <= 0) return 0;
-            if (this.pricePerWeek > 0 && this.rentalDays >= 7) {
-                const wpd = this.pricePerWeek / 7;
-                if (wpd < this.unitPrice) {
-                    return Math.floor(this.rentalDays / 7) * this.pricePerWeek + (this.rentalDays % 7) * this.unitPrice;
-                }
+            if (this.weeklyApplies) {
+                return Math.floor(this.rentalDays / 7) * this.pricePerWeek + (this.rentalDays % 7) * this.unitPrice;
             }
             return this.unitPrice * this.rentalDays;
+        },
+        {{-- Weeks, then the days left over; empty when the daily rate applies --}}
+        get priceTerms() {
+            if (!this.weeklyApplies) return [];
+            const terms = [{ ...wording.week, amount: this.pricePerWeek, count: Math.floor(this.rentalDays / 7) }];
+            const daysLeft = this.rentalDays % 7;
+            if (daysLeft > 0) terms.push({ ...wording.day, amount: this.unitPrice, count: daysLeft });
+            return terms;
+        },
+        get breakdownTerms() {
+            return this.priceTerms.map((term, i) =>
+                `${i > 0 ? '+ ' : ''}${this.formatPrice(term.amount)}\u00a0${term.per} × ${duration(term.forms, term.count)}`);
+        },
+        get spokenBreakdown() {
+            return this.priceTerms.map((term) => wording.times
+                .replace(':rate', term.spoken.replace(':amount', this.formatPrice(term.amount)))
+                .replace(':duration', duration(term.forms, term.count))).join(wording.plus);
         },
         get isDiscounted() {
             return this.pricePerDayLong > 0 && this.thresholdDays > 0 && this.rentalDays >= this.thresholdDays;

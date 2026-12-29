@@ -74,6 +74,12 @@ Fix: the three notification classes (`RentalExtensionRequestedNotification`, `Re
 
 **Why this over moving `notify()` outside the transaction:** these transactions are wide (multiple row locks, availability re-checks, financial adjustments) and the notified recipient/payload depends on data mutated inside them; extracting `notify()` would mean re-deriving state post-commit in three places and wouldn't protect a future `notify()` call added inside the same transactions. `ShouldQueueAfterCommit` is declarative on the notification class and protects every call site, present and future. See `.claude/rules/notifications.md` for the interface and the testing gotcha it comes with.
 
+## Counting the extra days
+
+`new_end_date` is accepted only as `Y-m-d`, in both the check and the submit request. A value with a time zone (`2027-01-15T00:00:00+14:00`)
+used to count one day too few, so the customer got N days and paid for N−1. Both requests must count days the same way: the
+amount the customer sees is the amount that is stored.
+
 ## Availability math
 
 Extension window starts at `end_date + 1 day`. The current OrderItem does NOT overlap this window (its end_date < extensionStart), so no self-exclusion logic is needed.

@@ -4,7 +4,7 @@ Jak właściciel firmy pokazuje ofertę na stronie: bloki CMS z produktami, link
 karta produktu, zaufanie, rekomendacje i promocje. Opis biznesowy (pl/en):
 [`docs/business/oferta-na-stronie.md`](../../../../docs/business/oferta-na-stronie.md).
 
-**Status:** 🟢 Fazy 0–3 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21; #334 — 2026-12-22) faza 4 (#341–#345 — 2026-12-26/27) oraz faza 5 (#336–#338); na UAT od `v0.13.0-rc43` (2026-12-27, [notatka](../../../../docs/releases/2026-12-27-oferta-na-stronie.md)). Faza 6 ma gotową specyfikację, fazy 7–9 są zaplanowane. Źródło: konfiguracja strony
+**Status:** 🟢 Fazy 0–3 zmergowane na `develop` (PR #323, #324 — 2026-12-20; #327 — 2026-12-21; #334 — 2026-12-22) faza 4 (#341–#345 — 2026-12-26/27) oraz faza 5 (#336–#338); na UAT od `v0.13.0-rc43` (2026-12-27, [notatka](../../../../docs/releases/2026-12-27-oferta-na-stronie.md)). Faza 6 jest w trakcie (6A–6D zmergowane), fazy 7–9 są zaplanowane. Źródło: konfiguracja strony
 głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożyczalni
 (`astro-figma-prototype/design/claude/`, październik 2026).
 
@@ -18,7 +18,7 @@ głównej tenanta `firma` w panelu (2026-12-20) i benchmark 207 stron wypożycza
 | 3 | [faza-3-terminologia.md](faza-3-terminologia.md) | Produkty/Usługi per typ tenanta; adresy produktów `/wypozyczalnia/{kategoria}/{produkt}` (bez przekierowań — decyzja 2026-12-22) | ✅ zmergowana 2026-12-22 ([PR #334](https://github.com/patrykgielo/registro/pull/334)) |
 | 4 | [faza-4-kategorie.md](faza-4-kategorie.md) | dane kategorii (zdjęcie, SEO), strona kategorii, kafle, produkty w zakładkach, katalog, biblioteka sekcji w panelu | ✅ zmergowana 2026-12-27 (4A: [PR #341](https://github.com/patrykgielo/registro/pull/341); 4B: [#342](https://github.com/patrykgielo/registro/pull/342), [#343](https://github.com/patrykgielo/registro/pull/343), [#344](https://github.com/patrykgielo/registro/pull/344), [#345](https://github.com/patrykgielo/registro/pull/345)) |
 | 5 | [faza-5-karta-produktu.md](faza-5-karta-produktu.md) | analiza UI i nowa karta produktu | ✅ zmergowana 2026-12-23 ([PR #338](https://github.com/patrykgielo/registro/pull/338)): cztery style kafelków (Miękki, Techniczny, Katalogowy, Budowlany) |
-| 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | FAQ, pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🔵 specyfikacja gotowa 2026-12-28 (paczki 6A–6F), czeka na decyzje właściciela |
+| 6 | [faza-6-zaufanie-i-zapytania.md](faza-6-zaufanie-i-zapytania.md) | Pasek kontaktu, rejestr zapytań, blok oddziałów, opinie | 🟡 w trakcie: 6A–6D zmergowane 2026-12-28/29 ([#357](https://github.com/patrykgielo/registro/pull/357), [#358](https://github.com/patrykgielo/registro/pull/358), [#359](https://github.com/patrykgielo/registro/pull/359), [#360](https://github.com/patrykgielo/registro/pull/360)), 6E (FAQ) zrezygnowano 2026-12-29 |
 | 7 | [faza-7-rekomendacje.md](faza-7-rekomendacje.md) | powiązane produkty (ręcznie) + podpowiedzi z historii klienta | 🔵 zaplanowana (dalsza lista) |
 | 8 | [faza-8-promocje-cenowe.md](faza-8-promocje-cenowe.md) | rabaty, Omnibus, kody rabatowe, przykładowy koszt, strony zbiorcze | 🔵 zaplanowana — najpierw osobna analiza (lista pytań w dokumencie fazy) |
 | 9 | [faza-9-wydajnosc.md](faza-9-wydajnosc.md) | pomiar i pamięć podręczna sekcji ofertowych (popularność liczona z góry, cache wyników bloków) | 🔵 zaplanowana |
