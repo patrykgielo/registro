@@ -1,6 +1,6 @@
 ---
 name: test
-description: Run Pint + PHPUnit tests in Docker. Reports results and identifies new failures vs pre-existing.
+description: Run Pint + PHPUnit tests in Docker. Reports results and treats every failure as a regression.
 argument-hint: "[optional --filter pattern]"
 disable-model-invocation: true
 allowed-tools: Bash, Read
@@ -23,7 +23,7 @@ If MISSING — **STOP**. Create `.env.testing` with `DB_CONNECTION=sqlite` and `
 docker compose exec -T app ./vendor/bin/pint --test
 ```
 
-Report: pass/fail. Known issue: `HasGroupedSettingsTraitTest` has pre-existing style issue.
+Report: pass/fail.
 
 ## Step 3: PHPUnit
 
@@ -33,20 +33,10 @@ docker compose exec -T app php artisan test $ARGUMENTS
 
 ## Step 4: Analyze Results
 
-**Pre-existing failures (3, do NOT try to fix)** — verified 2026-08-08 against
-`docker compose exec -T app php artisan test` (`3 failed, 5 skipped, 1051 passed`):
-- `customer can cancel pending payment order` — CustomerOrdersTest
-- `cancel sets cancelled at timestamp` — CustomerOrdersTest
-- `booking wizard has 4 steps without vehicles` — TenantFeatureTest
+**Pre-existing failures: none.** Verified 2026-12-29: `test.yml` is green on the full suite
+(MySQL), and the tests that used to be listed here pass locally on SQLite.
 
-Root cause of these three is **not** diagnosed — do not assume it, check.
-
-This list drifts. It previously claimed 7 failures in two completely different
-test files, which would have made anyone comparing against it either chase a
-phantom regression or wave a real one through. **Re-derive it, don't trust it:**
-`php artisan test 2>&1 | grep -E "^  ⨯|Tests:"` — and if the output disagrees
-with the list above, fix the list in the same PR.
-
-Any failure NOT in this list = **new regression**, must fix.
+Any failure = **new regression**, must fix. If a failure really predates your change, prove it on
+a clean `origin/develop` and report it; do not add a list of excused tests.
 
 Report: **"Pint: [pass/fail]. Tests: [X passed, Y failed]. New failures: [list or none]."**

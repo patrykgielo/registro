@@ -213,27 +213,20 @@ if [ -z "$SUMMARY" ]; then
 fi
 
 if [ "$TEST_RC" -ne 0 ]; then
-    # Failing tests are the lines that carry the FAILED marker. A known-failure
-    # name only excuses a FAILED line -- it used to match ANY line mentioning the
-    # name, including PASS lines and the file list, which masked real failures.
-    # Pre-existing failures dating from 2026-03 (#31). Not re-verified against
-    # develop when this was hardened: if they pass today, delete the list.
-    KNOWN_RE='(BookingServiceArea|BookingConfirmation|TenantFeature)'
+    # Failing tests are the lines that carry the FAILED marker. There is no list of
+    # excused failures: the 2026-03 one was deleted on 2026-12-29, when all of its
+    # tests passed. Every failure blocks.
     FAILING=$(printf '%s\n' "$CLEAN" | grep -E '(^|[[:space:]])(FAILED|⨯)[[:space:]]' || true)
     if [ -z "$FAILING" ]; then
         echo "BLOCKED: the suite exited $TEST_RC but no failing test was identified ('$SUMMARY'). NOT counted as a pass." >&2
         printf '%s\n' "$CLEAN" | tail -20 >&2
         exit 2
     fi
-    NEW=$(printf '%s\n' "$FAILING" | grep -Ev "$KNOWN_RE" || true)
-    if [ -n "$NEW" ]; then
-        echo "BLOCKED: New test failures detected ($SUMMARY)." >&2
-        printf '%s\n' "$NEW" >&2
-        echo "" >&2
-        echo "Fix new test failures before completing." >&2
-        exit 2
-    fi
-    echo "Tests: only known pre-existing failures, $SCOPE ($SUMMARY)" >&2
+    echo "BLOCKED: New test failures detected ($SUMMARY)." >&2
+    printf '%s\n' "$FAILING" >&2
+    echo "" >&2
+    echo "Fix new test failures before completing." >&2
+    exit 2
 else
     # Name the scope: a pass of the fast scope is not a pass of the group it left out.
     echo "Tests: OK, $SCOPE ($SUMMARY)" >&2

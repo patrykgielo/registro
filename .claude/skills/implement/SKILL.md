@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement a feature/fix following mandatory Registro process with agent-first, docs-after gates.
+description: Implement a feature/fix through the gated Registro process (branch, tests, code, docs).
 argument-hint: <task description>
 allowed-tools: Agent, Read, Grep, Glob, Edit, Write, Bash
 effort: high
@@ -8,8 +8,7 @@ effort: high
 
 # /implement — Gated Workflow
 
-You have been invoked via `/implement`. This is a **MANDATORY GATED WORKFLOW**.
-Follow every step in sequence. Do not skip any step. Do not combine steps.
+Work through the gates in order.
 
 **Task:** $ARGUMENTS
 
@@ -25,21 +24,17 @@ Follow every step in sequence. Do not skip any step. Do not combine steps.
 - **Filament v4**: `Schema $schema` not `Form $form`, `Filament\Actions` not `Tables\Actions`
 - **Tests**: run in Docker only (PHP 8.3), `.env.testing` must exist or tests wipe dev MySQL
 - **Spatie roles**: always `Role::firstOrCreate()` before `assignRole()` — fresh DB has no roles
-- **Pre-existing failures**: 5 tests fail (BookingServiceArea + TenantFeature) — don't try to fix
+- **Pre-existing test failures**: none; every failure is a regression (`/test` skill)
 
 ## GATE 1: Rules Check
 
-Read `.claude/rules/_INDEX.md`. Identify which TIER 1 and TIER 2 rules apply.
-
-State: **"Rules loaded: [list applicable rules]"**
-
-Do NOT proceed until you have stated this.
+`_INDEX.md` is already loaded. Open the TIER 2 rules whose `paths` match the files you will change.
 
 ---
 
-## GATE 2: Agent Analysis (MANDATORY)
+## GATE 2: Analysis
 
-Launch the appropriate agent to analyze the task:
+Analyse the task before writing code. Delegate when the work is large, spans layers or can run in parallel; do a contained change yourself. Brief the agent once, precisely, and do not redo its work:
 
 | Task type | Agent |
 |-----------|-------|
@@ -48,15 +43,13 @@ Launch the appropriate agent to analyze the task:
 | Security concern | `agent-security-audit-specialist` |
 | Unknown scope | `Explore` first, then specialist |
 
-Wait for the agent's report. Do NOT write code until you have it.
-
-State: **"Agent report received. Key findings: [summary]"**
+If you delegated, wait for the report before writing code in the same files.
 
 ---
 
 ## GATE 3: Branch Verification
 
-Run `git branch --show-current`. If on `develop` or `main`, create a feature branch first.
+Run `git branch --show-current`. If on `develop`, `staging` or `main`, create a feature branch first.
 
 State: **"Branch: [branch name]"**
 
@@ -64,7 +57,7 @@ State: **"Branch: [branch name]"**
 
 ## GATE 4: Implementation
 
-Now implement based on the agent's analysis. Follow all rules from Gate 1.
+Now implement based on the analysis from Gate 2. Follow all rules from Gate 1.
 
 ---
 
@@ -73,7 +66,7 @@ Now implement based on the agent's analysis. Follow all rules from Gate 1.
 Run:
 ```bash
 docker compose exec -T app ./vendor/bin/pint --test
-docker compose exec -T app php artisan test
+docker compose exec -T app php artisan test --parallel
 ```
 
 Fix any failures before proceeding.
@@ -84,8 +77,8 @@ State: **"Pint: [pass/fail]. Tests: [X passed, Y failed]"**
 
 ## GATE 5b: Bounded Retry Gate
 
-If Gate 5 failed: do NOT fix inline and do NOT call `code-reviewer` on broken code.
-Re-invoke the SAME building agent from Gate 2/4 with the exact Pint/test failure
+If Gate 5 failed: do NOT call `code-reviewer` on broken code. If you built it, fix it yourself;
+if an agent did, re-invoke the SAME agent with the exact Pint/test failure
 output. Repeat Gate 5 → Gate 5b up to 3 cycles total on the same failure.
 
 - If the failure changes each cycle (real progress) → keep going, up to the cap.
@@ -103,7 +96,7 @@ State: **"Retry cycles used: [N/3]. Final: [ALL GREEN / escalated to user]"**
 Answer EACH question explicitly:
 
 1. **app/docs/features/** — Did you add a feature or change architecture? → Update relevant doc
-2. **app/docs/business/** — **Did anything a CUSTOMER or TENANT experiences change?** A message
+2. **docs/business/** — **Did anything a CUSTOMER or TENANT experiences change?** A message
    they receive (or stop receiving), a page they land on, a step that appears or disappears. If yes,
    the customer-journey page for that flow must say so — **and both language variants** (`.md` and
    `.en.md`) or they drift.

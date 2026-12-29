@@ -297,7 +297,7 @@ Filament wyświetla te przyciski globalnie - na każdym tabie.
 
 - `app/Filament/Traits/HasGroupedSettings.php` - Trait z logiką
 - `app/Filament/Pages/SystemSettings.php` - Implementacja
-- `docs/decisions/ADR-016-per-tab-validation.md` - ADR
+- `docs/archive/decisions/ADR-016-per-tab-validation.md` - ADR
 
 ## FileUpload w Settings Pages (CRITICAL)
 

@@ -205,7 +205,8 @@ grep -rn "rand(\|mt_rand(\|uniqid(" app/ | grep -v "Str::random"
 
 **Registro-Specific Risks:**
 - ✅ Good: CSRF protection via `web` middleware
-- 🔴 Critical: No rate limiting on authentication routes
+- ✅ Good: `POST /login`, password email, reset and confirm are throttled in `routes/web.php`
+- 🔴 Critical: No rate limiting on registration `POST /customer/register`
 - 🔴 Critical: No rate limiting on booking endpoint `/appointments`
 - ⚠️ Warning: Race condition possible in appointment slot booking
 
@@ -257,8 +258,8 @@ docker scout cves registro-app:latest
 ```
 
 **Registro-Specific Status:**
-- ✅ Good: Laravel 12.32.5 (current)
-- ✅ Good: PHP 8.2.29
+- Check the installed Laravel version in `composer.lock`
+- Check the PHP version in `Dockerfile.base` (8.3)
 - ⚠️ Warning: Run `composer audit` regularly
 - ⚠️ Warning: GitGuardian checks only new commits, not existing code
 
@@ -288,7 +289,7 @@ grep "SESSION_LIFETIME" .env.example
 **Registro-Specific Risks:**
 - ✅ Good: Bcrypt hashing (12 rounds)
 - 🔴 Critical: No 2FA for admin accounts
-- 🔴 Critical: No rate limiting on login endpoint
+- ✅ Good: login throttled twice (`ThrottlesLogins` + route `throttle:5,1,login`)
 - ⚠️ Warning: `SESSION_LIFETIME=120` (2 hours) too long for admins
 - ⚠️ Warning: No password complexity requirements
 
@@ -665,7 +666,6 @@ grep -rn "protected \$fillable = \['\*'\]" app/Models/
 // app/Models/User.php (CURRENT STATE)
 protected $fillable = [
     'first_name', 'last_name', 'email', 'phone',
-    'is_admin', // 🔴 CRITICAL: Admin flag
     'deletion_token', // 🔴 CRITICAL: System token
     'pending_email_token', // 🔴 CRITICAL: Email change token
     'pending_email', // 🔴 CRITICAL: Email change
@@ -766,7 +766,10 @@ grep "Route::post\|Route::put\|Route::delete" routes/web.php | grep -v "throttle
 **Registro Finding**:
 ```php
 // routes/web.php (CURRENT STATE)
-Auth::routes(); // 🔴 NO THROTTLE on login!
+// POST /login is throttled (throttle:5,1,login)
+
+Route::post('/customer/register', [RegisterController::class, 'register'])
+    ->middleware(['guest', ResolveTenant::class, CheckRegistrationEnabled::class]); // 🔴 NO THROTTLE!
 
 Route::post('/appointments', [AppointmentController::class, 'store'])
     ->name('appointments.store'); // 🔴 NO THROTTLE on booking!
@@ -774,9 +777,9 @@ Route::post('/appointments', [AppointmentController::class, 'store'])
 
 **Fix**:
 ```php
-Route::middleware(['throttle:5,1'])->group(function () {
-    Auth::routes();
-});
+// Never Auth::routes(): it brings back /register, removed on purpose (routes/web.php)
+Route::post('/customer/register', [RegisterController::class, 'register'])
+    ->middleware(['guest', ResolveTenant::class, CheckRegistrationEnabled::class, 'throttle:5,1,register']);
 
 Route::middleware(['auth', 'throttle:10,1'])->group(function () {
     Route::post('/appointments', [AppointmentController::class, 'store']);
@@ -1120,10 +1123,9 @@ class AppointmentPolicy
 }
 
 // 3. Register policy
-// app/Providers/AuthServiceProvider.php
-protected $policies = [
-    Appointment::class => AppointmentPolicy::class,
-];
+// Laravel 12 auto-discovers app/Policies/AppointmentPolicy.php by name.
+// Otherwise, in AppServiceProvider::boot():
+Gate::policy(Appointment::class, AppointmentPolicy::class);
 
 // 4. Use in Filament Resource
 // app/Filament/Resources/AppointmentResource.php
@@ -1276,7 +1278,6 @@ add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsaf
 // ❌ VULNERABLE
 protected $fillable = [
     'first_name', 'last_name', 'email', 'phone',
-    'is_admin', // CRITICAL: Admin flag
     'deletion_token', // CRITICAL: System token
     'pending_email_token', 'pending_email',
     '*_consent_ip', '*_consent_at', // System fields
@@ -1674,7 +1675,7 @@ Route::post('/payments/create', [PaymentController::class, 'create']);
 ### Critical Findings (Immediate Action Required)
 
 **VULN-001: Missing Rate Limiting** 🔴
-- Location: routes/web.php, Auth::routes()
+- Location: routes/web.php, POST /customer/register, POST /appointments
 - Impact: Brute force attacks, account takeover
 - Effort: 30 minutes
 - Fix: REM-01 (rate limiting template)
@@ -1919,7 +1920,7 @@ public static function canDelete(Model $record): bool
 ### Critical Issues (Immediate Action Required)
 
 1. **VULN-001: Missing Rate Limiting** 🔴
-   - Routes: Auth::routes(), POST /appointments
+   - Routes: POST /customer/register, POST /appointments
    - Risk: Brute force attacks, spam bookings
    - Effort: 30 minutes
 

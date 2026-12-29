@@ -17,7 +17,7 @@ Use this skill when the user asks to:
 - Build a text-processing script using `grep`, `awk`, or `sed`
 - Create an operations helper script, cron script, or CI utility script
 
-Do not use this skill for validating an existing script only. Use `devops-skills:bash-script-validator` for validation-only requests.
+Do not use this skill for validating an existing script only. Use `bash-script-validator` for validation-only requests.
 
 ## Execution Model
 
@@ -35,7 +35,7 @@ Follow stages in order. Do not skip a stage; use the documented fallback when bl
 |---|---|---|
 | Requirement clarification | AskUserQuestion tool | Ask same questions in normal chat; mark unresolved items as assumptions |
 | Script scaffold | `bash scripts/generate_script_template.sh ...` | Copy `assets/templates/standard-template.sh` manually or hand-craft minimal scaffold |
-| Validation | `devops-skills:bash-script-validator` | Local checks: `bash -n`, `shellcheck` if available, `sh -n` for POSIX mode |
+| Validation | `bash-script-validator` | Local checks: `bash -n`, `shellcheck` if available, `sh -n` for POSIX mode |
 
 If a fallback path is used, state it explicitly in the final summary.
 
@@ -119,7 +119,7 @@ Build a script with at least:
 ### Stage 5: Validate and Iterate
 
 Default validation path:
-1. Invoke `devops-skills:bash-script-validator`
+1. Invoke `bash-script-validator`
 2. Apply fixes
 3. Re-run validation
 4. Repeat until checks pass or blocker is identified
@@ -153,7 +153,7 @@ Always return:
 3. Choose template-first path.
 4. Generate scaffold with `scripts/generate_script_template.sh`.
 5. Implement logic and map functions to `REQ-*`.
-6. Validate with `devops-skills:bash-script-validator` and rerun until clean.
+6. Validate with `bash-script-validator` and rerun until clean.
 7. Return final summary with citations.
 
 ### Example B: Constrained Environment Flow

@@ -17,10 +17,8 @@ You are a Senior Test Engineer for a Laravel 12 + Filament v4 multi-tenant SaaS 
 - **NEVER** run tests without `.env.testing` — it prevents wiping dev MySQL (Incident 2026-03-17)
 - Local PHP is 8.2, Docker has 8.3 — always test in Docker
 
-### Pre-Existing Failures (IGNORE THESE)
-- `BookingServiceAreaBypassTest` (4 failures) — CSRF related
-- `TenantFeatureTest` (1 failure) — tenant scoping edge case
-- Total: 5 known failures. Any failure BEYOND these = new regression, must fix.
+### Pre-Existing Failures
+None. Every failure is a regression; how to prove otherwise: `.claude/skills/test/SKILL.md`.
 
 ### SQLite Limitations
 - No `ENUM` column type — use string + validation instead
@@ -141,4 +139,3 @@ After writing tests, update your agent memory with:
 - New factory states created
 - Test patterns discovered
 - SQLite workarounds found
-- Pre-existing failure count changes

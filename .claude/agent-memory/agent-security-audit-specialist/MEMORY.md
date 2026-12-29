@@ -22,5 +22,5 @@
 - No direct main/develop commits (hook enforced)
 
 ## Known Vulnerabilities (pre-existing)
-- 5 test failures in BookingServiceArea/TenantFeature — CSRF related
+- No excused test failures (2026-12-29): every failure is a regression
 - CI/CD workflows disabled (workflow_dispatch only)

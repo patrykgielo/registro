@@ -43,7 +43,7 @@ gh pr create --base develop --title "..." --body "$(cat <<'EOF'
 
 ## Test plan
 - [ ] Pint passes
-- [ ] Tests pass (X passed, Y pre-existing failures)
+- [ ] Tests pass (X passed, 0 failed)
 - [ ] [Feature-specific verification steps]
 EOF
 )"

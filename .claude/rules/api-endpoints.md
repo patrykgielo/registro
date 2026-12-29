@@ -10,11 +10,13 @@ paths:
 
 ### Authentication
 - All API endpoints MUST use authentication middleware
-- Exception: Public endpoints (health check, status)
+- Exception: public endpoints. Today's `routes/api.php` has only these; each still needs tenant
+  resolution and a throttle
+- Sanctum is not installed: the first endpoint that needs a token needs that decision first
 
 ```php
-Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function () {
-    Route::apiResource('appointments', AppointmentController::class);
+Route::middleware([ResolveTenant::class, RequireTenant::class, 'throttle:10,1,service-area-validate'])->group(function () {
+    Route::post('/service-area/validate', [ServiceAreaController::class, 'validateLocation']);
 });
 ```
 
@@ -94,12 +96,12 @@ return response()->json([
 
 ## CORS Configuration
 
-Check `config/cors.php`:
+There is no `config/cors.php`, so the framework defaults apply. If you publish it:
 - Never use `'*'` for `allowed_origins` in production
 - Specify exact domains
 
 ## Documentation
 
-- Document all endpoints in `docs/api/`
+- Document all endpoints in `app/docs/`
 - Include request/response examples
 - Specify authentication requirements

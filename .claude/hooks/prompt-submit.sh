@@ -1,5 +1,5 @@
 #!/bin/bash
-# UserPromptSubmit Hook - Inject agent-first reminder on implementation tasks
+# UserPromptSubmit Hook - Inject process reminder on implementation tasks
 #
 # Fires before Claude processes ANY user prompt. When the prompt looks like
 # an implementation task, it injects a mandatory process reminder that Claude
@@ -67,13 +67,13 @@ fi
 if echo "$PROMPT" | grep -qiE '(implement|create|add|build|fix|refactor|write|make|develop|zrob|zaimplementuj|dodaj|napraw|stworz|popraw|napisz|przygotuj|wdróż|plan:|krok|phase|faz)'; then
     cat << 'REMINDER'
 
-## MANDATORY PROCESS — HOOKS ENFORCE THIS
+## MANDATORY PROCESS — hooks enforce the branch and docs steps
 
 Before writing ANY code:
-1. **AGENT FIRST** — `laravel-senior-architect` (PHP) or `frontend-ui-architect` (UI) or `Explore` (research)
-2. **Branch check** — must be on `feature/*` (not develop/main)
+1. **Delegate when it pays** — large or independent work goes to `laravel-senior-architect` (PHP) or `frontend-ui-architect` (UI); do small changes yourself (`agent-usage.md`)
+2. **Branch check** — must be on `feature/*` (not develop/staging/main)
 3. **After implementation** — update `app/docs/`, `.claude/rules/`, `memory/` (Stop hook will block you if you skip this)
-4. **Tests** — `./vendor/bin/pint --test && php artisan test`
+4. **Pint + tests** — in Docker only: the commands under Quick Commands in CLAUDE.md
 
 Stop hook counts modified files. If 5+ source files changed with 0 docs/rules updates, you CANNOT finish.
 

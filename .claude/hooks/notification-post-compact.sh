@@ -28,9 +28,9 @@ cat << 'RULES'
 
 Rules may have been lost in compaction. These are NON-NEGOTIABLE:
 
-1. **AGENT FIRST** — NEVER start implementing without an agent (laravel-senior-architect, frontend-ui-architect, Explore)
+1. **DELEGATE WHEN IT PAYS** — large or independent work goes to an agent; do small changes yourself (`agent-usage.md`)
 2. **DOCS AFTER** — ALWAYS update app/docs/ and .claude/rules/ after implementation (Stop hook enforces this)
-3. **BRANCH** — NEVER commit to develop/main directly (PreToolUse hook blocks this)
+3. **BRANCH** — NEVER commit to develop/staging/main directly (PreToolUse hook blocks this)
 4. **FILESYSTEM_DISK=public** — NEVER use local
 5. **User model** — first_name/last_name (no `name` column)
 6. **Filament v4** — `Schema` not `Form`, `Filament\Actions` not `Filament\Tables\Actions`

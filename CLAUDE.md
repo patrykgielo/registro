@@ -1,12 +1,12 @@
 # CLAUDE.md - Registro Project
 
-## MANDATORY PROCESS (enforced by hooks)
+## PROCESS
 
-**EVERY implementation task — hooks WILL block you if you skip:**
+For implementation tasks (the hooks enforce 2 and 4; 1 and 3 are on you):
 
-1. **AGENT FIRST** — `laravel-senior-architect` (PHP) or `frontend-ui-architect` (UI) before ANY code
-2. **feature/* branch ONLY** — PreToolUse hook blocks commits to develop/main
-3. **Pint + tests** — before commit: `./vendor/bin/pint --test && php artisan test`
+1. **Delegate when it pays** — `laravel-senior-architect` (PHP) or `frontend-ui-architect` (UI) for large or independent work; do small changes yourself (`agent-usage.md`)
+2. **feature/* branch ONLY** — PreToolUse hook blocks commits to develop/staging/main
+3. **Pint + tests** — before commit, in Docker: the commands under Quick Commands
 4. **Docs/rules AFTER** — Stop hook blocks completion if 5+ source files changed with 0 docs/rules updates
 
 **Use `/implement <task>` for guided workflow with mandatory gates.**
@@ -15,7 +15,7 @@
 
 ## Rules System
 
-**BEFORE starting ANY work:** Read `.claude/rules/_INDEX.md` (TIER map + `paths` triggers).
+`.claude/rules/_INDEX.md` (loaded every session) maps each rule file to its `paths` triggers.
 Hooks that enforce this: `.claude/settings.json` (committed; on Windows they forward into WSL — see `claude-code-config.md`).
 
 **Self-Learning Rules:**
@@ -92,7 +92,7 @@ Nie wstawiaj tam **identyfikatorów ani linków do ClickUpa** — to tracker wew
 
 - **Mały fix, jeden-kilka plików** (typo, drobna poprawka, jeden bug) → `/ship` — builder → bounded retry (max 3 cykle) → code-reviewer, bez pełnego 7-gate procesu.
 - **Nowy feature / zmiana architektury / 5+ plików** → `/implement` — pełny gated proces, dokumentacja obowiązkowa (Stop hook i tak to wymusi).
-- **Duże, wieloobszarowe zadanie** (audyt bezpieczeństwa całego API, redesign wielu ekranów) → Agent Team, 3-5 teammates — patrz `docs/guides/agent-teams.md`.
+- **Duże, wieloobszarowe zadanie** (audyt bezpieczeństwa całego API, redesign wielu ekranów) → Agent Team, max 3 teammates — patrz `docs/guides/agent-teams.md`.
 - **Dziesiątki niezależnych, równoległych sprawdzeń** (audyt N endpointów, deep research, przegląd wielu plików tym samym wzorcem) → Workflow tool.
 - Nie odpalaj Workflow ani Agent Team na drobną poprawkę — to overkill i marnowanie tokenów na coś, co `/ship` załatwia w minutę.
 
@@ -133,7 +133,7 @@ docker compose exec -T app php artisan test --parallel
 
 ## REMINDER (bottom anchor — do not remove)
 
-- **AGENT FIRST** before any code
+- **Delegate** large or independent work; do small changes yourself
 - **DOCS/RULES AFTER** every implementation (Stop hook blocks you otherwise)
 - **FILESYSTEM_DISK=public** always (never local)
 - **User model:** first_name/last_name (no `name` column)

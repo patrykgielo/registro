@@ -26,7 +26,7 @@ shipped here once, and the fastest review is checking whether this change repeat
 
 ### Docker Compose Services (8)
 - **app** — PHP 8.3 FPM (Laravel)
-- **nginx** — Reverse proxy (ports 8443→443, 8080→80)
+- **nginx** — Reverse proxy (ports 8444→443, 8081→80 locally)
 - **mysql** — MySQL 8.0
 - **redis** — Redis 7.2 (queues, cache, sessions)
 - **horizon** — Queue worker (Laravel Horizon) — MUST be the only queue consumer;
@@ -45,21 +45,17 @@ image is built by CI and pulled from GHCR.
 - **UAT — live:** `srv1342834.hstgr.cloud`, app domain `registrolabs.com`, one tenant.
   Legacy shared stack + `scripts/server/apply.sh`, edge nginx, Let's Encrypt multi-SAN.
 - **PreProd:** `registroapps.com` — machine **not bought**, nothing ever run from it.
-- All CI/CD workflows are `workflow_dispatch` (manual). Deploys go over SSH, not Actions.
+- `test.yml` runs on PRs into `develop`; every other workflow is `workflow_dispatch` only.
 
-### CI/CD Workflows (all disabled)
-- `.github/workflows/test.yml`
-- `.github/workflows/deploy-production.yml`
-- `.github/workflows/fix-styling.yml`
-- `.github/workflows/changelog.yml`
-- `.github/workflows/cleanup-cache.yml`
+### CI/CD Workflows
+List `.github/workflows/` and read each `on:` block; do not rely on a copied list.
 
 ## CRITICAL RULES
 
 ### NEVER do these:
 - `migrate:fresh`, `migrate:reset`, `migrate:refresh`, `db:wipe` — in ANY environment (hook blocks)
 - Commit `.env`, `.env.production`, `.env.staging` — in `.gitignore`
-- Run seeders in CI/CD pipeline — seeders overwrite admin-edited data
+- Run bare `db:seed` in deploy scripts — `DatabaseSeeder` overwrites admin-edited data (scoped `--class=` seeders run at first install only, `deploy-init.sh`: `SettingSeeder` and `EmailTemplateSeeder` overwrite admin edits too)
 - Use `getong/mariadb-action` in GitHub Actions — abandoned, incompatible (Incident 2026-02-15)
 - SSH as root for application operations — use `deploy` user
 
@@ -99,7 +95,7 @@ production tags (PreProd, once bought). `hotfix/*` is the emergency escape hatch
 `main`. Full model: `.claude/rules/git-workflow.md`. `release/*` (old two-tier naming) is
 superseded by the now-permanent `staging` branch — do not expect to see it used going forward.
 
-All workflows are `workflow_dispatch` only — nothing deploys automatically from a push, PR merge,
+Apart from `test.yml` on PRs, workflows are `workflow_dispatch` only — nothing deploys automatically from a push, PR merge,
 or tag push. UAT is updated by dispatching `deploy-production.yml`, which SSHes and runs
 `deploy.sh`. Check `on:` before believing any workflow claims otherwise.
 

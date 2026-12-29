@@ -19,9 +19,9 @@ paths:
 
 @php
 $classes = match($variant) {
-    'primary' => 'bg-blue-500 text-white',
-    'secondary' => 'bg-gray-100 text-gray-900',
-    default => 'bg-blue-500 text-white',
+    'primary' => 'bg-brand text-text-inverse',
+    'secondary' => 'bg-surface-raised text-text-primary',
+    default => 'bg-brand text-text-inverse',
 };
 @endphp
 
@@ -51,8 +51,8 @@ Always support Livewire directives:
 
 ## Design Tokens
 
-Reference design tokens from `design-system.json` or Tailwind config:
-- Colors: Use semantic names (`primary`, `secondary`, `error`)
+Reference semantic tokens from `resources/css/design-tokens.css` (`design-system.json` is legacy):
+- Colors: `text-text-primary`, `bg-surface`, `bg-brand`, `border-border`
 - Spacing: Use Tailwind spacing scale
 - Typography: Use configured font families
 

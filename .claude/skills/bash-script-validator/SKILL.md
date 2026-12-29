@@ -10,7 +10,7 @@ description: Validate, lint, audit, or fix bash/shell/.sh scripts via ShellCheck
 This skill validates Bash and POSIX shell scripts with layered checks:
 
 1. Syntax validation (`bash -n` or `sh -n`)
-2. ShellCheck static analysis (system binary or wrapper fallback)
+2. ShellCheck static analysis (system binary, or the Docker image from `NOTE-registro.md`)
 3. Custom security, portability, and optimization checks
 
 Use the default flow below, then branch to fallbacks only when the environment is constrained.
@@ -39,7 +39,7 @@ Use this skill when the request includes script quality, linting, syntax checkin
 Run commands from this skill directory:
 
 ```bash
-cd devops-skills-plugin/skills/bash-script-validator
+cd .claude/skills/bash-script-validator
 ```
 
 ### Step 1: Preflight
@@ -51,15 +51,10 @@ cd devops-skills-plugin/skills/bash-script-validator
 ### Step 2: Run Baseline Validation (Default Path)
 
 ```bash
-bash scripts/validate.sh <script-path>
-```
-
-For deterministic stage behavior, set the ShellCheck provider explicitly:
-
-```bash
-# Modes: auto (default), system, wrapper, disabled
 VALIDATOR_SHELLCHECK_MODE=system bash scripts/validate.sh <script-path>
 ```
+
+Always set the mode: the default `auto` falls back to a wrapper that installs packages, which this project forbids (`NOTE-registro.md`).
 
 Record:
 
@@ -94,7 +89,7 @@ If the request includes patching files and write access is available, apply fixe
 After each batch of edits, rerun the validator:
 
 ```bash
-bash scripts/validate.sh <script-path>
+VALIDATOR_SHELLCHECK_MODE=system bash scripts/validate.sh <script-path>
 ```
 
 Rerun loop rules:
@@ -110,7 +105,7 @@ Use these branches only when the default flow cannot run as-is.
 
 | Constraint | Fallback action | Reporting requirement |
 | --- | --- | --- |
-| `shellcheck` missing, wrapper available | Let `scripts/validate.sh` use `scripts/shellcheck_wrapper.sh --cache` automatically | State that wrapper mode was used |
+| `shellcheck` missing | Do not use the wrapper: it installs packages (see `NOTE-registro.md`). Run `VALIDATOR_SHELLCHECK_MODE=disabled bash scripts/validate.sh <script-path>`, then, from the repo root, the ShellCheck Docker image from `NOTE-registro.md` | State that ShellCheck ran from the Docker image |
 | `shellcheck` and wrapper unavailable | Run syntax + custom checks only (validator does this) | Explicitly call out reduced coverage and missing ShellCheck analysis |
 | Python unavailable for wrapper | Skip wrapper path, keep syntax + custom checks | State why ShellCheck could not run |
 | Target file is read-only | Provide precise patch suggestions without editing | Mark response as "advisory only" |
@@ -202,7 +197,7 @@ Expected behavior: syntax + custom checks still run. Report reduced coverage and
 ### Scripts
 
 - `scripts/validate.sh`: primary validator entrypoint
-- `scripts/shellcheck_wrapper.sh`: optional ShellCheck fallback using a cached Python virtual environment
+- `scripts/shellcheck_wrapper.sh`: do not run in this project (installs packages, see `NOTE-registro.md`)
 
 ### Detection and Ordering
 
@@ -233,14 +228,3 @@ Load only what is needed:
 - `docs/awk-reference.md`
 - `docs/sed-reference.md`
 - `docs/regex-reference.md`
-
-## Done Criteria
-
-This skill update is complete when all are true:
-
-1. Trigger guidance is explicit (positive and non-trigger examples).
-2. Default workflow is deterministic and ordered.
-3. Fallback behavior is explicit for missing tooling and constrained environments.
-4. Fix explanations include subsection-level citations.
-5. Post-fix rerun policy is mandatory and reported with exit codes.
-6. Documentation supports both fully automated and constrained execution paths.
