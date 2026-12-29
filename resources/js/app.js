@@ -1,6 +1,7 @@
 import './bootstrap';
 import './booking-wizard';
 import './product-tabs';
+import './sticky-follow';
 import { revenueChart } from './charts/revenue-chart.js';
 import { inquiryForm } from './inquiry-form.js';
 import { contactDock } from './contact-dock.js';

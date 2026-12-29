@@ -153,7 +153,7 @@
                                                 {{ $item->quantity }}
                                             </td>
                                             <td class="py-3.5 px-1 text-right text-text-secondary tabular-nums">
-                                                {{ number_format($item->unit_price, 2, ',', ' ') }}&nbsp;{{ __('common.currency') }}
+                                                {{ \App\Support\Storefront\RentalLinePrice::rate($item) }}
                                             </td>
                                             <td class="py-3.5 px-1 text-right font-semibold text-text-primary tabular-nums">
                                                 {{ number_format($item->total_price, 2, ',', ' ') }}&nbsp;{{ __('common.currency') }}
@@ -199,7 +199,7 @@
                                         </div>
                                         <div class="flex items-center gap-1">
                                             <dt class="text-text-muted">{{ __('orders.show.price_colon') }}</dt>
-                                            <dd class="tabular-nums">{{ number_format($item->unit_price, 2, ',', ' ') }}&nbsp;{{ __('common.currency_per_piece') }}</dd>
+                                            <dd class="tabular-nums">{{ \App\Support\Storefront\RentalLinePrice::rate($item) }}</dd>
                                         </div>
                                     </dl>
                                 </article>

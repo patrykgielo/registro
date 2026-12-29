@@ -32,12 +32,12 @@ class RentalExtensionController extends Controller
         abort_unless(in_array($order->status, ['paid', 'confirmed', 'in_progress'], true), 422);
 
         $request->validate([
-            'new_end_date' => ['required', 'date', 'after:'.$orderItem->end_date->toDateString(), 'before:'.now()->addYears(2)->toDateString()],
+            'new_end_date' => $this->newEndDateRules($orderItem),
         ]);
 
         $requestedEndDate = Carbon::parse($request->input('new_end_date'))->startOfDay();
 
-        $additionalDays = (int) $orderItem->end_date->diffInDays($requestedEndDate);
+        $additionalDays = $this->extensionService->additionalDays($orderItem, $requestedEndDate);
         // Faza 4 krok 4.5 follow-up (kontrakt-dostepnosci.md) — this endpoint was the
         // THIRD caller of checkAvailabilityForExtension(), missed when the other two
         // (RentalExtensionService::requestExtension()/approve()) were wired. Without
@@ -73,7 +73,7 @@ class RentalExtensionController extends Controller
         abort_unless(in_array($order->status, ['paid', 'confirmed', 'in_progress'], true), 422);
 
         $validated = $request->validate([
-            'new_end_date' => ['required', 'date', 'after:'.$orderItem->end_date->toDateString(), 'before:'.now()->addYears(2)->toDateString()],
+            'new_end_date' => $this->newEndDateRules($orderItem),
             'customer_notes' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -91,5 +91,21 @@ class RentalExtensionController extends Controller
         } catch (RentalUnavailableException $e) {
             return back()->withErrors(['new_end_date' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * A plain calendar day: a time of day or a time zone offset would change the number of days charged.
+     *
+     * @return list<string>
+     */
+    private function newEndDateRules(OrderItem $orderItem): array
+    {
+        return [
+            'bail',
+            'required',
+            'date_format:Y-m-d',
+            'after:'.$orderItem->end_date->toDateString(),
+            'before:'.now()->addYears(2)->toDateString(),
+        ];
     }
 }

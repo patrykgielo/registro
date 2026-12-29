@@ -653,9 +653,9 @@ class CartService
             foreach ($items as $item) {
                 $perUnitTotalPrice = round(((float) $item->total_price) / $item->quantity, 2);
                 // Only `total` is re-scoped to one unit; `unit`/`unit_price` are per-unit
-                // already, so they carry over verbatim. Nothing reads price_snapshot today
-                // (grepped app/ and resources/) — a future reader must not assume `total`
-                // still means "whole cart line", because since this step it means one unit.
+                // already, so they carry over verbatim. RentalLinePrice reads `unit` (cart,
+                // order page, panel) to tell a weekly unit_price from a daily one. Nothing
+                // reads `total`, which since this step means one unit, not the whole cart line.
                 $perUnitSnapshot = array_merge($item->price_snapshot ?? [], ['total' => $perUnitTotalPrice]);
 
                 for ($unit = 0; $unit < $item->quantity; $unit++) {

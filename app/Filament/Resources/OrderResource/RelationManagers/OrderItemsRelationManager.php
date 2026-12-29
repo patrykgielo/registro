@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\OrderResource\RelationManagers;
 
+use App\Models\OrderItem;
+use App\Support\Storefront\RentalLinePrice;
 use App\Support\Terminology;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -62,8 +64,8 @@ class OrderItemsRelationManager extends RelationManager
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('unit_price')
-                    ->label('Cena/dzień')
-                    ->money('PLN')
+                    ->label('Cena jedn.')
+                    ->formatStateUsing(fn (OrderItem $record): string => RentalLinePrice::rate($record))
                     ->alignEnd(),
 
                 Tables\Columns\TextColumn::make('total_price')

@@ -186,6 +186,9 @@ return [
     */
 
     'custom' => [
+        'new_end_date' => [
+            'date_format' => 'Enter the end date in the YYYY-MM-DD format.',
+        ],
         'customer_type' => [
             'required' => 'Please choose the customer type.',
             'in' => 'Invalid customer type.',
