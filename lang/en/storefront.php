@@ -122,6 +122,7 @@ return [
         'no_information' => 'No information',
         'date' => ':day :month',
         'date_on' => 'on :date',
+        'date_with_weekday' => ':weekday :date',
         'day_range' => ':from – :to',
         'days' => [
             'monday' => 'Monday',
@@ -173,6 +174,16 @@ return [
             11 => 'November',
             12 => 'December',
         ],
+    ],
+    'branch' => [
+        'yours' => 'Your branch',
+        'hours' => 'Opening hours',
+        'hours_of' => 'Opening hours: :branch',
+        'exceptions' => 'Different hours on some days',
+        'route' => 'Get directions',
+        'route_label' => 'Get directions: :branch, opens in a new tab',
+        'call_label' => 'Call: :phone, :branch',
+        'photo' => 'Branch photo: :branch',
     ],
     'contact_bar' => [
         'label' => 'Contact',

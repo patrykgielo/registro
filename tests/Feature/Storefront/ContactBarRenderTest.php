@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\Page;
 use App\Models\RentalCategory;
 use App\Models\User;
+use App\Support\Storefront\BranchRoute;
 use App\Support\Storefront\ContactBarColours;
 use Carbon\CarbonImmutable;
 use DOMDocument;
@@ -467,9 +468,9 @@ class ContactBarRenderTest extends TestCase
         }
     }
 
-    public function test_a_branch_without_an_address_has_no_directions(): void
+    public function test_a_branch_without_an_address_and_coordinates_has_no_directions(): void
     {
-        $branch = $this->branch(['street' => null, 'building' => null, 'postal_code' => null, 'city' => null]);
+        $branch = $this->branch(['street' => null, 'building' => null, 'postal_code' => null, 'city' => null, 'latitude' => null, 'longitude' => null]);
 
         $dom = $this->dom($this->html());
 
@@ -478,9 +479,19 @@ class ContactBarRenderTest extends TestCase
         $this->assertCount(7, $this->week($dom, $this->hoursOf($dom, $branch)));
     }
 
+    public function test_coordinates_alone_give_the_bar_the_same_directions_as_the_card(): void
+    {
+        $branch = $this->branch(['street' => null, 'building' => null, 'postal_code' => null, 'city' => null, 'latitude' => 50.0614, 'longitude' => 19.9366]);
+
+        $dom = $this->dom($this->html());
+        $link = $this->one($dom, './/a[@target="_blank"]', $this->actionsOf($dom, $branch));
+
+        $this->assertSame(BranchRoute::url($branch->refresh()), $link->getAttribute('href'));
+    }
+
     public function test_a_branch_with_nothing_to_show_prints_no_button(): void
     {
-        $this->branch(['street' => null, 'building' => null, 'postal_code' => null, 'city' => null, 'opening_hours' => null]);
+        $this->branch(['street' => null, 'building' => null, 'postal_code' => null, 'city' => null, 'opening_hours' => null, 'latitude' => null, 'longitude' => null]);
 
         $html = $this->html();
         $dom = $this->dom($html);
@@ -666,7 +677,7 @@ class ContactBarRenderTest extends TestCase
         $dom = $this->dom($html);
         $range = __('storefront.hours.day_range', ['from' => __('storefront.hours.days.monday'), 'to' => __('storefront.hours.days_to.friday')]);
 
-        $card = $this->one($dom, '//article['.$this->hasClass('cms-content-card').']');
+        $card = $this->one($dom, '//article['.$this->hasClass('branch-card').']');
         $this->assertStringContainsString($range, $this->text($card));
         $this->assertStringContainsString('7:00–17:00', $this->text($card));
         $this->assertStringContainsString('W soboty po umówieniu.', $this->text($card));

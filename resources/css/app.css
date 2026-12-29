@@ -21,6 +21,9 @@
 /* Contact bar and its hours panel (x-nav.contact-bar, x-nav.contact-panel) */
 @import './contact-bar.css';
 
+/* Branch cards of the content grid and the list of date exceptions */
+@import './branch-card.css';
+
 /* Source scanning for Tailwind class detection */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.php';
 @source '../**/*.blade.php';

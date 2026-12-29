@@ -140,6 +140,7 @@ final readonly class ContactChrome
         [$phone, $phoneHref] = self::phone([$location->phone, $primary?->phone, $companyPhone]);
         $hours = BranchHours::for($location);
         $address = $location->formattedAddress() ?: null;
+        $routeUrl = BranchRoute::url($location);
         $lines = array_values(array_filter([
             trim($location->street.' '.$location->building),
             trim($location->postal_code.' '.$location->city),
@@ -150,11 +151,11 @@ final readonly class ContactChrome
             name: (string) CategoryBlockData::text($location->name),
             selected: $selected?->id === $location->id,
             address: $address,
-            routeUrl: $address === null ? null : 'https://www.google.com/maps/dir/?api=1&destination='.rawurlencode($address),
+            routeUrl: $routeUrl,
             phone: $phone,
             phoneHref: $phoneHref,
             hours: $hours,
-            hasPanel: $switcher || $address !== null || $hours->week !== [] || $hours->state !== null
+            hasPanel: $switcher || $routeUrl !== null || $hours->week !== [] || $hours->state !== null
                 || $hours->soon !== [] || $hours->note !== null,
             addressLines: $lines,
         );

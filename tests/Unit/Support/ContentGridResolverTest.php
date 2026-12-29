@@ -145,6 +145,69 @@ class ContentGridResolverTest extends TestCase
         $this->assertEquals($l2->id, $items[2]->id);
     }
 
+    private function tenantFor(Organization $org): void
+    {
+        $this->app['request']->attributes->set('tenant', $org);
+        $this->app->forgetScopedInstances();
+    }
+
+    public function test_all_branches_are_the_active_ones_of_the_tenant_in_panel_order(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        $last = Location::factory()->for($org, 'organization')->create(['name' => 'A', 'sort_order' => 2]);
+        $first = Location::factory()->for($org, 'organization')->create(['name' => 'Z', 'sort_order' => 1]);
+        Location::factory()->for($org, 'organization')->inactive()->create();
+        Location::factory()->for(Organization::factory()->equipmentRental()->create(), 'organization')->create();
+        $this->tenantFor($org);
+
+        // The stored hand picks are ignored.
+        $items = ContentGridResolver::resolve('locations', ['locations_scope' => 'all', 'content_items' => [$last->id]]);
+
+        $this->assertSame([$first->id, $last->id], $items->pluck('id')->all());
+    }
+
+    public function test_all_branches_stop_at_the_item_limit(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        Location::factory()->for($org, 'organization')->count(ContentGridResolver::MAX_ITEMS + 1)
+            ->sequence(fn ($sequence): array => ['name' => "Oddział {$sequence->index}", 'slug' => "oddzial-{$sequence->index}"])
+            ->create();
+        $this->tenantFor($org);
+
+        $this->assertCount(ContentGridResolver::MAX_ITEMS, ContentGridResolver::resolve('locations', ['locations_scope' => 'all']));
+    }
+
+    public function test_all_branches_without_a_tenant_are_none(): void
+    {
+        Location::factory()->create();
+
+        $this->assertTrue(ContentGridResolver::resolve('locations', ['locations_scope' => 'all'])->isEmpty());
+    }
+
+    public function test_a_missing_or_unknown_scope_means_the_hand_picked_list(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        $picked = Location::factory()->for($org, 'organization')->create();
+        Location::factory()->for($org, 'organization')->create();
+        $this->tenantFor($org);
+
+        foreach ([[], ['locations_scope' => 'manual'], ['locations_scope' => 'ALL'], ['locations_scope' => true], ['locations_scope' => ['all']]] as $scope) {
+            $items = ContentGridResolver::resolve('locations', $scope + ['content_items' => [$picked->id]]);
+
+            $this->assertSame([$picked->id], $items->pluck('id')->all(), json_encode($scope));
+            $this->assertTrue(ContentGridResolver::resolve('locations', $scope)->isEmpty(), json_encode($scope));
+        }
+    }
+
+    public function test_the_scope_means_nothing_for_another_type(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        Location::factory()->for($org, 'organization')->create();
+        $this->tenantFor($org);
+
+        $this->assertTrue(ContentGridResolver::resolve('posts', ['locations_scope' => 'all'])->isEmpty());
+    }
+
     public function test_the_services_type_is_called_produkty_for_a_pure_rental_tenant(): void
     {
         $org = Organization::factory()->equipmentRental()->create();

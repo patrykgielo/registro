@@ -22,7 +22,9 @@ final readonly class ContactDetails
     private const MEMO = 'storefront.contact_details';
 
     /**
-     * @param  array<int, array{label: string, hours: string}>  $hours
+     * @param  array<int, array{label: string, hours: string, short: string, closed: bool}>  $hours
+     * @param  list<array{date: string, reason: ?string, hours: string, closed: bool}>  $upcoming  the branch's next
+     *                                                                                             date exceptions
      */
     public function __construct(
         public ?string $branchName,
@@ -35,6 +37,7 @@ final readonly class ContactDetails
         public ?string $today = null,
         /** The branch's note about its hours. */
         public ?string $note = null,
+        public array $upcoming = [],
     ) {}
 
     /** Null when no source has a phone or an e-mail address. */
@@ -55,6 +58,12 @@ final readonly class ContactDetails
         }
 
         return $memo[$organization->id];
+    }
+
+    /** "mailto:..." with all but "@" encoded: "?" or "&" in an address must not add a subject or a hidden copy. */
+    public static function mailHref(?string $email): ?string
+    {
+        return filled($email) ? 'mailto:'.str_replace('%40', '@', rawurlencode($email)) : null;
     }
 
     /** "tel:..." for the first number of a field, or null when it has none. */
@@ -90,6 +99,7 @@ final readonly class ContactDetails
             hours: $hours->grouped,
             today: $hours->state,
             note: $hours->note,
+            upcoming: $hours->upcoming,
         );
     }
 
@@ -155,9 +165,10 @@ final readonly class ContactDetails
     }
 
     /**
-     * @param  array<int, array{label: string, hours: string}>  $hours
+     * @param  array<int, array{label: string, hours: string, short: string, closed: bool}>  $hours
+     * @param  list<array{date: string, reason: ?string, hours: string, closed: bool}>  $upcoming
      */
-    private static function make(?string $branchName, string $address, mixed $phone, mixed $email, array $hours, ?string $today = null, ?string $note = null): ?self
+    private static function make(?string $branchName, string $address, mixed $phone, mixed $email, array $hours, ?string $today = null, ?string $note = null, array $upcoming = []): ?self
     {
         $phone = CategoryBlockData::text($phone);
         $phoneHref = self::dialHref($phone);
@@ -185,6 +196,7 @@ final readonly class ContactDetails
             hours: $hours,
             today: $today,
             note: $note,
+            upcoming: $upcoming,
         );
     }
 }

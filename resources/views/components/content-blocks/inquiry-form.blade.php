@@ -18,6 +18,7 @@
         $phoneHref = $contact?->phoneHref;
 
         $hours = $contact?->hours ?? [];
+        $upcoming = $contact?->upcoming ?? [];
         $titleLevel = filled($block->heading) ? 'h3' : 'h2';
 
         // The contact dock's "Zapytaj" leads to the first block of the page instead of opening a dialog
@@ -97,13 +98,15 @@
                             </dl>
                         @endif
 
+                        <x-storefront.opening-exceptions :upcoming="$upcoming" class="mt-3 text-sm" />
+
                         @if(filled($contact->note))
                             <p class="mt-3 whitespace-pre-line text-sm text-text-secondary">{{ $contact->note }}</p>
                         @endif
 
                         @if(filled($contact->email))
                             <div class="mt-4 border-t border-border pt-2">
-                                <a href="mailto:{{ $contact->email }}" class="inline-flex min-h-11 max-w-full items-center rounded-lg text-sm font-medium text-text-primary underline underline-offset-4 hover:text-(--brand-ink,var(--color-brand)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{{ $contact->email }}</a>
+                                <a href="{{ \App\Support\Storefront\ContactDetails::mailHref($contact->email) }}" class="inline-flex min-h-11 max-w-full items-center rounded-lg text-sm font-medium text-text-primary underline underline-offset-4 hover:text-(--brand-ink,var(--color-brand)) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">{{ $contact->email }}</a>
                             </div>
                         @endif
                     </aside>

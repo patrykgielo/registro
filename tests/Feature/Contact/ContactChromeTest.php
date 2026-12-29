@@ -104,6 +104,8 @@ class ContactChromeTest extends TestCase
             'building' => '7',
             'postal_code' => '30-001',
             'city' => 'Kraków',
+            'latitude' => null,
+            'longitude' => null,
             'phone' => '600 100 200',
             'email' => null,
             'sort_order' => 1,
