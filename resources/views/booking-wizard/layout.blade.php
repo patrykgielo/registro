@@ -3,7 +3,7 @@
 @section('content')
 <div class="booking-wizard min-h-screen bg-gray-50 pb-8">
     {{-- Header --}}
-    <div class="booking-wizard__header bg-white border-b border-gray-200 sticky top-0 z-20">
+    <div class="booking-wizard__header bg-white border-b border-gray-200 sticky top-(--header-offset) z-20">
         <div class="container mx-auto px-4 py-4">
             <div class="flex items-center justify-between">
                 {{-- Logo/Back --}}

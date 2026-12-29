@@ -43,4 +43,13 @@ class EditLocation extends EditRecord
 
         return parent::handleRecordUpdate($record, $data);
     }
+
+    /**
+     * The week is read again as a reload would read it. Without this, a note saved just now would turn the default
+     * closed days still on screen into chosen ones at the next save.
+     */
+    protected function afterSave(): void
+    {
+        $this->refreshFormData(['opening_hours']);
+    }
 }

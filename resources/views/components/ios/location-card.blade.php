@@ -9,11 +9,11 @@
         trim(($location->postal_code ?? '').' '.($location->city ?? '')),
     ])->filter(fn ($line) => $line !== '')->implode(', ');
 
-    $hours = collect($location->opening_hours ?? [])
-        ->filter(fn ($entry) => is_array($entry) && (Str::of($entry['label'] ?? '')->trim()->isNotEmpty() || Str::of($entry['hours'] ?? '')->trim()->isNotEmpty()))
-        ->values();
+    // Consecutive equal days joined; holidays and other exceptions are not listed here
+    $branchHours = \App\Support\Storefront\BranchHours::for($location);
+    $hours = $branchHours->grouped;
 
-    $phoneHref = $location->phone ? 'tel:'.preg_replace('/[^\d+]/', '', $location->phone) : null;
+    $phoneHref = \App\Support\Storefront\ContactDetails::dialHref($location->phone);
     $emailHref = $location->email ? 'mailto:'.$location->email : null;
 
     $galleryImages = collect($location->gallery ?? [])->filter()->values();
@@ -113,15 +113,8 @@
         $locationSchema['openingHoursSpecification'] = $locationHoursSpecification;
     }
 
-    // JSON_UNESCAPED_SLASHES keeps URLs (photo path, mailto) readable; since
-    // that means "</" is no longer auto-escaped by json_encode, it's escaped
-    // by hand below -- tenant-controlled text (name, street, city) reaching
-    // this string unescaped could otherwise close the <script> tag early.
-    $locationSchemaJson = str_replace(
-        '</',
-        '<\/',
-        json_encode($locationSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-    );
+    // Name, street and city are tenant text: with "<" and "&" hex-encoded they cannot close the script tag
+    $locationSchemaJson = json_encode($locationSchema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 @endphp
 
 <article class="cms-content-card {{ $dark
@@ -163,7 +156,7 @@
             </p>
         @endif
 
-        @if($hours->isNotEmpty())
+        @if($hours !== [])
             <div>
                 <h4 id="{{ $hoursHeadingId }}" class="text-sm font-semibold {{ $bodyClasses }} mb-2">
                     {{ __('Godziny otwarcia') }}:
@@ -197,6 +190,10 @@
             </div>
         @endif
 
+        @if($branchHours->note !== null)
+            <p class="whitespace-pre-line text-sm {{ $bodyClasses }} [overflow-wrap:anywhere]">{{ $branchHours->note }}</p>
+        @endif
+
         @if($galleryImages->isNotEmpty())
             <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="{{ __('Zdjęcia lokalizacji :name', ['name' => $location->name]) }}">
                 @foreach($galleryPreview as $index => $image)
@@ -223,6 +220,9 @@
                     <x-heroicon-o-phone class="w-4 h-4 flex-shrink-0" />
                     {{ $location->phone }}
                 </a>
+            @elseif(filled($location->phone))
+                {{-- Nothing to dial in it, still what the branch wants read --}}
+                <span class="inline-flex min-h-11 items-center {{ $bodyClasses }}">{{ $location->phone }}</span>
             @endif
 
             @if($emailHref)
@@ -247,7 +247,7 @@
         </div>
     </div>
 
-    {{-- Pre-encoded above with tenant text safely escaped ("</" neutralised) --
+    {{-- Pre-encoded above with tenant text safely escaped --
          same safe-raw-echo pattern as services/show.blade.php's $schemaService. --}}
     <script type="application/ld+json">{!! $locationSchemaJson !!}</script>
 </article>

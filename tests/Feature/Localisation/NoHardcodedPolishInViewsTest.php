@@ -62,6 +62,7 @@ class NoHardcodedPolishInViewsTest extends TestCase
             'filament/content-grid/diagnosis.blade.php',
             'filament/forms/components/link-target.blade.php',
             'filament/pages/analytics-overview.blade.php',
+            'filament/pages/contact-bar-settings.blade.php',
             'filament/pages/maintenance-settings.blade.php',
             'filament/pages/maintenance.blade.php',
             'filament/pages/menu-editor-row.blade.php',

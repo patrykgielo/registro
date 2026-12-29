@@ -39,6 +39,8 @@ class LocationFactory extends Factory
             'phone' => fake()->numerify('+48 ### ### ###'),
             'email' => fake()->companyEmail(),
             'opening_hours' => null,
+            'opening_exceptions' => null,
+            'opening_note' => null,
             'photo' => null,
             'gallery' => null,
             'description' => fake()->optional()->sentence(),

@@ -60,9 +60,12 @@ class LocationCardComponentTest extends TestCase
         $this->assertStringContainsString('Warszawa Centrala', $html);
         $this->assertStringContainsString('Marszałkowska 1', $html);
         $this->assertStringContainsString('00-001 Warszawa', $html);
-        $this->assertStringContainsString('Pon–Pt', $html);
+        // Consecutive equal days are joined under full day names
+        $this->assertStringContainsString(__('storefront.hours.day_range', [
+            'from' => __('storefront.hours.days.monday'), 'to' => __('storefront.hours.days_to.friday'),
+        ]), $html);
         $this->assertStringContainsString('7:00–17:00', $html);
-        $this->assertStringContainsString('Sob', $html);
+        $this->assertStringContainsString(__('storefront.hours.days.saturday'), $html);
         $this->assertStringContainsString('Zamknięte', $html);
         $this->assertStringContainsString('tel:+48221234567', $html);
         // Coordinates present → map link must use them, not a text address query.
@@ -375,19 +378,43 @@ class LocationCardComponentTest extends TestCase
     /**
      * A tenant-controlled field containing a literal "</script>" sequence
      * must not be able to terminate the JSON-LD script block early — the
-     * safe-raw-echo escaping (str_replace('</', '<\/', ...)) is the only
-     * thing standing between free tenant text and script injection here.
+     * hex encoding of "<" and "&" is the only thing standing between free
+     * tenant text and script injection here.
      */
     public function test_structured_data_neutralises_a_closing_script_tag_in_tenant_text(): void
     {
-        $location = Location::factory()->create([
-            'name' => 'Wrocław</script><script>alert(1)</script>',
-        ]);
+        $name = 'Wrocław <!--</script><script>alert(1)</script> & Syn';
+        $location = Location::factory()->create(['name' => $name]);
 
         $html = Blade::render('<x-ios.location-card :location="$location" />', ['location' => $location]);
 
         $this->assertStringNotContainsString('</script><script>alert(1)</script>', $html);
-        $this->assertStringContainsString('<\/script><script>alert(1)<\/script>', $html);
+        $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $json));
+        $this->assertStringNotContainsString('<', $json[1]);
+        $this->assertStringNotContainsString('&', $json[1]);
+        $this->assertStringContainsString('\u003C/script\u003E', $json[1]);
+        $this->assertSame($name, json_decode($json[1], true, flags: JSON_THROW_ON_ERROR)['name']);
+    }
+
+    public function test_two_numbers_in_one_field_dial_the_first(): void
+    {
+        $location = Location::factory()->create(['phone' => '22 100 20 30 / 600 100 200']);
+
+        $html = Blade::render('<x-ios.location-card :location="$location" />', ['location' => $location]);
+
+        $this->assertStringContainsString('href="tel:221002030"', $html);
+        $this->assertSame(1, substr_count($html, 'href="tel:'));
+        $this->assertStringContainsString('22 100 20 30 / 600 100 200', $html);
+    }
+
+    public function test_a_phone_field_without_digits_is_text_not_a_link(): void
+    {
+        $location = Location::factory()->create(['phone' => 'infolinia']);
+
+        $html = Blade::render('<x-ios.location-card :location="$location" />', ['location' => $location]);
+
+        $this->assertStringContainsString('infolinia', $html);
+        $this->assertStringNotContainsString('href="tel:', $html);
     }
 
     public function test_resolver_and_card_agree_on_what_a_tenant_without_website_module_cannot_pick(): void

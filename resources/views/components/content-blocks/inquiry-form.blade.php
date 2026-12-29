@@ -19,6 +19,11 @@
 
         $hours = $contact?->hours ?? [];
         $titleLevel = filled($block->heading) ? 'h3' : 'h2';
+
+        // The contact dock's "Zapytaj" leads to the first block of the page instead of opening a dialog
+        if (! request()->attributes->has('storefront.inquiry_block')) {
+            request()->attributes->set('storefront.inquiry_block', $uid.'-form');
+        }
     @endphp
 
     <x-blocks.partials.section-wrapper :data="$block->tone->data" class="inquiry-section">
@@ -37,7 +42,7 @@
                 'max-w-5xl @3xl:grid-cols-[minmax(0,1fr)_20rem] @3xl:items-start @3xl:gap-6' => $contact !== null,
                 'max-w-[680px]' => $contact === null,
             ])>
-                <div class="min-w-0 rounded-2xl border border-border bg-surface-raised p-5 text-left text-text-primary shadow-sm sm:p-8">
+                <div id="{{ $uid }}-form" class="min-w-0 rounded-2xl border border-border bg-surface-raised p-5 text-left text-text-primary shadow-sm sm:p-8">
                     <{{ $titleLevel }} id="{{ $uid }}-form-title" class="sr-only">{{ __('services.inquiry.form_title') }}</{{ $titleLevel }}>
 
                     <x-inquiry.form
@@ -72,9 +77,17 @@
                             </address>
                         @endif
 
+                        {{-- Above the weekly list: on a holiday the list alone would contradict the bar --}}
+                        @if(filled($contact->today))
+                            <p class="mt-4 flex items-start gap-2 border-t border-border pt-4 text-sm font-semibold text-text-primary">
+                                <x-heroicon-m-clock class="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                                <span class="min-w-0">{{ $contact->today }}</span>
+                            </p>
+                        @endif
+
                         @if($hours !== [])
                             <p class="sr-only">{{ __('services.inquiry.hours') }}</p>
-                            <dl class="mt-4 space-y-1.5 border-t border-border pt-4 text-sm">
+                            <dl @class(['space-y-1.5 text-sm', 'mt-2' => filled($contact->today), 'mt-4 border-t border-border pt-4' => blank($contact->today)])>
                                 @foreach($hours as $row)
                                     <div class="flex flex-wrap justify-between gap-x-3">
                                         <dt class="min-w-0 text-text-secondary">{{ $row['label'] }}</dt>
@@ -82,6 +95,10 @@
                                     </div>
                                 @endforeach
                             </dl>
+                        @endif
+
+                        @if(filled($contact->note))
+                            <p class="mt-3 whitespace-pre-line text-sm text-text-secondary">{{ $contact->note }}</p>
                         @endif
 
                         @if(filled($contact->email))

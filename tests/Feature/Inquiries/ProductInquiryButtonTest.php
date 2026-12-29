@@ -82,7 +82,7 @@ class ProductInquiryButtonTest extends TestCase
         $this->assertStringNotContainsString(__('services.show.have_question'), $html);
         $this->assertStringNotContainsString(__('services.show.ask_price'), $html);
         if ($priceOnRequest) {
-            $this->assertStringContainsString('href="tel:+48 600 100 200"', $html);
+            $this->assertStringContainsString('href="tel:+48600100200"', $html);
         }
     }
 

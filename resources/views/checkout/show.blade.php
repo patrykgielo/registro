@@ -1290,7 +1290,7 @@
 
             {{-- ── Right column: order summary + CTA ── --}}
             <aside aria-label="{{ __('checkout.summary_label') }}">
-                <x-ui.card class="sticky top-6">
+                <x-ui.card class="sticky top-[calc(var(--header-offset)+1rem)]">
 
                     <h2 class="text-base font-semibold text-text-primary mb-4">
                         {{ __('checkout.your_order') }}

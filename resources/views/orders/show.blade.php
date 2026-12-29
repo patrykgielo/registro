@@ -574,7 +574,7 @@
 
             {{-- ── Right column: order summary ── --}}
             <aside aria-label="{{ __('orders.summary_label') }}">
-                <x-ui.card class="sticky top-6">
+                <x-ui.card class="sticky top-[calc(var(--header-offset)+1rem)]">
                     <h2 class="text-base font-semibold text-text-primary mb-4">
                         {{ __('orders.summary') }}
                     </h2>

@@ -67,8 +67,9 @@ class InquiryPanelTest extends TestCase
 
     public function test_search_covers_customer_and_product(): void
     {
-        $anna = $this->inquiry(['name' => 'Anna Nowak', 'service_name' => 'Koparka']);
-        $piotr = $this->inquiry(['name' => 'Piotr Lis', 'service_name' => 'Rusztowanie']);
+        // Both e-mails are set: a random one can contain the searched surname.
+        $anna = $this->inquiry(['name' => 'Anna Nowak', 'email' => 'anna@example.com', 'service_name' => 'Koparka']);
+        $piotr = $this->inquiry(['name' => 'Piotr Lis', 'email' => 'piotr@example.com', 'service_name' => 'Rusztowanie']);
 
         Livewire::test(ListInquiries::class)
             ->searchTable('Nowak')

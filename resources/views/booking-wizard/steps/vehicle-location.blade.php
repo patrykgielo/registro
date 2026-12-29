@@ -29,7 +29,7 @@
         x-transition:leave-end="opacity-0 transform -translate-y-4"
         @validation-error.window="show = true; message = $event.detail.message; setTimeout(() => show = false, 5000)"
         x-cloak
-        class="fixed top-20 left-4 right-4 z-50 mx-auto max-w-md"
+        class="fixed top-[calc(var(--header-height)+var(--contact-bar-height)+1rem)] left-4 right-4 z-50 mx-auto max-w-md"
     >
         <div class="bg-red-600 text-white px-4 py-3 rounded-xl shadow-lg flex items-start gap-3">
             <div class="flex-shrink-0 mt-0.5">

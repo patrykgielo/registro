@@ -31,6 +31,10 @@ final readonly class ContactDetails
         public ?string $phoneHref,
         public ?string $email,
         public array $hours,
+        /** The branch's state now ("Open until 17:00"); null for company data and when the hours are unclear. */
+        public ?string $today = null,
+        /** The branch's note about its hours. */
+        public ?string $note = null,
     ) {}
 
     /** Null when no source has a phone or an e-mail address. */
@@ -53,6 +57,14 @@ final readonly class ContactDetails
         return $memo[$organization->id];
     }
 
+    /** "tel:..." for the first number of a field, or null when it has none. */
+    public static function dialHref(?string $phone): ?string
+    {
+        $number = self::dialledNumber((string) CategoryBlockData::text($phone));
+
+        return preg_match('/\d/', $number) === 1 ? 'tel:'.$number : null;
+    }
+
     private static function resolve(Organization $organization): ?self
     {
         $locations = app(LocationContext::class);
@@ -68,27 +80,38 @@ final readonly class ContactDetails
             return null;
         }
 
-        $hours = [];
-
-        foreach ((array) $branch->opening_hours as $row) {
-            $label = CategoryBlockData::text($row['label'] ?? null);
-            $time = CategoryBlockData::text($row['hours'] ?? null);
-
-            if ($label !== null || $time !== null) {
-                $hours[] = ['label' => (string) $label, 'hours' => (string) $time];
-            }
-        }
+        $hours = BranchHours::for($branch);
 
         return self::make(
             branchName: CategoryBlockData::text($branch->name),
             address: $branch->formattedAddress(),
             phone: $branch->phone,
             email: $branch->email,
-            hours: $hours,
+            hours: $hours->grouped,
+            today: $hours->state,
+            note: $hours->note,
         );
     }
 
     private static function fromCompany(Organization $organization): ?self
+    {
+        $company = self::companyValues($organization);
+
+        return self::make(
+            branchName: null,
+            address: (string) $company['address'],
+            phone: $company['phone'],
+            email: $company['email'],
+            hours: [],
+        );
+    }
+
+    /**
+     * The company data from the settings, unfiltered.
+     *
+     * @return array{phone: ?string, email: ?string, address: ?string}
+     */
+    public static function companyValues(Organization $organization): array
     {
         $settings = app(SettingsManager::class);
 
@@ -102,14 +125,13 @@ final readonly class ContactDetails
         };
 
         $locality = trim($read('postal_code').' '.$read('city'));
+        $address = implode(', ', array_filter([$read('address_line'), $locality]));
 
-        return self::make(
-            branchName: null,
-            address: implode(', ', array_filter([$read('address_line'), $locality])),
-            phone: $read('phone'),
-            email: $read('email'),
-            hours: [],
-        );
+        return [
+            'phone' => $read('phone'),
+            'email' => $read('email'),
+            'address' => $address === '' ? null : $address,
+        ];
     }
 
     /**
@@ -135,12 +157,12 @@ final readonly class ContactDetails
     /**
      * @param  array<int, array{label: string, hours: string}>  $hours
      */
-    private static function make(?string $branchName, string $address, mixed $phone, mixed $email, array $hours): ?self
+    private static function make(?string $branchName, string $address, mixed $phone, mixed $email, array $hours, ?string $today = null, ?string $note = null): ?self
     {
         $phone = CategoryBlockData::text($phone);
-        $digits = self::dialledNumber((string) $phone);
+        $phoneHref = self::dialHref($phone);
 
-        if (preg_match('/\d/', $digits) !== 1) {
+        if ($phoneHref === null) {
             $phone = null;
         }
 
@@ -158,9 +180,11 @@ final readonly class ContactDetails
             branchName: $branchName,
             address: $address === '' ? null : $address,
             phone: $phone,
-            phoneHref: $phone === null ? null : 'tel:'.$digits,
+            phoneHref: $phoneHref,
             email: $email,
             hours: $hours,
+            today: $today,
+            note: $note,
         );
     }
 }

@@ -7,7 +7,9 @@ namespace Tests\Feature;
 use App\Http\Middleware\ResolveTenant;
 use App\Models\Location;
 use App\Models\Organization;
+use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
@@ -248,6 +250,11 @@ class LocationSwitcherTest extends TestCase
     {
         $org = Organization::factory()->equipmentRental()->create();
         Location::factory()->for($org, 'organization')->count(2)->create(['is_active' => true]);
+        // The header dropdown exists only while the contact bar is off; the bar's panel scrolls as a whole (CSS)
+        Setting::withoutGlobalScope('organization')->create([
+            'organization_id' => $org->id, 'group' => 'contact_bar', 'key' => 'enabled', 'value' => [false],
+        ]);
+        Cache::flush();
 
         $response = $this->actingAsTenant($org)->get('/');
 

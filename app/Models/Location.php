@@ -31,6 +31,8 @@ class Location extends Model
         'phone',
         'email',
         'opening_hours',
+        'opening_exceptions',
+        'opening_note',
         'photo',
         'gallery',
         'description',
@@ -42,6 +44,7 @@ class Location extends Model
         'latitude' => 'decimal:8',
         'longitude' => 'decimal:8',
         'opening_hours' => 'array',
+        'opening_exceptions' => 'array',
         'gallery' => 'array',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
@@ -59,7 +62,7 @@ class Location extends Model
 
     protected function normalizeEmptyJsonToNullFields(): array
     {
-        return ['opening_hours', 'gallery'];
+        return ['opening_hours', 'opening_exceptions', 'gallery'];
     }
 
     public function getRouteKeyName(): string

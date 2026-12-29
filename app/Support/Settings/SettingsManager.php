@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Organization;
 use App\Models\Setting;
 use App\Services\Payment\Przelewy24Service;
+use App\Support\Storefront\ContactBarColours;
 use App\Support\TenantFeature;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -646,6 +647,34 @@ class SettingsManager
     public function isRegistrationEnabledFor(?Organization $organization): bool
     {
         return (bool) $this->getForOrganization('auth.registration_enabled', $organization, true);
+    }
+
+    /** The contact bar above the storefront header. */
+    public function isContactBarEnabled(): bool
+    {
+        return (bool) $this->get('contact_bar.enabled', true);
+    }
+
+    /** The "call" / "ask" buttons at the bottom of a phone screen. */
+    public function isContactDockEnabled(): bool
+    {
+        return (bool) $this->get('contact_bar.phone_buttons_enabled', true);
+    }
+
+    /** One of ContactBarColours::CHOICES. */
+    public function contactBarColour(): string
+    {
+        $colour = $this->get('contact_bar.colour', ContactBarColours::DARK);
+
+        return in_array($colour, ContactBarColours::CHOICES, true) ? $colour : ContactBarColours::DARK;
+    }
+
+    /** #rrggbb or null; used only when the colour is "custom". */
+    public function contactBarCustomColour(): ?string
+    {
+        $colour = $this->get('contact_bar.custom_colour');
+
+        return ContactBarColours::isColour($colour) ? strtolower($colour) : null;
     }
 
     /**
