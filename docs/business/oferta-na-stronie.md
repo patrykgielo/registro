@@ -205,12 +205,12 @@ nie ma, dostaje oznaczenie „Obecnie niedostępne”.
 ## 6. Zaufanie i zapytania
 
 > **Status: CZĘŚCIOWO WDROŻONE W KODZIE (Faza 6).** Gotowe: [zapytania w panelu, zapytanie o produkt i blok „Zapytaj
-> o sprzęt”](customer-journey-inquiry.md) oraz pasek kontaktu. Pozostałe punkty listy są planowane.
+> o sprzęt”](customer-journey-inquiry.md), pasek kontaktu i karty oddziałów. Pozostałe punkty listy są planowane.
 
 - **Blok FAQ** — pytania ogólne oraz przypięte do kategorii lub produktu (kaucja, dokumenty,
   transport); Google widzi je jako FAQ.
-- **Blok oddziałów** — adres, godziny, telefon i mapa. Uzupełnij te dane w **Oddziały**, żeby
-  karta oddziału na stronie je pokazała.
+- **[Karty oddziałów](customer-journey-locations.md#co-klient-widzi-na-stronie)** — czy jest otwarte, adres, godziny ze świętami, telefon
+  i „Wyznacz trasę”. Dane uzupełnisz w **Lokalizacje → oddział**.
 - **Opinie** — wyłącznie prawdziwe: z Google albo od klientów po zakończonym wynajmie. Ocena na
   karcie produktu pochodzi tylko z tych danych.
 
@@ -259,7 +259,7 @@ Telefon i godziny ustawiasz w **Lokalizacje → oddział**, w części „Godzin
 
 Godziny wpisane wcześniej zwykłym tekstem formularz sam rozłoży na dni. Tekst, którego nie odczyta, przeniesie do dopisku,
 a dzień oznaczy „Brak informacji”. Ustaw go wtedy ręcznie i zapisz. Wpis typu „Niedziela i święta: Zamknięte” zamieni na daty
-świąt z najbliższych 12 miesięcy. Widać je w pasku; na karcie oddziału, jeśli chcesz, napisz o nich w dopisku.
+świąt z najbliższych 12 miesięcy. Pasek i karta oddziału pokazują te z najbliższych trzech tygodni, najwyżej trzy.
 
 ## 7. Rekomendacje — „to się przyda razem"
 

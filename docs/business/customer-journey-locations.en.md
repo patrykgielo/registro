@@ -1,12 +1,8 @@
 # Customer Journey — Choosing a Branch
 
-> **Status: PARTIALLY IMPLEMENTED** (as of 2026-08-29).
-> **Branches already exist** — as an entity with an address, opening hours, a photo and a
-> gallery, manageable in the admin panel and **visible on the website** (phases 0-2, PR #227-#231).
-> **Not yet built:** branch selection by the customer and per-branch availability — phases 5-6,
-> planned for the next stages.
-> The "What the customer sees today" section describes the actual state; the rest of this
-> document describes the target state.
+> **Status: IMPLEMENTED** (as of 2026-12-29).
+> A branch has an address, opening hours, a photo and a gallery, it is visible on the website, and the customer picks it in the
+> contact bar or the header. Availability, cart and pickup refer to the selected branch.
 > Technical detail: [`app/docs/features/lokalizacje/`](../../app/docs/features/lokalizacje/README.md).
 
 **For customers:** if your business has several branches, the customer picks one once — the way
@@ -14,7 +10,7 @@ you pick a store — and from then on the catalogue, availability and pickup all
 location. If you have a single site, the customer sees no chooser at all and everything looks
 exactly as it does today.
 
-Applies to tenants with the `multi_location_stock` flag enabled. Extends the
+The choice appears by itself when the company has at least two active branches. Extends the
 [rental journey](customer-journey-rental.en.md); it does not replace it.
 
 ## Governing rule
@@ -33,7 +29,7 @@ flowchart TD
     CTX -- No --> AUTO["Primary branch set automatically\nSwitcher is NOT rendered"]
     AUTO --> CAT
 
-    CTX -- Yes --> DEFAULT["Primary branch pre-selected\nSwitcher visible in the bar above the header"]
+    CTX -- Yes --> DEFAULT["The bar shows the primary branch,\nthe customer picks their own\nSwitcher visible in the bar above the header"]
     DEFAULT --> CAT["/wypozyczalnia\nCatalogue"]
 
     CAT --> CARD["Equipment card\nAvailable at your branch: N units"]
@@ -57,7 +53,7 @@ flowchart TD
     REVALIDATE -- Yes --> ORDER["Order placed\nHandover protocol carries the branch address"]
 ```
 
-## What the customer sees TODAY
+## What the customer sees on the website
 
 Branches appear on the website as **cards in an "Oddziały" (branches) section** on any CMS page.
 Each card shows:
@@ -68,15 +64,16 @@ Each card shows:
 | Short code as a badge next to the name | "Code" field (e.g. `MMZ`) |
 | Address | street, building, postcode, city |
 | Short description | "Description" field, truncated to 120 characters |
-| Opening hours | "Opening hours" table |
+| "Open until 17:00" or "Closed · tomorrow from 7:00" | the branch's hours |
+| Opening hours, plus holidays and other exceptions of the next three weeks (three at most) | "Opening hours" |
 | Premises photo | "Premises photo" field |
 | A strip of up to 4 gallery thumbnails with a "+N" counter | "Gallery" field |
 | Phone and e-mail, both clickable | "Phone", "E-mail" fields |
-| "See on map" | picker coordinates, falling back to an address search |
+| "Wyznacz trasę" (get directions, opens Google navigation) | the point on the map, or the address without one. After changing the address, move the point on the map too |
+| "Twój oddział" (your branch) badge | the branch the customer chose, when the company has several |
 
-**What is missing:** a branch has no page or URL of its own — it exists only as a card in a
-grid. The customer does not choose a branch, and neither the catalogue nor availability is
-split per location yet.
+A company with one branch gets one wide card, and with two, two side by side. A branch has no page of its own: everything about
+it fits on the card.
 
 ### Opening hours reach Google
 
@@ -84,7 +81,7 @@ Hours entered for a branch are published not only as text on the card but in a f
 engines read (schema.org `LocalBusiness`), together with the address, phone and coordinates.
 This is what Google builds a business panel from in search results and on maps.
 
-Hours set with the day switches always reach it. The note is shown to customers, not to the search engine.
+Hours set with the day switches always reach it, together with public holidays and other days from the exceptions list. The note is shown to customers, not to the search engine.
 
 ### Opening hours and special days
 
@@ -92,27 +89,26 @@ The same hours produce "Open until 17:00" and the whole week in the [contact bar
 Each day of the week has its own switch and hours on the branch. Public holidays are added with one button; time off and short
 days go into the "Inne godziny w wybrane dni" (other hours on selected days) list.
 
-### Two steps to remember
+### Which branches the page shows
 
-**1. After adding a branch, add it to the page.** The "Oddziały" section holds a
-manually picked list of items and has no "all of them" option. After adding a branch you must
-open the CMS page and add it to the section. Nothing reminds you — the page simply looks
-unchanged.
+In the settings of the "Oddziały" section choose one of the options:
 
-**2. To take a branch off the website, remove it from the section.** Unticking "Active" removes
-the branch from the picker in the admin panel, but if it was already added to a section it keeps
-rendering. To hide it, remove it from the section.
+- **"Wszystkie aktywne"** (all active, the default in a new section): a new branch appears on the page by itself, in the order of the
+  locations list.
+- **"Wybrane ręcznie"** (picked by hand): only the listed branches appear. Add a new branch to the list yourself. Sections added
+  earlier work this way too, until you switch them to "Wszystkie aktywne".
 
-Both look identical from the owner's side: "I set it up and the page shows something else."
-For any such complaint, check the "Oddziały" section first and the branch itself second.
+A branch with "Aktywna" (active) unticked leaves the page in both cases and comes back when you tick it again.
+
+Add photos to all branches or to none: the cards then have equal heights.
 
 ---
 
-## What the customer will see eventually (phases 5-6)
+## What the customer sees when renting
 
-| Step | Change versus today |
+| Step | What the customer sees |
 |---|---|
-| Landing | Primary branch pre-selected; switcher in the [contact bar](oferta-na-stronie.md#contact-bar) above the header (only when branches > 1); in the header when the bar is off |
+| Landing | The bar shows the primary branch. Until the customer picks one, the catalogue counts equipment from all branches and checkout asks for a choice. Switcher in the [contact bar](oferta-na-stronie.md#contact-bar) above the header (only when branches > 1); in the header when the bar is off |
 | Catalogue | Card shows availability **at the selected branch**, not the sum across all |
 | Product page | Calendar and counter refer to the selected branch, plus "Also available in: Gdansk (2 units)" |
 | Cart | Carries one pickup branch; switching with a non-empty cart is an **explicit prompt**, not an error |

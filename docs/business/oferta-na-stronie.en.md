@@ -208,12 +208,12 @@ none today is marked "Currently unavailable".
 ## 6. Trust and enquiries
 
 > **Status: PARTLY BUILT (Phase 6).** Ready: [enquiries in the panel, asking about a product and the "Zapytaj o
-> sprzęt" block](customer-journey-inquiry.md), and the contact bar. The other items on the list are planned.
+> sprzęt" block](customer-journey-inquiry.md), the contact bar and the branch cards. The other items on the list are planned.
 
 - **FAQ block** — general questions and ones pinned to a category or product (deposit, documents,
   transport); Google sees them as FAQ.
-- **Branches block** — address, hours, phone and map. Fill these in under **Branches** so the
-  branch card on the site shows them.
+- **[Branch cards](customer-journey-locations.md#what-the-customer-sees-on-the-website)** — whether it is open, address, hours with public
+  holidays, phone and directions. Fill the data in under **Lokalizacje → the branch**.
 - **Reviews** — genuine only: from Google or from customers after a completed rental. The rating
   on a product card comes only from this data.
 
@@ -263,7 +263,7 @@ The phone number and hours are set in **Lokalizacje → branch**, in the "Godzin
 
 Hours entered earlier as plain text are split into days by the form. Text it cannot read moves to the note and the day is marked
 "Brak informacji" (no information). Set such a day by hand and save. An entry such as "Niedziela i święta: Zamknięte" becomes the
-dates of the holidays of the next 12 months. The bar shows them; for the branch card, mention them in the note if you wish.
+dates of the holidays of the next 12 months. The bar and the branch card show those of the next three weeks, three at most.
 
 ## 7. Recommendations — "goes well together"
 
