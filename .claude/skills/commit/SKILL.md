@@ -13,8 +13,8 @@ effort: low
 
 ## Gotchas
 - NEVER `git add -A` or `git add .` — may include .env, credentials, large binaries
-- NEVER commit to `develop` or `main` — PreToolUse hook blocks this
-- Pre-existing test failures (5): BookingServiceArea(4) + TenantFeature(1) — ignore these
+- NEVER commit to `develop`, `staging` or `main` — PreToolUse hook blocks this
+- Pre-existing test failures: none; every failure is a regression (`/test` skill)
 - If Pint fails, the commit did NOT happen — fix style, then create NEW commit (don't amend)
 
 ## Step 1: Branch Check
@@ -23,7 +23,7 @@ effort: low
 git branch --show-current
 ```
 
-If on `develop` or `main` — **STOP**. Create feature branch first.
+If on `develop`, `staging` or `main` — **STOP**. Create feature branch first.
 
 ## Step 2: Review Changes
 
@@ -45,10 +45,10 @@ If Pint fails — fix before proceeding.
 ## Step 4: Tests
 
 ```bash
-docker compose exec -T app php artisan test
+docker compose exec -T app php artisan test --parallel
 ```
 
-If new failures (beyond 7 pre-existing BookingServiceArea/Confirmation CSRF) — fix before proceeding.
+If any test fails — fix before proceeding.
 
 ## Step 5: Stage & Commit
 

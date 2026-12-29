@@ -34,7 +34,7 @@ Incident 2026-02-05: szukano "Od" (wielka) → pominięto "od" (mała) w blade.
 CI zielone ≠ działa. Po zmianach UI: otwórz przeglądarkę, przetestuj pełen flow.
 Incident 2026-02-05: [object Object] bug — CI przeszło, staging nie działał.
 
-## ZASADA 6: ZAWSZE Agent Przed Działaniem
+## ZASADA 6: Kiedy delegować
 
 → patrz `agent-usage.md`
 

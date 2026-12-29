@@ -1,13 +1,9 @@
 # Agent Usage Rules - CRITICAL (TIER 1)
 
-## ZASADA GŁÓWNA — BEZWZGLĘDNA
+## Kiedy delegować
 
-**NIGDY nie pisz kodu / nie diagnozuj / nie zmieniaj konfiguracji bez agenta.**
-Incident 2026-03-14: onboarding bez agenta → pominięto Spatie roles → crash.
-
-```
-STOP → agent → implementuj
-```
+Deleguj pracę dużą albo niezależną (nowy feature, kilka warstw, równoległe wątki). Małą zmianę,
+diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 pominięto Spatie roles → crash.
 
 ## Który agent do czego
 
@@ -30,9 +26,9 @@ STOP → agent → implementuj
 
 **Claude sam NIE uruchamia `/code-review` ani `/verify`** — wywołuj jawnie (szczegóły: `claude-code-config.md`).
 
-## Minimalny agent per zadanie
+## Typowy podział, gdy delegujesz
 
-| Akcja | Minimum |
+| Akcja | Zwykle |
 |-------|---------|
 | Nowy feature | `Explore` → `laravel-senior-architect` |
 | Bug fix | `Explore` (root cause) → fix |

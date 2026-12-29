@@ -63,14 +63,14 @@ run "$R" FAKE_MOUNT="$R" FAKE_PINT_RC=1
 assert_eq "2" "$RC" "pint failure blocks with exit 2"
 assert_eq "1" "$(compose_calls)" "tests are not run after a pint failure"
 
-# --- 3. new test failures block; known pre-existing ones do not -----------------
+# --- 3. every test failure blocks; no name is excused -----------------
 NL=$'\n'
 SUM1="  Tests:    1 failed, 9 passed (20 assertions)"
 run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 FAKE_TEST_OUT="  FAILED  Tests\\Feature\\SomethingNew${NL}${SUM1}"
 assert_eq "2" "$RC" "a new failing test blocks"
 run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 FAKE_TEST_OUT="  FAILED  Tests\\Feature\\BookingConfirmationTest${NL}${SUM1}"
-assert_eq "0" "$RC" "a known pre-existing failure does not"
-assert_contains "$(cat "$SANDBOX/stderr")" "only known pre-existing failures" "...and says that is what it let through"
+assert_eq "2" "$RC" "a test from the deleted 2026-03 known-failure list blocks too"
+assert_contains "$(cat "$SANDBOX/stderr")" "BookingConfirmationTest" "...and is named"
 
 # --- 3b. "Tests: OK" needs POSITIVE evidence the suite ran (code review W10) -----
 # A suite that never started prints no FAILED line, so counting FAILED lines let a
@@ -94,7 +94,7 @@ run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 \
     FAKE_TEST_OUT="  FAILED  Tests\\Feature\\TenantFeatureTest${NL}  FAILED  Tests\\Feature\\RealRegression${NL}${SUM1}"
 assert_eq "2" "$RC" "a known failure beside a real one still blocks"
 assert_contains "$(cat "$SANDBOX/stderr")" "RealRegression" "...and names the real one"
-assert_not_contains "$(cat "$SANDBOX/stderr")" "TenantFeatureTest" "...and not the excused one"
+assert_contains "$(cat "$SANDBOX/stderr")" "TenantFeatureTest" "...and every other failing test, none excused"
 
 # --- 4. THE TRAP: changes live in a worktree the container does not mount -------
 rm -f "$R/a.php"

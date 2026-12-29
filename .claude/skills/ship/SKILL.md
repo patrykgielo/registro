@@ -18,7 +18,7 @@ past that threshold anyway, so `/ship`'s lighter docs step won't satisfy it).
 
 ## Gotchas
 - Same as always: `FILESYSTEM_DISK=public`, `first_name`/`last_name` (no `name` column), tests run in Docker only.
-- Pre-existing test failures (don't try to fix): BookingServiceArea(4) + TenantFeature(1) + CustomerOrdersTest(2).
+- Pre-existing test failures: none; every failure is a regression (`/test` skill)
 
 ## Step 1 — Branch Check
 
@@ -26,9 +26,9 @@ past that threshold anyway, so `/ship`'s lighter docs step won't satisfy it).
 git branch --show-current
 ```
 
-If on `develop`/`main` — create a `feature/*` branch first (PreToolUse hook blocks direct commits regardless).
+If on `develop`/`staging`/`main` — create a `feature/*` branch first (PreToolUse hook blocks direct commits regardless).
 
-## Step 2 — Pick the Builder (Agent First — no exceptions)
+## Step 2 — Pick the Builder
 
 | Task touches | Agent |
 |---|---|
@@ -36,18 +36,18 @@ If on `develop`/`main` — create a `feature/*` branch first (PreToolUse hook bl
 | Blade/Tailwind/UI | `frontend-ui-architect` |
 | Unsure / needs root-cause first | `Explore`, then pick |
 
-Dispatch the builder with the task. Wait for its report before touching code yourself.
+For a contained fix, build it yourself. Dispatch a builder when the root cause is unclear or the work is large, and wait for its report before touching the same files.
 
 ## Step 3 — Bounded Retry Loop (max 3 cycles)
 
 Run:
 ```bash
 docker compose exec -T app ./vendor/bin/pint --test
-docker compose exec -T app php artisan test
+docker compose exec -T app php artisan test --parallel
 ```
 
 - **ALL GREEN** → go to Step 4.
-- **FAILED, and this is a NEW failure or the error changed** → re-invoke the SAME builder with the exact failure (file:line, what broke, which check). Repeat this step.
+- **FAILED, and this is a NEW failure or the error changed** → fix it, or re-invoke the SAME builder if you used one, with the exact failure (file:line, what broke, which check). Repeat this step.
 - **FAILED on the SAME error 3 cycles in a row, no diff change** → STOP. Do not attempt a 4th cycle. Report the failure to the user and wait. See the bounded-retry rule in `.claude/rules/agent-usage.md`.
 - **NEVER** weaken, skip, or delete a test to force green — see `.claude/rules/tests.md`. Fix the code, not the test.
 
@@ -57,7 +57,7 @@ State: **"Retry cycles used: [N/3]. Result: [ALL GREEN / escalated]"**
 
 Dispatch `code-reviewer` on the diff. It is read-only — it reports, it doesn't fix.
 
-- **Critical findings** → back to Step 3 with the builder. A genuinely NEW issue from review resets the retry count once; the same issue reappearing counts toward the existing cap.
+- **Critical findings** → back to Step 3 with the same builder (you or the agent). A genuinely NEW issue from review resets the retry count once; the same issue reappearing counts toward the existing cap.
 - **Important/Nitpick only** → note them in the report, proceed.
 
 ## Step 5 — Docs Check (lightweight)
@@ -68,7 +68,7 @@ State: **"No docs needed — [reason]"** instead of skipping the question.
 
 **One question is never skippable, however small the fix:** did anything a CUSTOMER or TENANT
 experiences change — a message they receive or stop receiving, a page they land on, a step that
-appears or disappears? If yes, `app/docs/business/` needs it (both `.md` and `.en.md`) and this
+appears or disappears? If yes, `docs/business/` needs it (both `.md` and `.en.md`) and this
 stops being a `/ship` job — go to `/implement`. A one-line fix can change what a customer
 receives; size of diff is not size of consequence.
 

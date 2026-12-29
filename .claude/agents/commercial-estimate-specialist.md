@@ -425,7 +425,7 @@ Payback Period: Total Investment / Monthly Savings
 
 - **Git Workflow**: Analyze commits from feature branches before merge to main
 - **Time Tracking**: Import Clockify/Toggl data for accuracy verification
-- **Documentation**: Auto-generate estimate docs for `docs/estimates/` directory
+- **Documentation**: Auto-generate estimate docs for `docs/estimations/` directory
 - **CI/CD**: Trigger estimate generation on release tag (retrospective summary)
 
 ## Important Reminders

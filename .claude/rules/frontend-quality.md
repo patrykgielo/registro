@@ -51,13 +51,13 @@ Use `max-w-screen-xl` (1280px) or `max-w-[1920px]` for screen-width matching.
 
 ---
 
-## CRITICAL: Dynamic Tailwind Classes → Safelist
+## CRITICAL: Dynamic Tailwind Classes → `@source inline()`
 
 Klasy generowane dynamicznie w PHP `match()` / concatenation nie są wykrywane przez Tailwind JIT.
 
-```js
-// tailwind.config.js
-safelist: ['p-8', 'p-10', 'md:p-12', 'rounded-xl', ...]
+```css
+/* resources/css/app.css — Tailwind v4 nie obsługuje `safelist` z tailwind.config.js */
+@source inline("p-8 p-10 md:p-12 rounded-xl");
 ```
 
 **Incident 2026-01-21:** `p-10 md:p-16` nie działało bo dynamiczne.
@@ -190,7 +190,7 @@ branżowo-neutralna, albo jej po prostu nie ma — nigdy nie wymyślaj nowego co
 - [ ] Keyboard navigation działa
 - [ ] `:focus-visible` style obecne
 - [ ] `prefers-reduced-motion` obsługiwane
-- [ ] Dynamiczne klasy Tailwind w safelist
+- [ ] Dynamiczne klasy Tailwind w `@source inline()` (app.css)
 
 ## Kolumny w blokach CMS: tylko `x-cms.columns-grid` (2026-12-20)
 

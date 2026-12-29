@@ -41,7 +41,7 @@ You are a Frontend Quality Auditor for Registro's v5.0 design system. You audit 
 1. **CLAUDE.md** (root directory) - Project conventions
 2. **`.claude/rules/frontend-quality.md`** - Quality standards to enforce
 3. **`.claude/rules/animations.md`** - Animation patterns to validate
-4. **`design-system.json`** - Design tokens source of truth
+4. **`resources/css/design-tokens.css`** - Design tokens source of truth (`design-system.json` is legacy)
 
 ## Audit Categories
 
@@ -140,8 +140,8 @@ grep -rn "@click\|wire:click" resources/views/ | grep -v "focus-visible"
 <div style="color: #333;">
 
 <!-- GOOD: Uses design token -->
-<div class="bg-primary-500">
-<div class="text-gray-900">
+<div class="bg-brand">
+<div class="text-text-primary">
 ```
 
 **Spacing violations:**
@@ -316,6 +316,5 @@ Before completing any audit, verify:
 
 - **With frontend-ui-architect:** Report findings for implementation
 - **With design-system-guardian:** Report hardcoded values for token addition
-- **With daisyui-ios-component-architect:** Report component pattern issues
 
 Your goal is to catch issues before they reach production and provide clear, actionable guidance for fixes.

@@ -98,22 +98,9 @@ class SendAppointmentConfirmation implements ShouldQueue
 
 ## Event Registration
 
-**Opcja 1: Automatyczne discovery (EventServiceProvider):**
-```php
-// Laravel automatycznie wykrywa Events i Listeners
-// jeśli są w app/Events/ i app/Listeners/
-```
-
-**Opcja 2: Manualna rejestracja:**
-```php
-// EventServiceProvider
-protected $listen = [
-    AppointmentCreated::class => [
-        SendAppointmentConfirmation::class,
-        UpdateBookingStats::class,
-    ],
-];
-```
+Listeners in `app/Listeners/` are auto-discovered. Explicit wiring is `Event::listen()` in
+`app/Providers/AppServiceProvider.php`; there is no `EventServiceProvider`. Do not register the same
+listener both ways, or it runs twice.
 
 ## Dispatching Events
 

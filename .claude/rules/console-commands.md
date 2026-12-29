@@ -154,16 +154,13 @@ try {
 }
 ```
 
-## Scheduling (Kernel)
+## Scheduling (`routes/console.php`)
 
 ```php
-// app/Console/Kernel.php
-protected function schedule(Schedule $schedule): void
-{
-    $schedule->command('appointments:send-reminders')
-        ->dailyAt('08:00')
-        ->timezone('Europe/Warsaw');
-}
+// routes/console.php — there is no app/Console/Kernel.php
+Schedule::command('appointments:send-reminders')
+    ->dailyAt('08:00')
+    ->timezone('Europe/Warsaw');
 ```
 
 ## Destructive Commands Pattern (MANDATORY)
