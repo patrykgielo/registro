@@ -249,26 +249,27 @@ Pinowane testem wstrzykującym `</script><script>alert(1)</script>` w nazwę.
 
 ### Godziny otwarcia — parser celowo odmawia zgadywania
 
-`app/Support/Seo/OpeningHoursParser.php` zamienia wolny tekst z panelu na
-`openingHoursSpecification`. Pole `opening_hours` to dwa `TextInput`
-(`LocationForm.php:108-118`), więc tenant może wpisać cokolwiek.
+`app/Support/Seo/OpeningHoursParser.php` zamienia wiersze `{label, hours}` z `opening_hours` na
+`openingHoursSpecification`. Od paczki 6C edytor w panelu zapisuje zawsze siedem wierszy w jednej
+postaci („Poniedziałek” / „7:00–17:00” albo „Zamknięte”), więc nowe wpisy są jednoznaczne. Parser
+czyta jednak nadal wolny tekst: starych wpisów nie przepisuje żadna migracja.
 
-**Rozpoznaje:** polskie nazwy dni z odmianami i skrótami (`poniedziałek`/`pon`, `środa`/`sr`,
-`niedziela`/`ndz`…), zakresy w kolejności tygodnia (`Pon-Pt`, `Pon – Sob`, `Pon do Pt`),
-godziny `H[:MM]-H[:MM]` z separatorem `-`, `–` lub `—`.
+**Rozpoznaje:** polskie nazwy dni ze skrótami (`poniedziałek`/`pon`/`pn`, `sobota`/`sob`/`so`,
+`niedziela`/`nd`…), zakresy w kolejności tygodnia (`Pon-Pt`, `Pn.–Pt.`, `Pon do Pt`), listy
+(`Wt, Czw`, `Wtorek i czwartek`, `Niedziela i święta` jako niedziela), godziny `H[:MM]-H[:MM]`
+z kropką lub dwukropkiem i separatorem `-`, `–`, `—`.
 
-**Odrzuca:** `Dni robocze`, `Cały tydzień`, `Weekend`, `na telefon`, `Zamknięte`,
-`Poniedziałek do piątku` (odmiana, nie token — bez stemmingu), zakresy zawijające (`Pt-Pon`),
-godziny spoza zakresu (`25:00`).
+**Odrzuca:** `Dni robocze`, `Cały tydzień`, `Weekend`, same święta, `na telefon`,
+`Poniedziałek do piątku` (odmiana, nie token), zakresy zawijające (`Pt-Pon`), godziny spoza
+zakresu (`25:00`). `Zamknięte` nie daje specyfikacji: dzień jest pomijany.
 
 Odrzucony wiersz jest **pomijany** w danych strukturalnych, a reszta pewnych pól (adres,
-telefon, e-mail, współrzędne) emitowana normalnie. Jedna niejednoznaczna pozycja nie blokuje
-jednoznacznych sąsiadów.
+telefon, e-mail, współrzędne) emitowana normalnie. Wyjątki z wybranych dni
+(`opening_exceptions`) **nie** trafiają do danych strukturalnych (paczka 6D).
 
-**Dlaczego tak:** błędne godziny w Google są **gorsze niż ich brak** — klient przyjeżdża po
-sprzęt pod zamknięty oddział. Jeśli kiedyś potrzebne będą pełne, niezawodne dane, właściwą
-drogą nie jest sprytniejszy parser, tylko **zmiana modelu danych** na wybór dni z listy
-i godziny jako pola czasu.
+Pasek i karty czytają te same wiersze surowiej (`WeeklyHours`, `BranchHours`): tydzień, którego
+nie da się w całości zrozumieć, pokazują tak, jak go wpisano, bez „Otwarte/Zamknięte”.
+Błędne godziny są **gorsze niż ich brak** — klient przyjeżdża pod zamknięty oddział.
 
 ### Dostępność
 

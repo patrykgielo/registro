@@ -249,7 +249,7 @@ class Service extends Model
   (`LocationContext` auto-wybierałby jedyną aktywną lokalizację W CAŁEJ bazie, dowolnego tenanta,
   z prawdziwej konsoli) — każdy przyszły kod czytający model `BelongsToOrganization` z komendy
   artisan lub joba kolejki musi sam filtrować po `organization_id`, tak jak
-  `Location::isOnlyLocationForOrganization()`/`LocationContext::find()` — nie polegać na scope'ie.
+  `Location::isOnlyLocationForOrganization()`/`LocationContext::activeLocations()` — nie polegać na scope'ie.
   **Test tej pułapki nie złapie domyślnie:** `runningUnitTests()` jest `true` przez cały proces
   PHPUnit (SAPI `cli`, ale `$app['env'] === 'testing'`), więc dopiero jawne
   `$this->app->instance('env', 'production')` (przywrócone w `finally`) odtwarza realne warunki

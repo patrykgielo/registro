@@ -81,7 +81,8 @@ gets a white surface).
 
 `inquiry_form` reads everything through `InquiryFormBlock::fromData()`; `null` (no `rentals` or `services` module)
 prints nothing. The contact card comes from `ContactDetails::current()` (`app/Support/Storefront/`): selected branch,
-then the active primary branch, then the company settings, never mixed, resolved once per request. On a shared stack
+then the active primary branch, then the company settings, never mixed, resolved once per request; from a branch it also prints whether it is open now. The contact bar and
+the phone buttons do not use this rule: `ContactChrome` takes the phone and the hours separately. On a shared stack
 only the company's own settings rows count, because the global row is the platform's address. Above 200 visible
 products the equipment list is dropped. Form ids carry a random prefix: a modal and several blocks may share a page.
 

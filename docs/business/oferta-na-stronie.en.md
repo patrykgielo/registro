@@ -207,18 +207,63 @@ none today is marked "Currently unavailable".
 
 ## 6. Trust and enquiries
 
-> **Status: PLANNED (Phase 6).**
+> **Status: PARTLY BUILT (Phase 6).** Ready: [enquiries in the panel, asking about a product and the "Zapytaj o
+> sprzęt" block](customer-journey-inquiry.md), and the contact bar. The other items on the list are planned.
 
 - **FAQ block** — general questions and ones pinned to a category or product (deposit, documents,
   transport); Google sees them as FAQ.
-- **Contact bar** — phone and opening hours from branch data in the header; on phones a sticky
-  "Call / Ask" button.
-- **Enquiries in the panel** — every form enquiry as a ticket with a status and response time; an
-  "Ask about equipment" block for any page.
 - **Branches block** — address, hours, phone and map. Fill these in under **Branches** so the
   branch card on the site shows them.
 - **Reviews** — genuine only: from Google or from customers after a completed rental. The rating
   on a product card comes only from this data.
+
+### Contact bar
+
+A thin bar above the header, on every page. The customer sees the branch, whether it is open now, and the phone number.
+Clicking the branch opens the hours of the whole week.
+
+| What is shown | Where it comes from |
+|---|---|
+| Branch | the one the customer picked; until then, the main branch |
+| "Open until 17:00" or "Closed, we open tomorrow at 7:00" | the branch's opening hours |
+| Phone number (a click calls it) | the selected branch; without a number there, the main branch, then the company details from the settings |
+
+Once opened, it shows:
+
+- the whole week with today highlighted, with public holidays and other exceptions, and below it up to three further exceptions of the next three weeks,
+- the address and a directions button,
+- with several branches, their list. Clicking a branch shows its hours; "Wybierz ten oddział" (choose this branch) changes
+  the branch across the shop and in the cart.
+
+On a phone the bar shows whether you are open and the branch name, and scrolls away. The hours slide up from the bottom of the
+screen. The **"Zadzwoń"** (call) and **"Zapytaj"** (ask) buttons stay at the bottom on offer and content pages. They are left
+out of the cart, checkout, booking and customer account, so that they cover nothing there.
+
+**How to set it up**
+
+1. Open **Treść → Pasek kontaktu**.
+2. Pick a colour: Ciemny (dark, the default), Jasny (light), Kolor firmy (your brand colour) or Własny kolor (your
+   own). The text colour is chosen for you so that it stays readable. With in-between shades the bar may be slightly
+   darker or lighter than the colour you picked.
+3. Switch the bar and, separately, the phone buttons on or off. With the bar off, the branch switcher returns to the
+   header.
+4. Check the preview next to the settings and click "Zapisz" (save).
+
+**Opening hours**
+
+The phone number and hours are set in **Lokalizacje → branch**, in the "Godziny otwarcia" (opening hours) section.
+
+1. Switch each day on and enter the hours. "7" is enough: the field turns it into "7:00". "Poniedziałek na wt–pt" copies
+   Monday to Tuesday-Friday.
+2. Click **"Dodaj święta"** (add public holidays): the statutory days off of the next 12 months are added as closed. You can change
+   or remove each one. Repeat it once a year. Until a holiday has an entry, the bar will not say you are open on that day.
+3. Add time off and short days with **"Dodaj dzień"** (add a day): a date, a reason and the hours, or closed. Such an entry takes
+   precedence over the regular hours.
+4. Anything else goes into the note ("Dopisek do godzin"), for example "Equipment pick-up until 30 minutes before closing".
+
+Hours entered earlier as plain text are split into days by the form. Text it cannot read moves to the note and the day is marked
+"Brak informacji" (no information). Set such a day by hand and save. An entry such as "Niedziela i święta: Zamknięte" becomes the
+dates of the holidays of the next 12 months. The bar shows them; for the branch card, mention them in the note if you wish.
 
 ## 7. Recommendations — "goes well together"
 

@@ -33,7 +33,7 @@ flowchart TD
     CTX -- No --> AUTO["Primary branch set automatically\nSwitcher is NOT rendered"]
     AUTO --> CAT
 
-    CTX -- Yes --> DEFAULT["Primary branch pre-selected\nSwitcher visible in the header"]
+    CTX -- Yes --> DEFAULT["Primary branch pre-selected\nSwitcher visible in the bar above the header"]
     DEFAULT --> CAT["/wypozyczalnia\nCatalogue"]
 
     CAT --> CARD["Equipment card\nAvailable at your branch: N units"]
@@ -84,9 +84,13 @@ Hours entered for a branch are published not only as text on the card but in a f
 engines read (schema.org `LocalBusiness`), together with the address, phone and coordinates.
 This is what Google builds a business panel from in search results and on maps.
 
-One condition: the hours must be written in a recognisable form, e.g. "Pon-Pt" and
-"07:00 - 19:00". Free-form entries such as "by phone" still appear on the card as text but do
-not reach the search engine.
+Hours set with the day switches always reach it. The note is shown to customers, not to the search engine.
+
+### Opening hours and special days
+
+The same hours produce "Open until 17:00" and the whole week in the [contact bar](oferta-na-stronie.md#contact-bar).
+Each day of the week has its own switch and hours on the branch. Public holidays are added with one button; time off and short
+days go into the "Inne godziny w wybrane dni" (other hours on selected days) list.
 
 ### Two steps to remember
 
@@ -108,7 +112,7 @@ For any such complaint, check the "Oddziały" section first and the branch itsel
 
 | Step | Change versus today |
 |---|---|
-| Landing | Primary branch pre-selected; header switcher (only when branches > 1) |
+| Landing | Primary branch pre-selected; switcher in the [contact bar](oferta-na-stronie.md#contact-bar) above the header (only when branches > 1); in the header when the bar is off |
 | Catalogue | Card shows availability **at the selected branch**, not the sum across all |
 | Product page | Calendar and counter refer to the selected branch, plus "Also available in: Gdansk (2 units)" |
 | Cart | Carries one pickup branch; switching with a non-empty cart is an **explicit prompt**, not an error |

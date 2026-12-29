@@ -204,18 +204,62 @@ nie ma, dostaje oznaczenie „Obecnie niedostępne”.
 
 ## 6. Zaufanie i zapytania
 
-> **Status: PLANOWANE (Faza 6).**
+> **Status: CZĘŚCIOWO WDROŻONE W KODZIE (Faza 6).** Gotowe: [zapytania w panelu, zapytanie o produkt i blok „Zapytaj
+> o sprzęt”](customer-journey-inquiry.md) oraz pasek kontaktu. Pozostałe punkty listy są planowane.
 
 - **Blok FAQ** — pytania ogólne oraz przypięte do kategorii lub produktu (kaucja, dokumenty,
   transport); Google widzi je jako FAQ.
-- **Pasek kontaktu** — telefon i godziny z danych oddziału w nagłówku; na telefonie przyklejony
-  przycisk „Zadzwoń / Zapytaj".
-- **Zapytania w panelu** — każde zapytanie z formularza jako zgłoszenie ze statusem i czasem
-  odpowiedzi; blok „Zapytaj o sprzęt" do postawienia na dowolnej stronie.
 - **Blok oddziałów** — adres, godziny, telefon i mapa. Uzupełnij te dane w **Oddziały**, żeby
   karta oddziału na stronie je pokazała.
 - **Opinie** — wyłącznie prawdziwe: z Google albo od klientów po zakończonym wynajmie. Ocena na
   karcie produktu pochodzi tylko z tych danych.
+
+### Pasek kontaktu
+
+Cienki pasek nad nagłówkiem, na każdej stronie. Klient widzi w nim od razu oddział, czy jest teraz otwarte, i telefon.
+Kliknięcie oddziału rozwija godziny całego tygodnia.
+
+| Co widać | Skąd pochodzi |
+|---|---|
+| Oddział | wybrany przez klienta; dopóki nie wybierze, oddział główny |
+| „Otwarte do 17:00” albo „Zamknięte, otwieramy jutro o 7:00” | godziny oddziału |
+| Telefon (klik dzwoni) | wybrany oddział; gdy nie ma numeru, oddział główny, a potem dane firmy z ustawień |
+
+Po rozwinięciu klient widzi:
+
+- cały tydzień z wyróżnionym dniem dzisiejszym ze świętami i innymi wyjątkami, a pod nim do trzech kolejnych wyjątków z najbliższych trzech tygodni,
+- adres i przycisk „Wyznacz trasę”,
+- przy kilku oddziałach ich listę. Kliknięcie oddziału pokazuje jego godziny, a „Wybierz ten oddział” zmienia oddział
+  w całym sklepie i w koszyku.
+
+Na telefonie pasek pokazuje, czy jest otwarte, i nazwę oddziału, a po przewinięciu znika. Godziny wysuwają się od dołu ekranu.
+Na dole zostają przyciski **„Zadzwoń”** i **„Zapytaj”**. Są na stronach oferty i treści. W koszyku, przy zamawianiu,
+rezerwacji i na koncie klienta ich nie ma, żeby nic nie zasłaniały.
+
+**Jak ustawić**
+
+1. Otwórz **Treść → Pasek kontaktu**.
+2. Wybierz kolor: Ciemny (domyślny), Jasny, Kolor firmy albo Własny kolor. Kolor tekstu dobiera się sam, żeby był
+   czytelny. Przy pośrednich odcieniach pasek może być odrobinę ciemniejszy lub jaśniejszy niż wybrany.
+3. Włącz lub wyłącz pasek i, niezależnie od niego, przyciski na telefonie. Po wyłączeniu paska wybór oddziału wraca
+   do nagłówka.
+4. Sprawdź podgląd obok i kliknij „Zapisz”.
+
+**Godziny otwarcia**
+
+Telefon i godziny ustawiasz w **Lokalizacje → oddział**, w części „Godziny otwarcia”.
+
+1. Przy każdym dniu włącz przełącznik i wpisz godziny. Wystarczy „7”: pole zmieni to na „7:00”. Przycisk
+   „Poniedziałek na wt–pt” skopiuje godziny na pozostałe dni robocze.
+2. Kliknij **„Dodaj święta”**: dni ustawowo wolne z najbliższych 12 miesięcy dopiszą się jako zamknięte. Każdy możesz zmienić
+   lub usunąć. Powtórz to raz w roku. Dopóki święto nie ma wpisu, pasek nie napisze w ten dzień, że jest otwarte.
+3. Urlop i skrócony dzień dodaj przyciskiem **„Dodaj dzień”**: data, powód i godziny albo „zamknięte”. Taki wpis jest
+   ważniejszy niż zwykłe godziny.
+4. W „Dopisku do godzin” zmieści się reszta, na przykład „Odbiór sprzętu do 30 minut przed zamknięciem”.
+
+Godziny wpisane wcześniej zwykłym tekstem formularz sam rozłoży na dni. Tekst, którego nie odczyta, przeniesie do dopisku,
+a dzień oznaczy „Brak informacji”. Ustaw go wtedy ręcznie i zapisz. Wpis typu „Niedziela i święta: Zamknięte” zamieni na daty
+świąt z najbliższych 12 miesięcy. Widać je w pasku; na karcie oddziału, jeśli chcesz, napisz o nich w dopisku.
 
 ## 7. Rekomendacje — „to się przyda razem"
 

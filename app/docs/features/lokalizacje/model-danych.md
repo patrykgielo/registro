@@ -43,7 +43,10 @@ Oddział / punkt obsługi. Adres, geolokalizacja, dane kontaktowe, zdjęcie i ga
 | `name`, `slug`, `code` | `code` = krótki symbol, np. `WAW` |
 | `street`, `building`, `postal_code`, `city` | adres |
 | `latitude` `decimal(10,8)`, `longitude` `decimal(11,8)` | ten sam kształt co `service_areas` |
-| `phone`, `email`, `opening_hours` (json) | dane kontaktowe |
+| `phone`, `email` | dane kontaktowe |
+| `opening_hours` (json) | zwykły tydzień, wiersze `{label, hours}`; edytor zapisuje po jednym na dzień otwarty lub zamknięty, dzień nieznany nie ma wiersza |
+| `opening_exceptions` (json) | inne godziny w wybrane dni: `{date, hours, reason}`, `hours: null` = zamknięte |
+| `opening_note` (text) | dopisek do godzin; tu trafia też to, czego ze starego wpisu nie dało się rozłożyć na dni |
 | `photo`, `gallery` (json), `description` | materiał dla bloków CMS |
 | `is_active`, `sort_order` | |
 | **`primary_slot`** | shadow column: `1` dla głównej, `NULL` dla reszty |
@@ -111,7 +114,8 @@ To jedyna droga, którą dane oddziału trafiają na stronę publiczną.
 | `code` | tak | badge przy nazwie |
 | `street`/`building`/`postal_code`/`city` | tak | jedna linia adresu |
 | `description` | tak | `Str::limit(..., 120)` pod adresem |
-| `opening_hours` | tak | lista `label — hours` |
+| `opening_hours` | tak | kolejne dni z tymi samymi godzinami w jednym wierszu (`BranchHours::grouped`) |
+| `opening_exceptions` | **nie** | widać je w pasku kontaktu, nie na karcie |
 | `photo` | tak | zdjęcie nagłówkowe karty |
 | `gallery` | tak | pasek 4 miniatur, licznik `+N` na ostatniej |
 | `phone` | tak | `tel:` |
