@@ -31,7 +31,7 @@ flowchart TD
     CTX -- Nie --> AUTO["Oddział główny ustawiony automatycznie\nPrzełącznik się NIE renderuje"]
     AUTO --> CAT
 
-    CTX -- Tak --> DEFAULT["Oddział główny ustawiony wstępnie\nPrzełącznik widoczny w headerze"]
+    CTX -- Tak --> DEFAULT["Oddział główny ustawiony wstępnie\nPrzełącznik widoczny w pasku nad nagłówkiem"]
     DEFAULT --> CAT["/wypozyczalnia\nKatalog"]
 
     CAT --> CARD["Kafelek sprzętu\nDostępne w Twoim oddziale: N szt."]
@@ -83,8 +83,13 @@ w formacie, który rozumie wyszukiwarka (`LocalBusiness` wg schema.org) — raze
 telefonem i współrzędnymi. To materiał, z którego Google buduje panel firmy przy wynikach
 wyszukiwania i w mapach.
 
-Warunek: godziny muszą być zapisane w rozpoznawalnej formie, np. „Pon-Pt" i „07:00 - 19:00".
-Zapisy opisowe w rodzaju „na telefon" trafią na kartę jako tekst, ale nie do wyszukiwarki.
+Godziny ustawione przełącznikami dni trafiają tam zawsze. Dopisek do godzin zobaczy klient, ale nie wyszukiwarka.
+
+### Godziny otwarcia i dni wyjątkowe
+
+Z tych samych godzin powstaje „Otwarte do 17:00” i cały tydzień w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu).
+Każdy dzień tygodnia ma przy oddziale swój przełącznik i godziny. Święta dodasz jednym przyciskiem, a urlop i skrócone dni
+wpiszesz na liście „Inne godziny w wybrane dni”.
 
 ### Dwa kroki, o których trzeba pamiętać
 
@@ -106,7 +111,7 @@ Przy każdej takiej skardze sprawdź najpierw sekcję „Oddziały", a dopiero p
 
 | Etap | Co się zmienia względem dziś |
 |---|---|
-| Wejście na stronę | Oddział główny ustawiony wstępnie; przełącznik w headerze (tylko gdy oddziałów > 1) |
+| Wejście na stronę | Oddział główny ustawiony wstępnie; przełącznik w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu) nad nagłówkiem (tylko gdy oddziałów > 1); po wyłączeniu paska w nagłówku |
 | Katalog | Kafelek pokazuje dostępność **w wybranym oddziale**, nie sumę ze wszystkich |
 | Strona sprzętu | Kalendarz i licznik dotyczą wybranego oddziału. Dodatkowo: „Dostępne też w: Gdańsk (2 szt.)" |
 | Koszyk | Niesie jeden oddział odbioru; zmiana oddziału z niepustym koszykiem to **jawne pytanie**, nie błąd |

@@ -162,7 +162,7 @@ do not choose a branch, and availability is still computed company-wide. That is
 | Code (e.g. `MMZ`) | badge next to the name |
 | Street, building, postcode, city | address line on the card |
 | Description | paragraph on the card, truncated to 120 characters |
-| Opening hours | list on the card |
+| Opening hours, other hours on selected days | list on the card (regular hours), "Open until…" and the whole week in the [contact bar](oferta-na-stronie.md#contact-bar) |
 | Phone, e-mail | clickable links on the card |
 | Premises photo | card header image |
 | Gallery | strip of up to 4 thumbnails with a "+N" counter |

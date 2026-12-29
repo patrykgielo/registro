@@ -39,7 +39,7 @@
              scroll on mobile)
              ───────────────────────────────────────────────────────────────── --}}
         <aside
-            class="hidden lg:block lg:w-56 xl:w-64 shrink-0 sticky top-20"
+            class="hidden lg:block lg:w-56 xl:w-64 shrink-0 sticky top-[calc(var(--header-offset)+1rem)]"
             aria-label="{{ __('storefront.posts.categories_label') }}"
         >
             <div class="rounded-xl border border-border bg-surface-raised shadow-xs overflow-hidden">

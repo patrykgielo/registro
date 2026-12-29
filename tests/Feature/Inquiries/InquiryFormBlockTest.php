@@ -95,7 +95,10 @@ class InquiryFormBlockTest extends TestCase
         $this->assertSame('tel:+48222222222', $contact->phoneHref);
         // Never the company's address next to the branch's phone.
         $this->assertNull($contact->email);
-        $this->assertSame([['label' => 'Pon–Pt', 'hours' => '7:00–17:00']], $contact->hours);
+        $this->assertSame(
+            [['label' => __('storefront.hours.days.monday').' – '.__('storefront.hours.days_to.friday'), 'hours' => '7:00–17:00']],
+            $contact->hours,
+        );
     }
 
     public function test_a_branch_without_phone_and_email_is_passed_over(): void

@@ -47,7 +47,7 @@
             </nav>
 
             {{-- Desktop: Vertical sidebar --}}
-            <nav class="hidden lg:block bg-white rounded-lg shadow-md p-4 sticky top-6">
+            <nav class="hidden lg:block bg-white rounded-lg shadow-md p-4 sticky top-[calc(var(--header-offset)+1rem)]">
                 <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('Moje konto') }}</h2>
                 <ul class="space-y-1">
                     @foreach([

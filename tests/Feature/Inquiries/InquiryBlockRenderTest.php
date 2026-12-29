@@ -189,7 +189,8 @@ class InquiryBlockRenderTest extends TestCase
 
         foreach ([
             __('services.inquiry.card_call'), 'href="tel:+48222222222"', '+48 22 222 22 22', 'Oddział Północ', 'Leśna 7, 30-001 Kraków',
-            'Pon-Pt', '7:00-17:00', 'Sobota', '8:00-12:00', 'href="mailto:polnoc@example.com"',
+            __('storefront.hours.day_range', ['from' => __('storefront.hours.days.monday'), 'to' => __('storefront.hours.days_to.friday')]),
+            '7:00–17:00', 'Sobota', '8:00–12:00', 'href="mailto:polnoc@example.com"',
         ] as $expected) {
             $this->assertStringContainsString($expected, $block);
         }

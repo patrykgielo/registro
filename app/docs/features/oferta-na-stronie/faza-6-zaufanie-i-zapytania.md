@@ -1,6 +1,6 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B w budowie (`feature/inquiry-block`), 6C–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B scalone 2026-12-29 (PR #358), 6C w budowie (`feature/contact-bar`), 6D–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
 według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
@@ -117,20 +117,112 @@ pól mają losowy przedrostek, bo okno i blok (albo dwa bloki) mogą być na jed
 
 ## 6C. Kontakt oddziału i pasek kontaktu
 
-- Kontakt ustala `ContactDetails` z 6B (wybrany oddział → aktywny oddział główny → dane firmy z ustawień). Przyciski „Zadzwoń”
-  na stronie produktu też mają z niej korzystać; dziś wstawiają numer firmy wprost, więc dwa numery w polu dają zły link. Decyzja z 2026-09-19
-  (dokumenty zamówień używają danych firmy) zostaje bez zmian.
-- „Czynne dziś do 17:00” tylko z wierszy, które `OpeningHoursParser` rozumie. Gdy nie rozumie, strona nie pisze o godzinach,
-  a formularz oddziału pokazuje podpowiedź. Święta: patrz decyzja 4.
-- Pasek nad nagłówkiem zmienia wysokość `fixed top-0 h-16` i wszystkich `sticky top-20`. Najpierw wysokość nagłówka trafia do
-  jednej zmiennej CSS, potem dochodzi pasek.
-- Przyklejony przycisk na telefonie jest ukryty w koszyku, kasie i na koncie, zostawia miejsce na komunikaty (`toast`)
-  i dolną krawędź telefonu.
+Decyzje spisane 2026-12-29, przed kodem (gałąź `feature/contact-bar`). Wygląd: cienki pasek nad nagłówkiem (A1), układ A i edytor 1 z drugiej makiety.
+
+**Skąd kontakt.** Karta przy formularzu zostaje przy `ContactDetails` z 6B: zawsze jeden komplet. Pasek, przyciski na telefonie
+i „Zadzwoń” na stronie produktu biorą dane z `ContactChrome`, osobno dla każdej rzeczy, bo komplet gubiłby telefon albo godziny:
+
+- **telefon:** pierwszy numer, pod który da się zadzwonić: wybrany oddział → oddział główny → dane firmy,
+- **godziny i adres:** wybrany oddział, a gdy żaden nie jest wybrany, główny. Także wtedy, gdy oddział nie ma własnego telefonu.
+  Godzin innego oddziału nie pokazujemy nigdy, gdy klient swój wybrał.
+
+Przyciski na stronie produktu dotąd wstawiały numer firmy wprost, więc dwa numery w polu dawały zły link. Stopka zostaje przy danych firmy, ale jej link też wybiera pierwszy numer.
+Decyzja z 2026-09-19 (dokumenty zamówień używają danych firmy) bez zmian.
+
+**Pasek: układ A, jeden przycisk** (wybór właściciela z 2026-12-29 po odrzuceniu pierwszej wersji: pokazywała tylko dzisiejsze
+godziny, bez reszty tygodnia).
+
+| Element | Komputer | Telefon |
+|---|---|---|
+| Przycisk: oddział i stan („Siedziba główna · Otwarte do 17:00”) | tak, po lewej | cała szerokość: stan po lewej, nazwa oddziału po prawej |
+| Numer telefonu | tak, po prawej | w okienku i pod przyciskiem „Zadzwoń” na dole |
+
+- Przycisk otwiera jedno okienko: po lewej lista oddziałów ze stanem każdego, adres i „Wyznacz trasę”, po prawej stan i cały
+  tydzień z wyróżnionym dniem dzisiejszym, pod nim „Wkrótce inaczej” (wyjątki z następnych tygodni). Na telefonie to samo wysuwa
+  się od dołu ekranu, razem z „Zadzwoń”. Przy jednym oddziale zamiast listy jest jego nazwa i adres.
+- Kliknięcie oddziału na liście pokazuje jego tydzień, ale niczego nie zmienia. Oddział zmienia dopiero „Wybierz ten oddział”:
+  przeładowuje stronę i dotyczy koszyka, więc nie może stać się przy samym porównywaniu godzin.
+- Gdy klient nie wybrał oddziału, przycisk pokazuje oddział główny i jego godziny pod nazwą, więc wiadomo, czyje są.
+- Dostępność: przycisk z `aria-expanded`, tydzień jako tabela, „(dziś)” w treści, Escape i kliknięcie obok zamykają, fokus wraca
+  do przycisku. Na telefonie okno modalne z pułapką fokusu.
+- Na komputerze pasek stoi razem z nagłówkiem. Na telefonie odjeżdża przy przewijaniu, a nagłówek zostaje: 108 px na stałe
+  to za dużo na małym ekranie. Pusty pasek nie drukuje się wcale, osobno dla telefonu i komputera.
+- Gdy firma wyłączy pasek albo nie ma w nim czego pokazać, wybór oddziału wraca do nagłówka.
+- Wysokość nagłówka jest w jednym miejscu (zmienne CSS). Z niej korzystają kotwice i wszystkie przyklejone kolumny, także te
+  w koszyku, kasie i na koncie, które dotąd chowały się pod nagłówkiem.
+
+**Stan** liczy się w strefie czasowej aplikacji:
+
+| Sytuacja | Pełny tekst | Skrót (telefon, lista) |
+|---|---|---|
+| w godzinach | „Otwarte do 17:00” | tak samo |
+| przed otwarciem | „Zamknięte, otwieramy dziś o 7:00” | „Zamknięte · dziś od 7:00” |
+| po zamknięciu, dzień wolny | „Zamknięte, otwieramy jutro o 7:00” / „w poniedziałek o 7:00” / „4 stycznia o 7:00” | „Zamknięte · jutro od 7:00” / „pon. od 7:00” |
+| po drodze jest dzień bez informacji albo nic w ciągu 14 dni | „Zamknięte” | tak samo |
+| dzisiejszy dzień bez informacji albo tydzień z wierszem o niezrozumiałym dniu | nic | nic |
+
+Tydzień, którego nie da się w całości odczytać, pokazuje w okienku wiersze tak, jak je wpisano, bez stanu i bez wyróżnienia.
+Wyjątek na dziś i tak wygrywa: skoro ktoś wpisał godziny na ten dzień, stan pochodzi z niego.
+
+**Dni ustawowo wolne bez wyjątku.** Zwykły tydzień nie mówi, czy w Nowy Rok jest otwarte, więc sklep nie może napisać „Otwarte”.
+Stary wiersz o świętach („Niedziela i święta: Zamknięte”) obowiązuje w każdy taki dzień. Bez wiersza i bez wyjątku dzień jest
+„Brak informacji” z nazwą święta. Dzień zamknięty w zwykłym tygodniu zostaje zamknięty. Dzięki temu nic złego się nie dzieje także
+wtedy, gdy po roku nikt nie dopisze kolejnych świąt.
+
+**Zapis godzin.** Kolumna `opening_hours` zostaje listą `{label, hours}`. Edytor zapisuje po jednym wierszu na każdy ustawiony dzień, zawsze w jednej postaci
+(„Poniedziałek” / „7:00–17:00” albo „Zamknięte”), więc karta oddziału, karta przy formularzu i dane dla Google czytają je bez zmian,
+a wycofanie wersji niczego nie psuje. Starych wpisów nie zmienia żadna migracja: rozkłada je na dni dopiero otwarcie formularza,
+a zapisuje dopiero „Zapisz”. Wiersz, którego nie da się odczytać, trafia do nowego pola `opening_note` („Dopisek do godzin”),
+razem z dniem. **Dzień, którego nie było w starym zapisie albo nie dało się go odczytać, zostaje nieznany:** edytor pokazuje
+„Brak informacji” i przycisk „Zamknięte”, a zapis innych danych oddziału niczego za firmę nie rozstrzyga (dzień nie dostaje wiersza).
+Oddział bez godzin i bez dopisku zaczyna od samych dni zamkniętych i dopóki nic nie włączono, nie zapisuje nic.
+Sam dopisek bez godzin oznacza dni nieznane, bo to może być nieodczytany stary wpis.
+Stary wiersz o świętach edytor zamienia na propozycję wyjątków na najbliższe 12 miesięcy. Karty wyjątków jeszcze nie pokazują (6D),
+więc do tego czasu po zapisie nie mówią o świętach nic.
+
+**Edytor w panelu: siedem stałych wierszy.** Przełącznik, dzień, od, do. Bez przesuwania, dodawania i kosza. „7”, „7.30” i „730”
+zmieniają się na „7:00” i „7:30”. „Poniedziałek na wt–pt” kopiuje jednym kliknięciem. Obok lista „Inne godziny w wybrane dni”:
+data, powód, godziny albo zamknięte, usuń. „Dodaj święta” dopisuje dni ustawowo wolne z najbliższych 12 miesięcy jako zamknięte,
+bez powtórzeń i bez dni, w które oddział i tak jest zamknięty. Minione dni znikają przy zapisie. Wyjątek zawsze wygrywa z tygodniem.
+Cel: cała sekcja poniżej 380 px na ekranie 1400 px (było 733 px na trzy wiersze).
+
+**Karty** (oddział, formularz) łączą kolejne dni z tymi samymi godzinami w jeden wiersz („Poniedziałek – piątek”), żeby siedem
+wierszy ich nie wydłużyło.
+
+**Przyciski na telefonie** („Zadzwoń”, „Zapytaj”), przyklejone na dole poniżej szerokości `md`:
+
+- Tylko na stronach treści i oferty (lista dozwolonych tras). Nie ma ich w koszyku, kasie, rezerwacji, na koncie i przy logowaniu.
+- „Zadzwoń” wymaga telefonu, „Zapytaj” modułu `rentals` lub `services`. Jeden przycisk zajmuje całą szerokość, zero to brak paska.
+- „Zapytaj” prowadzi do formularza, który już jest na stronie: na produkcie do jego okna, na stronie z blokiem do bloku.
+  Wszędzie indziej otwiera okno z ogólnym formularzem, bez listy sprzętu, żeby nie powiększać każdej strony.
+- Strona dostaje na dole wolne miejsce na ich wysokość, a komunikaty (`toast`) pokazują się nad nimi.
+
+**Ustawienia: osobna strona „Pasek kontaktu”** w panelu, obok edytora menu (decyzja właściciela z 2026-12-29: pasek jest
+elementem całej strony, więc ma własne ustawienia i wybór koloru, bo to, co pasuje, zależy od firmy).
+
+| Pole | Wartości | Domyślnie |
+|---|---|---|
+| Pasek nad nagłówkiem | tak / nie | tak |
+| Kolor paska | Ciemny, Jasny, Kolor firmy, Własny kolor | Ciemny |
+| Własny kolor | próbnik, tylko przy „Własny kolor” | |
+| Przyciski na telefonie | tak / nie | tak |
+
+- Kolor tekstu dobiera się sam do tła (kontrast co najmniej 4,5:1), więc żaden wybór nie robi paska nieczytelnym.
+  „Kolor firmy” idzie za kolorem z „Wyglądu marki”, także po jego zmianie.
+- Na stronie jest podgląd z danymi firmy, zmienia się przed zapisaniem. Telefon i godziny edytuje się w oddziale; strona do niego prowadzi.
+- Nie w zakładce „Kontakt”: jej zapis wymaga wypełnienia adresu firmy, a kolor nie jest danymi kontaktowymi.
+- Kropka przy godzinach: zielona, gdy otwarte, bursztynowa poza tym. Na „Kolorze firmy” i „Własnym” w kolorze tekstu (pełna albo sam
+  obrys), bo zielony na dowolnym tle bywa niewidoczny.
+
+**Czytelność na telefonie:** skraca się nazwa oddziału, nigdy stan.
+
+**Poza 6C:** wyjątki w danych strukturalnych i w kartach oddziałów (6D), dwa zakresy jednego dnia, godziny po północy.
 
 ## 6D. Oddziały
 
 „Wyznacz trasę” (link do nawigacji, bez kosztu API), tryb „wszystkie aktywne oddziały” obok ręcznego wyboru, oznaczenie oddziału
-wybranego przez klienta. Osadzonej mapy nie ma: wymaga zgody na pliki cookie Google i nie daje nic ponad link.
+wybranego przez klienta. Święta i inne wyjątki z 6C także na karcie oddziału, na karcie przy formularzu i w danych dla Google
+(`specialOpeningHoursSpecification`). Osadzonej mapy nie ma: wymaga zgody na pliki cookie Google i nie daje nic ponad link.
 
 ## 6E. Pytania i odpowiedzi
 

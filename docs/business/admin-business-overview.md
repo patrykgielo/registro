@@ -167,7 +167,7 @@ klient nie wybiera oddziału, a dostępność liczy się wspólnie dla całej fi
 | Symbol (np. `MMZ`) | plakietka przy nazwie |
 | Ulica, budynek, kod, miasto | linia adresu na karcie |
 | Opis | akapit na karcie, skracany do 120 znaków |
-| Godziny otwarcia | lista na karcie |
+| Godziny otwarcia, inne godziny w wybrane dni | lista na karcie (zwykłe godziny) oraz „Otwarte do…” i cały tydzień w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu) |
 | Telefon, e-mail | klikalne odnośniki na karcie |
 | Zdjęcie siedziby | zdjęcie nagłówkowe karty |
 | Galeria | pasek do 4 miniatur z licznikiem „+N" |

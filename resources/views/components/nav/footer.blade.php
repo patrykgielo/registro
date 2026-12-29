@@ -13,6 +13,8 @@
     // rendered even for a tenant who filled the form in. Assemble it here
     // from the keys that actually exist.
     $phone = $contact['phone'] ?? null;
+    // The field may hold two numbers: the link dials the first, the text stays as typed
+    $phoneHref = $phone ? \App\Support\Storefront\ContactDetails::dialHref((string) $phone) : null;
     $email = $contact['email'] ?? null;
     $cityLine = trim(collect([$contact['postal_code'] ?? null, $contact['city'] ?? null])->filter()->implode(' '));
     $address = collect([$contact['address_line'] ?? null, $cityLine ?: null])->filter()->implode(', ') ?: null;
@@ -71,11 +73,16 @@
                 <div>
                     <h4 class="text-sm font-semibold uppercase tracking-wider text-dark-text-muted mb-4">{{ __('storefront.footer.contact') }}</h4>
                     <div class="space-y-3 text-sm">
-                        @if($phone)
-                            <a href="tel:{{ $phone }}" class="flex items-center gap-2 text-dark-text-muted hover:text-dark-text transition-colors">
+                        @if($phone && $phoneHref)
+                            <a href="{{ $phoneHref }}" class="flex items-center gap-2 text-dark-text-muted hover:text-dark-text transition-colors">
                                 <x-heroicon-m-phone class="h-4 w-4 shrink-0" />
                                 {{ $phone }}
                             </a>
+                        @elseif($phone)
+                            <p class="flex items-center gap-2 text-dark-text-muted">
+                                <x-heroicon-m-phone class="h-4 w-4 shrink-0" />
+                                {{ $phone }}
+                            </p>
                         @endif
                         @if($email)
                             <a href="mailto:{{ $email }}" class="flex items-center gap-2 text-dark-text-muted hover:text-dark-text transition-colors">

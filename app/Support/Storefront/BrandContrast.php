@@ -52,13 +52,7 @@ final class BrandContrast
     {
         $brand = ColorScaleGenerator::generate($hex)['500']; // validated, lower-case #rrggbb
 
-        if (self::ratio($brand, self::WHITE) < self::LIGHT_BRAND_RATIO) {
-            $fill = $brand;
-            $onFill = self::DARK_TEXT;
-        } else {
-            $fill = self::shift($brand, '#000000', [self::WHITE], self::MIN_TEXT_RATIO);
-            $onFill = self::WHITE;
-        }
+        ['fill' => $fill, 'onFill' => $onFill] = self::fill($brand);
 
         $tint = self::mix(self::WHITE, $brand, self::TINT_STRENGTH);
         $tintDark = self::mix(self::DARK_SURFACE, $brand, self::TINT_DARK_STRENGTH);
@@ -77,6 +71,50 @@ final class BrandContrast
             array_keys($variables),
             $variables,
         ));
+    }
+
+    /**
+     * The brand as a background with readable text: `--brand-fill` and `--brand-on-fill`.
+     *
+     * @return array{fill: string, onFill: string}
+     *
+     * @throws \InvalidArgumentException on anything but #RGB / #RRGGBB
+     */
+    public static function fill(string $hex): array
+    {
+        $brand = ColorScaleGenerator::generate($hex)['500'];
+
+        if (self::ratio($brand, self::WHITE) < self::LIGHT_BRAND_RATIO) {
+            return ['fill' => $brand, 'onFill' => self::DARK_TEXT];
+        }
+
+        return ['fill' => self::shift($brand, '#000000', [self::WHITE], self::MIN_TEXT_RATIO), 'onFill' => self::WHITE];
+    }
+
+    /**
+     * A colour chosen as a background, kept exact: white or near-black text, whichever reads better. Only when
+     * neither reaches 4.5:1 (some mid tones) does the background move, to the nearer side.
+     *
+     * @return array{background: string, text: string}
+     *
+     * @throws \InvalidArgumentException on anything but #RGB / #RRGGBB
+     */
+    public static function surface(string $hex): array
+    {
+        $colour = ColorScaleGenerator::generate($hex)['500'];
+        $white = self::ratio($colour, self::WHITE);
+        $dark = self::ratio($colour, self::DARK_TEXT);
+
+        if (max($white, $dark) >= self::MIN_TEXT_RATIO) {
+            return ['background' => $colour, 'text' => $white >= $dark ? self::WHITE : self::DARK_TEXT];
+        }
+
+        $darker = self::shift($colour, '#000000', [self::WHITE], self::MIN_TEXT_RATIO);
+        $lighter = self::shift($colour, self::WHITE, [self::DARK_TEXT], self::MIN_TEXT_RATIO);
+
+        return self::ratio($colour, $darker) <= self::ratio($colour, $lighter)
+            ? ['background' => $darker, 'text' => self::WHITE]
+            : ['background' => $lighter, 'text' => self::DARK_TEXT];
     }
 
     /**

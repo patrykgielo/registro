@@ -769,3 +769,277 @@
         animation-duration: 0.01ms !important;
     }
 }
+
+/* ------------------------------------------------------------------
+ * Branch opening hours editor (LocationForm).
+ * Markup: views/filament/forms/components/opening-{week,exceptions}.blade.php. Plain CSS for the reason above;
+ * the two columns are the form's grid, the rows adapt to their own column (container queries).
+ * ------------------------------------------------------------------ */
+.oh {
+    --oh-border: var(--gray-200);
+    --oh-field: var(--gray-400);
+    --oh-bg: #fff;
+    --oh-text: var(--gray-950);
+    --oh-muted: var(--gray-600);
+    --oh-accent: var(--primary-700);
+    --oh-on: var(--primary-600);
+    --oh-off: var(--gray-500);
+    --oh-danger: var(--danger-700);
+    --oh-warn: var(--warning-800);
+    container-type: inline-size;
+    color: var(--oh-text);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.dark .oh {
+    --oh-border: color-mix(in oklab, #fff 12%, transparent);
+    --oh-field: color-mix(in oklab, #fff 32%, transparent);
+    --oh-bg: var(--gray-900);
+    --oh-text: #fff;
+    --oh-muted: var(--gray-400);
+    --oh-accent: var(--primary-300);
+    --oh-on: var(--primary-500);
+    --oh-danger: var(--danger-300);
+    --oh-warn: var(--warning-300);
+    color-scheme: dark;
+}
+
+.oh-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.5rem;
+    min-height: 1.75rem;
+}
+
+.oh-title {
+    font-weight: 600;
+}
+
+.oh-link {
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.375rem;
+    color: var(--oh-accent);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.oh-link:hover {
+    background: color-mix(in oklab, var(--oh-accent) 10%, transparent);
+}
+
+.oh-link:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.oh :focus-visible {
+    outline: 2px solid var(--oh-accent);
+    outline-offset: 2px;
+}
+
+.oh-day {
+    display: grid;
+    grid-template-columns: auto 6.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+}
+
+.oh-day + .oh-day {
+    border-top: 1px solid var(--oh-border);
+}
+
+.oh-name {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oh-times {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.oh-closed {
+    color: var(--oh-muted);
+}
+
+.oh-unknown {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    color: var(--oh-muted);
+    font-style: italic;
+}
+
+.oh-unknown .oh-link {
+    font-style: normal;
+}
+
+.oh-input {
+    height: 1.75rem;
+    min-width: 0;
+    padding: 0 0.375rem;
+    border: 1px solid var(--oh-field);
+    border-radius: 0.4375rem;
+    background: var(--oh-bg);
+    color: var(--oh-text);
+    font-size: 0.875rem;
+}
+
+.oh-input[aria-invalid='true'] {
+    border-color: var(--oh-danger);
+    box-shadow: 0 0 0 1px var(--oh-danger);
+}
+
+.oh-time {
+    width: 4rem;
+    text-align: center;
+}
+
+.oh-switch {
+    position: relative;
+    flex: none;
+    width: 2.125rem;
+    height: 1.25rem;
+    border-radius: 1.25rem;
+    background: var(--oh-off);
+}
+
+.oh-switch::after {
+    position: absolute;
+    top: 0.125rem;
+    left: 0.125rem;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 1rem;
+    background: #fff;
+    content: '';
+    transition: transform 0.15s;
+}
+
+.oh-switch[aria-checked='true'] {
+    background: var(--oh-on);
+}
+
+.oh-switch[aria-checked='true']::after {
+    transform: translateX(0.875rem);
+}
+
+.oh-list {
+    max-height: 9rem;
+    overflow-y: auto;
+    /* Room for the focus ring inside a scrolling box. */
+    padding: 0.25rem;
+    margin: 0 -0.25rem;
+}
+
+.oh-date {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.125rem;
+}
+
+.oh-remove {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    border-radius: 0.4375rem;
+    color: var(--oh-muted);
+}
+
+.oh-remove:hover {
+    background: color-mix(in oklab, var(--oh-danger) 10%, transparent);
+    color: var(--oh-danger);
+}
+
+.oh-icon {
+    width: 1rem;
+    height: 1rem;
+}
+
+.oh-button {
+    height: 1.75rem;
+    margin-top: 0.375rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--oh-field);
+    border-radius: 0.4375rem;
+    background: var(--oh-bg);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.oh-empty {
+    color: var(--oh-muted);
+}
+
+.oh-error {
+    color: var(--oh-danger);
+    font-size: 0.8125rem;
+}
+
+.oh-warning {
+    color: var(--oh-warn);
+    font-size: 0.8125rem;
+}
+
+@container (max-width: 34rem) {
+    .oh-date {
+        grid-template-columns: 9rem minmax(0, 1fr) auto;
+        padding: 0.25rem 0;
+    }
+
+    .oh-date .oh-times {
+        grid-row: 2;
+        grid-column: 1 / 3;
+    }
+
+    .oh-date .oh-remove {
+        grid-row: 1;
+        grid-column: 3;
+    }
+}
+
+@container (max-width: 19rem) {
+    .oh-day {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .oh-day .oh-times,
+    .oh-day .oh-closed,
+    .oh-day .oh-unknown {
+        grid-column: 2;
+    }
+
+    .oh-date {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .oh-date .oh-reason {
+        grid-row: 2;
+        grid-column: 1 / 3;
+    }
+
+    .oh-date .oh-times {
+        grid-row: 3;
+    }
+
+    .oh-date .oh-remove {
+        grid-column: 2;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oh-switch::after {
+        transition: none;
+    }
+}

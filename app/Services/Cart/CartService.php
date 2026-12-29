@@ -394,6 +394,9 @@ class CartService
             // identical to how a genuine 0-/1-location tenant is handled. Not
             // a gap: a tenant effectively down to one active location has
             // nothing ambiguous left to resolve.
+            // The list was cached earlier in the request; a branch may have been switched off since.
+            $this->locationContext->refresh();
+
             if ($pickupLocation === null && $this->locationContext->selectionRequired()) {
                 throw PickupLocationRequiredException::make();
             }

@@ -66,7 +66,7 @@ class LocationSelectionController extends Controller
 
         // Re-fetched with an explicit organization_id filter rather than
         // trusting Location::BelongsToOrganization's ambient global scope —
-        // mirrors LocationContext::find()'s own reasoning (models.md): that
+        // mirrors LocationContext::activeLocations()'s reasoning (models.md): that
         // scope does zero filtering in a console/queue context. Redundant
         // for this HTTP-only route today, cheap, and keeps this controller
         // correct if it's ever called from anywhere else.

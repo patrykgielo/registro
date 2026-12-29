@@ -27,6 +27,14 @@ docker compose exec -T app npm run build
 
 ---
 
+## CRITICAL: Sticky i kotwice pod nagłówkiem
+
+Element `sticky` na stronie sklepu: `top-[calc(var(--header-offset)+1rem)]`, nigdy stała (`top-24`). Nad nagłówkiem bywa pasek
+kontaktu, który firma włącza i wyłącza, więc wysokość się zmienia. Elementy `fixed` u dołu odsuwaj o `var(--dock-height)`.
+Zmienne: `resources/css/app.css`. Do 2026-12 kolumny w koszyku, kasie i na koncie chowały się pod nagłówkiem.
+
+---
+
 ## CRITICAL: Tailwind max-width vs breakpoints
 
 `max-w-*` ≠ screen breakpoints!

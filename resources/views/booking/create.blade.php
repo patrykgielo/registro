@@ -681,7 +681,7 @@
 
             <!-- Sidebar Summary (Sticky) -->
             <div class="lg:col-span-1">
-                <div class="bg-white rounded-lg shadow-lg p-6 sticky top-8">
+                <div class="bg-white rounded-lg shadow-lg p-6 sticky top-[calc(var(--header-offset)+1rem)]">
                     <h3 class="text-lg font-bold text-gray-900 mb-4">Twoja Rezerwacja</h3>
 
                     <div class="space-y-4">

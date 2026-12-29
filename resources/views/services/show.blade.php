@@ -17,7 +17,10 @@
     $isRental = $service->service_type === \App\Enums\ServiceType::ItemRental;
     $bookingEnabled = app(\App\Support\Settings\SettingsManager::class)->isBookingEnabled();
     $rentalEnabled = app(\App\Support\Settings\SettingsManager::class)->isRentalEnabled();
-    $contactPhone = app(\App\Support\Settings\SettingsManager::class)->contactInformation()['phone'] ?? null;
+    // The same number as the contact bar and the phone buttons
+    $chromeContact = \App\Support\Storefront\ContactChrome::current();
+    $contactPhone = $chromeContact->phone;
+    $contactPhoneHref = $chromeContact->phoneHref;
     $specs = $service->metadata['specs'] ?? [];
     // Without it the inquiry routes answer 404: no button, no modal (the phone stays)
     $takesInquiries = (bool) \App\Support\TenantFeature::currentTenant()?->receivesInquiries();
@@ -124,7 +127,7 @@
                     $deposit  = $shownAmount($service->deposit_amount);
                 @endphp
                 <div
-                    class="sticky top-20"
+                    class="sticky top-[calc(var(--header-offset)+1rem)]"
                     x-data="availabilityCalendar({
                         apiUrl:       '{{ $calApiUrl }}',
                         today:        '{{ $todayStr }}',
@@ -237,7 +240,7 @@
                                 </button>
                             @endif
                             @if($contactPhone)
-                                <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
+                                <x-ui.button variant="secondary" href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
                                 </x-ui.button>
                             @endif
@@ -277,7 +280,7 @@
                                 <p class="text-sm text-text-secondary text-center">{{ __('Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.') }}</p>
                             @endif
                             @if($contactPhone)
-                                <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
+                                <x-ui.button variant="secondary" href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
                                 </x-ui.button>
                             @endif
@@ -648,7 +651,7 @@
                             {{ __('services.show.book_appointment') }}
                         </x-ui.button>
                     @elseif($contactPhone)
-                        <x-ui.button href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full sm:w-auto">
+                        <x-ui.button href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full sm:w-auto">
                             {{ __('services.show.call', ['phone' => $contactPhone]) }}
                         </x-ui.button>
                     @endif
@@ -766,74 +769,13 @@
 
 {{-- ─── Inquiry modal: one per page, for both branches ─── --}}
 @if($takesInquiries)
-@php
-    $inquiryTitle = $service->price_on_request ? __('services.show.ask_price') : __('services.show.ask_about_product');
-@endphp
-<div x-data>
-    <template x-teleport="body">
-        <div
-            x-data="{ open: false }"
-            x-on:open-inquiry-modal.window="open = true"
-            x-on:keydown.escape.window="open = false"
-            x-show="open"
-            x-cloak
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="inquiry-modal-title"
-            class="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center px-4"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-        >
-            {{-- Backdrop --}}
-            <div class="absolute inset-0 bg-surface-overlay" @click="open = false" aria-hidden="true"></div>
-
-            {{-- Panel --}}
-            <div
-                class="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-raised shadow-xl"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                x-trap.inert.noscroll="open"
-            >
-                {{-- Header --}}
-                <div class="flex items-center justify-between gap-3 border-b border-border px-6 py-3">
-                    <h2 class="text-base font-semibold text-text-primary" id="inquiry-modal-title">
-                        {{ $inquiryTitle }}
-                    </h2>
-                    <button
-                        @click="open = false"
-                        type="button"
-                        class="flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-sunken transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                        aria-label="{{ __('services.show.close_dialog') }}"
-                    >
-                        <x-heroicon-m-x-mark class="h-5 w-5" />
-                    </button>
-                </div>
-
-                <div class="px-6 py-5">
-                    {{-- Service name context --}}
-                    <p class="text-sm text-text-muted mb-5">
-                        {!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}
-                    </p>
-
-                    <x-inquiry.form
-                        :action="route('service.inquiry', $service)"
-                        title-id="inquiry-modal-title"
-                        :message-required="! $service->price_on_request"
-                        x-on:open-inquiry-modal.window="reset()"
-                    />
-                </div>
-            </div>
-        </div>
-    </template>
-</div>
+<x-inquiry.modal
+    :action="route('service.inquiry', $service)"
+    :title="$service->price_on_request ? __('services.show.ask_price') : __('services.show.ask_about_product')"
+    :message-required="! $service->price_on_request"
+>
+    <x-slot:intro>{!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}</x-slot:intro>
+</x-inquiry.modal>
 @endif
 
 @endsection

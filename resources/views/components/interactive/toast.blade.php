@@ -13,7 +13,7 @@
         }
     }"
     @toast.window="add($event.detail)"
-    class="fixed bottom-4 right-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none"
+    class="fixed bottom-[calc(var(--dock-height)+1rem)] right-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none"
     aria-live="polite"
 >
     <template x-for="toast in toasts" :key="toast.id">

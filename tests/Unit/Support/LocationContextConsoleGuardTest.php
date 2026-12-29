@@ -16,9 +16,9 @@ use Tests\TestCase;
  * fail-closed for a real HTTP request (VULN-003 Layer 2) but NOT for a real
  * console/queue context: `app()->runningInConsole() && ! app()->runningUnitTests()`
  * (`BelongsToOrganization.php:36-38`) returns with ZERO filtering, not "no
- * tenant found". `LocationContext::find()`/`activeLocations()` therefore do
- * NOT rely on that scope at all — they filter by `organization_id` themselves
- * (see their docblocks).
+ * tenant found". `LocationContext::activeLocations()` therefore does NOT rely
+ * on that scope at all — it filters by `organization_id` itself (see its
+ * docblock).
  *
  * THE TRAP this file exists to avoid: `app()->runningInConsole()` is already
  * TRUE while PHPUnit runs (PHP_SAPI is 'cli') — but `app()->runningUnitTests()`

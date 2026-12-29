@@ -700,14 +700,8 @@ class RentalCatalogueLocationAvailabilityTest extends TestCase
         DB::disableQueryLog();
 
         // Matches activeLocations()'s own query shape
-        // (`->active()->ordered()->get()`, no `id =` filter, no LIMIT) —
-        // deliberately distinct from LocationContext::find()'s single-row
-        // lookup (`... and "locations"."id" = ? limit 1` / backtick
-        // equivalent, no ORDER BY), which legitimately fires more than once
-        // per request already (ShareSelectedLocation's pruneStaleSelection()
-        // + the controller's own selectedId() + the header's own selected()
-        // call for the dropdown's checkmark — three pre-existing, UNRELATED
-        // call sites, none of them touched by this phase).
+        // (`->active()->ordered()->get()`). The session selection is resolved
+        // against that list, so it adds no query of its own.
         //
         // Identifier-quote character is driver-specific — SQLite/Postgres
         // grammars quote with `"`, MySQL's with `` ` `` (Illuminate\Database\

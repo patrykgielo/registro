@@ -36,7 +36,7 @@ co zmieniło się podczas migracji.
 | [Onboarding i rejestracja](onboarding-registration.md) | Kreator rejestracji firmy (nowy tenant), rejestracja klienta, role, trial/subskrypcja |
 | [Przegląd biznesowy dla administratora](admin-business-overview.md) | Co na co dzień robi administrator/pracownik: potwierdzanie, anulowanie, zwrot środków, zarządzanie kaucją |
 | [Sekcje strony](page-sections.md) | Jak dodać sekcję z biblioteki, ułożyć kolejność i obejrzeć stronę |
-| [Oferta na stronie](oferta-na-stronie.md) | **Częściowo wdrożone w kodzie (fazy 0-5, faza 4 częściowo).** Sekcje produktów dobierane regułą, linki i menu z listy, kafelki produktów, strona wypożyczalni z kaflami kategorii i wyszukiwaniem. Planowane (fazy 6-8): zaufanie, rekomendacje, promocje z ceną |
+| [Oferta na stronie](oferta-na-stronie.md) | **Częściowo wdrożone w kodzie (fazy 0-5, faza 4 częściowo).** Sekcje produktów dobierane regułą, linki i menu z listy, kafelki produktów, strona wypożyczalni z kaflami kategorii i wyszukiwaniem, pasek kontaktu z ustawieniami. Planowane: pytania i odpowiedzi, oddziały, opinie, rekomendacje, promocje z ceną |
 
 Surowe tabele referencyjne przejść stanów (state-transition) dla wszystkich
 encji (zamówienia, rezerwacje, wynajmy, koszyki, płatności) znajdziesz w
