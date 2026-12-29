@@ -210,8 +210,6 @@ none today is marked "Currently unavailable".
 > **Status: PARTLY BUILT (Phase 6).** Ready: [enquiries in the panel, asking about a product and the "Zapytaj o
 > sprzęt" block](customer-journey-inquiry.md), the contact bar and the branch cards. The other items on the list are planned.
 
-- **FAQ block** — general questions and ones pinned to a category or product (deposit, documents,
-  transport); Google sees them as FAQ.
 - **[Branch cards](customer-journey-locations.md#what-the-customer-sees-on-the-website)** — whether it is open, address, hours with public
   holidays, phone and directions. Fill the data in under **Lokalizacje → the branch**.
 - **Reviews** — genuine only: from Google or from customers after a completed rental. The rating
@@ -298,6 +296,6 @@ PLN Y"), promotion and news listing pages, and a newsletter.
 | 3 | Wording per business type |
 | 4 | Categories with image and SEO, category tiles and rows |
 | 5 | Product tiles in four styles |
-| 6 | FAQ, contact bar, enquiries in the panel, branches, reviews |
+| 6 | Contact bar, enquiries in the panel, branches, reviews |
 | 7 | Recommendations: manual links and customer history |
 | 8 | Priced promotions, discount codes, sample cost |

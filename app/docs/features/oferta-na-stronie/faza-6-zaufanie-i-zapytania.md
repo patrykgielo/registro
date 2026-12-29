@@ -1,6 +1,6 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B scalone 2026-12-29 (PR #358), 6C scalone 2026-12-29 (PR #359), 6D gotowe, czeka na scalenie (`feature/branch-cards`), 6E–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B scalone 2026-12-29 (PR #358), 6C scalone 2026-12-29 (PR #359), 6D scalone 2026-12-29 (PR #360), 6E zrezygnowano, 6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
 według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
@@ -13,7 +13,6 @@ dostępnością online, a przegrywa na zaufaniu.
 
 | Część | Co jest | Czego brakuje |
 |---|---|---|
-| FAQ | nic | model, blok, sekcje na stronach |
 | Kontakt | telefon w stopce i na stronie produktu; nagłówek dostaje `contact-phone`, ale go nie pokazuje | pasek, godziny „dziś”, przycisk na telefonie |
 | Godziny | wolny tekst w oddziale (`{label, hours}`); `OpeningHoursParser` rozumie jednoznaczne wiersze, resztę pomija | święta i wyjątki, „czynne teraz” |
 | Zapytania | formularz tylko przy produktach „cena na zapytanie” (`ServiceInquiryController`, 422 dla pozostałych), sam e-mail | zapis w bazie, lista w panelu, formularz ogólny, ochrona przed spamem |
@@ -38,10 +37,10 @@ Jedna paczka to jeden PR. Rozmiary są szacunkiem na podstawie PR-ów fazy 4.
 | **6B Blok „Zapytaj o sprzęt”** (6.3) | wspólny formularz (okno przy produkcie i blok na stronie), trasa bez produktu, karta w bibliotece sekcji | 20–25 plików | 6A |
 | **6C Kontakt oddziału i pasek kontaktu** (6.2) | jedno miejsce ustalania kontaktu, „czynne dziś do…”, pasek, przyklejony przycisk na telefonie, ustawienia | 20–30 plików | decyzja 4; „Zapytaj” wymaga 6B |
 | **6D Oddziały** (6.4) | „Wyznacz trasę”, tryb „wszystkie oddziały” | 8–12 plików | — |
-| **6E Pytania i odpowiedzi** (6.1) | model `Faq`, zasób, blok, sekcje na stronie kategorii i produktu | 30–40 plików, 1–2 migracje | — |
+| ~~6E Pytania i odpowiedzi~~ (6.1) | zrezygnowano 2026-12-29 | — | — |
 | **6F Własne opinie** (6.5) | zaproszenie po zakończonym wynajmie, formularz, moderacja, odpowiedź firmy, ocena na karcie | 40–55 plików, 3–4 migracje | decyzja 5; osobna specyfikacja |
 
-Kolejność: **6A → 6B → 6C → 6D → 6E → 6F**. 6B i 6E zmieniają te same pliki rejestru bloków, więc nie idą równolegle.
+Kolejność: **6A → 6B → 6C → 6D → 6F**.
 
 ## 6A. Rejestr zapytań
 
@@ -255,12 +254,15 @@ godzinami pomijamy.
 
 **Poza 6D:** osadzona mapa (wymaga zgody na pliki cookie Google i nie daje nic ponad link), osobna strona oddziału, wybór oddziału z karty.
 
-## 6E. Pytania i odpowiedzi
+## 6E. Pytania i odpowiedzi: zrezygnowano (2026-12-29)
 
-- `Faq`: pytanie, odpowiedź (tekst z podstawowym formatowaniem), zakres ogólne / kategoria wypożyczalni / produkt, kolejność, aktywne.
-- Blok „Pytania i odpowiedzi” oraz sekcje na stronie kategorii i produktu; `<details>`, działa bez JavaScriptu.
-- **Bez `FAQPage` w JSON-LD.** Google przestał pokazywać te wyniki 2026-05-07, więc znacznik nic nie daje, a dwa źródła na jednej
-  stronie by się dublowały. To zmiana względem pierwotnego planu.
+Właściciel zrezygnował z tej paczki przed scaleniem jakiegokolwiek kodu. Powód: odpowiedzi musiałby ktoś napisać, a wypożyczalnie nie
+mają na to czasu. Bez treści sekcja byłaby pusta na każdej stronie.
+
+- Przypisanie jednego pytania do wielu kategorii usuwało kopiowanie, ale nie potrzebę pisania, więc nie zmieniło decyzji.
+- Kontakt w sprawie produktu zapewniają „Zapytaj o ten produkt” (6A), blok „Zapytaj o sprzęt” (6B) i pasek kontaktu (6C).
+- **Wniosek na dalsze fazy:** przed specyfikacją ustalić, kto dostarczy treść. Funkcja, która wymaga regularnej pracy firmy, żeby
+  cokolwiek pokazać, nie wchodzi do planu.
 
 ## 6F. Własne opinie (kierunek)
 
@@ -281,13 +283,13 @@ godzinami pomijamy.
 | 3 | Czy „Zapytaj” ma być też przy produktach z ceną? | tak, jako mniejszy link pod rezerwacją |
 | 4 | Godziny: wystarczy obecny tekst czy osobne pola z wyjątkami i świętami? | na start obecny tekst i pole „Dziś zamknięte / inne godziny”; osobne pola później |
 | 5 | Opinie: własne czy z Google? | własne po wynajmie, plus link do Google |
-| 6 | Wygląd | wybrane 2026-12-28: A1 cienki pasek nad nagłówkiem, B2 formularz obok karty kontaktu, D2 nagłówek i „Zapytaj” z lewej, E1 karty oddziałów |
+| 6 | Wygląd | wybrane 2026-12-28: A1 cienki pasek nad nagłówkiem, B2 formularz obok karty kontaktu, D2 (pytania; zrezygnowano 2026-12-29), E1 karty oddziałów |
 
 ## Testy (minimum)
 
 Zapytanie tworzy rekord i wysyła wiadomość z `Reply-To`; brak adresu odbiorcy nie gubi zapytania; błędy walidacji i limit wracają
 jako JSON; pole-pułapka i limiter; izolacja firm; zapytanie w eksporcie danych klienta i usunięte po okresie retencji; „czynne dziś”
-dla godzin rozumianych i nierozumianych; pasek nie zasłania nagłówka ani kotwic; FAQ pokazuje tylko aktywne wpisy; opinia bez
+dla godzin rozumianych i nierozumianych; pasek nie zasłania nagłówka ani kotwic; opinia bez
 zakończonego wynajmu odrzucona.
 
 ## Poza zakresem

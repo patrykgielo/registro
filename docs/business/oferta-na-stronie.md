@@ -207,8 +207,6 @@ nie ma, dostaje oznaczenie „Obecnie niedostępne”.
 > **Status: CZĘŚCIOWO WDROŻONE W KODZIE (Faza 6).** Gotowe: [zapytania w panelu, zapytanie o produkt i blok „Zapytaj
 > o sprzęt”](customer-journey-inquiry.md), pasek kontaktu i karty oddziałów. Pozostałe punkty listy są planowane.
 
-- **Blok FAQ** — pytania ogólne oraz przypięte do kategorii lub produktu (kaucja, dokumenty,
-  transport); Google widzi je jako FAQ.
 - **[Karty oddziałów](customer-journey-locations.md#co-klient-widzi-na-stronie)** — czy jest otwarte, adres, godziny ze świętami, telefon
   i „Wyznacz trasę”. Dane uzupełnisz w **Lokalizacje → oddział**.
 - **Opinie** — wyłącznie prawdziwe: z Google albo od klientów po zakończonym wynajmie. Ocena na
@@ -294,6 +292,6 @@ aktualności oraz newsletter.
 | 3 | Nazewnictwo per branża |
 | 4 | Kategorie ze zdjęciem i SEO, kafle i rzędy kategorii |
 | 5 | Kafelki produktów w czterech stylach |
-| 6 | FAQ, pasek kontaktu, zapytania w panelu, oddziały, opinie |
+| 6 | Pasek kontaktu, zapytania w panelu, oddziały, opinie |
 | 7 | Rekomendacje: ręczne powiązania i historia klienta |
 | 8 | Promocje z ceną, kody rabatowe, przykładowy koszt |

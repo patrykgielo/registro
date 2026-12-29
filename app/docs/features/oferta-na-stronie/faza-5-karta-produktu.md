@@ -218,6 +218,16 @@ ręczna zmiana kadru zdjęcia w formularzu, dodatkowe układy.
   `app/Filament/Support/BuilderBlocks.php` (podpowiedź pola). Testy:
   dziś w `tests/Feature/Storefront/ProductCardThemeTest.php` (stary kafelek usunięty w 5.2).
 
+## Karta z ceną na stronie produktu (2026-12-29)
+
+Od szerokości `lg` karta z ceną, koszykiem i kalendarzem zostaje na ekranie przy przewijaniu. Bywa wyższa niż ekran, więc podąża za
+kierunkiem: w dół zatrzymuje się dolną krawędzią nad dołem okna, w górę górną krawędzią pod nagłówkiem.
+
+- Element ma `data-sticky-follow` (`resources/js/sticky-follow.js`) i zwykłe `sticky` jako działanie bez skryptu.
+- Jego rodzic musi mieć `lg:self-stretch`. Siatka ma `items-start`, a bez rozciągnięcia rodzic jest tak wysoki jak karta i `sticky`
+  nie ma się gdzie przesunąć. Tak było do 2026-12-29: karta odjeżdżała razem z treścią.
+- Rozmiary skrypt czyta przy zmianie rozmiaru, nie przy każdym przewinięciu.
+
 ## Testy (minimum)
 Każdy styl × kolorystyka: nazwa, cena, jeden link, `alt`, brak koszyka i telefonu. Kolejność wyboru stylu (blok →
 ustawienie → domyślny, nieznana wartość). Podział nazwy, wiersze parametrów, cena z groszami i „na zapytanie".
