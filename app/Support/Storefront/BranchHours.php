@@ -7,6 +7,7 @@ namespace App\Support\Storefront;
 use App\Models\Location;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Str;
 
 /**
  * Everything the storefront says about one branch's hours, at one moment in the application time zone.
@@ -26,7 +27,11 @@ final readonly class BranchHours
     /**
      * @param  list<array{day: string, hours: string, closed: bool, today: bool, reason: ?string}>  $week
      * @param  list<array{date: string, reason: ?string, hours: string, closed: bool}>  $soon
-     * @param  list<array{label: string, hours: string}>  $grouped
+     * @param  list<array{label: string, hours: string, short: string, closed: bool}>  $grouped  `short` is the label
+     *                                                                                           for narrow cards
+     * @param  list<array{date: string, reason: ?string, hours: string, closed: bool}>  $upcoming  the next exceptions
+     *                                                                                             from today, for cards
+     *                                                                                             that show no dated week
      */
     public function __construct(
         public ?string $state = null,
@@ -37,6 +42,7 @@ final readonly class BranchHours
         public array $soon = [],
         public array $grouped = [],
         public ?string $note = null,
+        public array $upcoming = [],
     ) {}
 
     public static function for(Location $branch, ?CarbonInterface $now = null): self
@@ -66,11 +72,15 @@ final readonly class BranchHours
                     $weekly->rows,
                 ),
             },
-            soon: self::soon($now, $soonFrom, $exceptions),
-            grouped: $readable ? self::grouped($weekly->days) : $weekly->rows,
+            soon: self::exceptions($now, $soonFrom, $exceptions),
+            grouped: $readable ? self::grouped($weekly->days) : array_map(
+                fn (array $row): array => $row + ['short' => $row['label'], 'closed' => false],
+                $weekly->rows,
+            ),
             note: $readable
                 ? $weekly->noteWithLeftovers($branch->opening_note)
                 : CategoryBlockData::text($branch->opening_note),
+            upcoming: self::exceptions($now, $now, $exceptions, withWeekday: true),
         );
     }
 
@@ -199,40 +209,46 @@ final readonly class BranchHours
     }
 
     /**
+     * The first few exceptions from $from to three weeks after now.
+     *
      * @param  array<string, array{value: array{opens: string, closes: string}|false|null, raw: string, reason: ?string}>  $exceptions
      * @return list<array{date: string, reason: ?string, hours: string, closed: bool}>
      */
-    private static function soon(CarbonImmutable $now, CarbonImmutable $from, array $exceptions): array
+    private static function exceptions(CarbonImmutable $now, CarbonImmutable $from, array $exceptions, bool $withWeekday = false): array
     {
         $first = $from->format('Y-m-d');
         $last = $now->addDays(self::SOON_DAYS)->format('Y-m-d');
-        $soon = [];
+        $found = [];
 
         foreach ($exceptions as $date => $exception) {
             if ($date < $first || $date > $last) {
                 continue;
             }
 
-            $soon[] = [
-                'date' => self::date(CarbonImmutable::createFromFormat('Y-m-d', $date, $now->timezone)),
+            $day = CarbonImmutable::createFromFormat('Y-m-d', $date, $now->timezone);
+
+            $found[] = [
+                'date' => $withWeekday
+                    ? __('storefront.hours.date_with_weekday', ['weekday' => self::shortDay($day->englishDayOfWeek), 'date' => self::date($day)])
+                    : self::date($day),
                 'reason' => $exception['reason'],
                 'hours' => self::hours($exception['value'], $exception['raw']),
                 'closed' => $exception['value'] === false,
             ];
 
-            if (count($soon) === self::SOON_LIMIT) {
+            if (count($found) === self::SOON_LIMIT) {
                 break;
             }
         }
 
-        return $soon;
+        return $found;
     }
 
     /**
      * The ordinary week with consecutive equal days joined; a day without information breaks the run.
      *
      * @param  array<string, array{opens: string, closes: string}|false>  $days
-     * @return list<array{label: string, hours: string}>
+     * @return list<array{label: string, hours: string, short: string, closed: bool}>
      */
     private static function grouped(array $days): array
     {
@@ -253,15 +269,32 @@ final readonly class BranchHours
             $previous = $value;
         }
 
-        return array_map(fn (array $run): array => [
-            'label' => $run['from'] === $run['to']
+        return array_map(function (array $run): array {
+            $single = $run['from'] === $run['to'];
+            $label = $single
                 ? __('storefront.hours.days')[strtolower($run['from'])]
                 : __('storefront.hours.day_range', [
                     'from' => __('storefront.hours.days')[strtolower($run['from'])],
                     'to' => __('storefront.hours.days_to')[strtolower($run['to'])],
+                ]);
+
+            return [
+                'label' => $label,
+                'hours' => self::hours($run['value'], ''),
+                // Only the first letter of the line is a capital: "Pon. – pt.".
+                'short' => $single ? $label : __('storefront.hours.day_range', [
+                    'from' => Str::ucfirst(self::shortDay($run['from'])),
+                    'to' => self::shortDay($run['to']),
                 ]),
-            'hours' => self::hours($run['value'], ''),
-        ], $runs);
+                'closed' => $run['value'] === false,
+            ];
+        }, $runs);
+    }
+
+    /** "pon." in Polish, "Mon" in English. */
+    private static function shortDay(string $day): string
+    {
+        return __('storefront.hours.days_short')[strtolower($day)];
     }
 
     /** @param array{opens: string, closes: string}|false|null $value */

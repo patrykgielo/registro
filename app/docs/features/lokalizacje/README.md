@@ -274,12 +274,11 @@ Plan powstał z pomiaru kodu (7 równoległych sond), trzech niezależnych waria
 i trzech sędziów oceniających je w soczewkach poprawności, produktu i wdrażalności — nie
 z założeń. Każdy fakt w dokumentach ma dowód `plik:linia`.
 
-## Znane ograniczenia (stan 2026-08-29)
+## Znane ograniczenia (stan 2026-12-29)
 
 | Ograniczenie | Skutek | Zgłoszenie |
 |---|---|---|
-| Blok „Siatka treści" nie ma trybu „wszystkie" | Dodany oddział **nie pojawia się** na stronie, dopóki ktoś ręcznie nie dopisze go do bloku. Nic o tym nie informuje | [`123k99ct3xt`](https://app.clickup.com/t/123k99ct3xt) |
 | Brak trasy pojedynczego oddziału | Oddział istnieje wyłącznie jako karta w siatce; `slug` jest w schemacie, ale nic go nie konsumuje | — |
 
-Pierwsza pozycja wygląda dla właściciela tak: „wypełniłem wszystko, a na stronie tego nie ma".
-Przy diagnozie sprawdź blok CMS **zanim** zaczniesz szukać w kodzie lokalizacji.
+Nowego oddziału nie ma na stronie? Sprawdź najpierw blok „Oddziały”: przy „Wybrane ręcznie” (także każdy blok zapisany przed 6D)
+trzeba go dopisać do listy, przy „Wszystkie aktywne” pojawia się sam.

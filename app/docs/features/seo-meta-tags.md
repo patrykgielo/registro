@@ -229,23 +229,12 @@ One shared observer instead of three near-identical `booted()` hooks (the patter
 
 ## JSON-LD z komponentu Blade — `LocalBusiness` dla oddziałów (2026-08-30)
 
-Dotąd dane strukturalne budował **kontroler** (`ServiceController::buildSchema()`) i wstrzykiwał
-je do widoku. Karta oddziału (`components/ios/location-card.blade.php`) emituje własny
-`LocalBusiness` **bezpośrednio z komponentu** — świadome odstępstwo, bo karta nie ma własnego
-kontrolera: jest osadzana przez blok CMS „Siatka treści"
-(`content-blocks/content-grid.blade.php:108`) i na jednej stronie może ich być wiele. Komponent
-to jedyne miejsce, które w chwili renderowania zna dokładnie jeden `$location`.
+Dane strukturalne produktu buduje kontroler (`ServiceController::buildSchema()`), a oddziału `App\Support\Seo\LocalBusinessSchema`,
+wołane z karty (`components/ios/location-card.blade.php`). Karta nie ma własnego kontrolera: osadza ją blok „Siatka treści”
+i na jednej stronie może ich być wiele. Wiele bloków `<script type="application/ld+json">` na stronie jest zgodne ze schema.org i Google.
 
-Wiele bloków `<script type="application/ld+json">` na stronie jest zgodne ze schema.org i Google.
-
-### Escapowanie — inny mechanizm niż w kontrolerze
-
-`ServiceController` używa `JSON_HEX_TAG|JSON_HEX_AMP`. Karta używa
-`JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES` (czytelne polskie znaki i URL-e), co **nie**
-ucieka `</` automatycznie — dlatego robi to jawnie przez `str_replace('</', '<\/', $json)`.
-Oba warianty są bezpieczne, ale to **dwa różne mechanizmy** i nie wolno ich pomylić:
-skopiowanie flag bez `str_replace` otwiera wstrzyknięcie `</script>` przez nazwę oddziału.
-Pinowane testem wstrzykującym `</script><script>alert(1)</script>` w nazwę.
+Obie ścieżki kodują `<` i `&` flagami `JSON_HEX_TAG | JSON_HEX_AMP`, więc nazwa oddziału nie zamknie znacznika `<script>`.
+Pinuje to test wstrzykujący `</script><script>alert(1)</script>` w nazwę.
 
 ### Godziny otwarcia — parser celowo odmawia zgadywania
 
@@ -264,8 +253,12 @@ z kropką lub dwukropkiem i separatorem `-`, `–`, `—`.
 zakresu (`25:00`). `Zamknięte` nie daje specyfikacji: dzień jest pomijany.
 
 Odrzucony wiersz jest **pomijany** w danych strukturalnych, a reszta pewnych pól (adres,
-telefon, e-mail, współrzędne) emitowana normalnie. Wyjątki z wybranych dni
-(`opening_exceptions`) **nie** trafiają do danych strukturalnych (paczka 6D).
+telefon, e-mail, współrzędne) emitowana normalnie.
+
+**Wyjątki** (`opening_exceptions`, od dziś w przód) to dodatkowe wpisy `openingHoursSpecification` z `validFrom` = `validThrough`
+i bez `dayOfWeek`; zamknięte cały dzień to `opens` i `closes` równe `00:00`. Tak opisuje to dokumentacja Google dla firm lokalnych.
+`specialOpeningHoursSpecification` istnieje w schema.org, ale Google go tam nie wymienia, więc go nie używamy. Wyjątek z godzinami,
+których nie da się odczytać, jest pomijany.
 
 Pasek i karty czytają te same wiersze surowiej (`WeeklyHours`, `BranchHours`): tydzień, którego
 nie da się w całości zrozumieć, pokazują tak, jak go wpisano, bez „Otwarte/Zamknięte”.

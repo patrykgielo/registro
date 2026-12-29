@@ -90,6 +90,12 @@ class LocationContext
         return $this->selected()?->id;
     }
 
+    /** The branch to mark as the customer's own: only where there was something to choose. */
+    public function highlightedId(): ?int
+    {
+        return $this->selectionRequired() ? $this->selectedId() : null;
+    }
+
     /**
      * Tenant-level property, independent of whether anything is currently
      * selected. 0 or 1 active location → nothing for a client to choose

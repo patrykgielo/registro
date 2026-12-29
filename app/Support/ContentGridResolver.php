@@ -187,6 +187,15 @@ class ContentGridResolver
     }
 
     /**
+     * A `locations` block that shows every active branch. Anything but `all` in `locations_scope` - including no
+     * key, as on every block saved before it existed - means the hand-picked list.
+     */
+    public static function showsAllLocations(mixed $type, mixed $blockData): bool
+    {
+        return $type === 'locations' && is_array($blockData) && ($blockData['locations_scope'] ?? null) === 'all';
+    }
+
+    /**
      * The criteria of an automatic block, or null when the block is manual - or when its stored
      * `query` is not a key => value map. Corrupt data must render NOTHING, never "every product".
      */
@@ -207,7 +216,7 @@ class ContentGridResolver
 
     /**
      * Entry point for the block view: the VISIBLE items of a block, manual or automatic.
-     * Both modes end in the same visibility gate (see ServiceGridQuery / visibleQuery()).
+     * Every mode ends in the same visibility gate (see ServiceGridQuery / visibleQuery() / Location::active()).
      */
     public static function resolve(mixed $type, mixed $blockData): Collection
     {
@@ -217,6 +226,11 @@ class ContentGridResolver
             return $criteria === null
                 ? collect()
                 : ServiceGridQuery::resolve($criteria, TenantFeature::currentTenant());
+        }
+
+        if (self::showsAllLocations($type, $blockData)) {
+            // Active and of the current tenant only, in panel order.
+            return app(LocationContext::class)->activeLocations()->take(self::MAX_ITEMS)->values();
         }
 
         return self::resolveItems($type, is_array($blockData) ? ($blockData['content_items'] ?? []) : []);

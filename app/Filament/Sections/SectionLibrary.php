@@ -83,7 +83,8 @@ final class SectionLibrary
             self::contentList('portfolio', 'portfolio', 'Realizacje',
                 'Gdy chcesz pokazać zdjęcia z wykonanych prac.', 'portfolio', ['portfolio', 'zdjęcie', 'zdjęcia', 'prace']),
             self::contentList('branches', 'locations', 'Oddziały',
-                'Gdy klient ma znaleźć najbliższy punkt odbioru.', 'branches', ['lokalizacje', 'adres', 'mapa', 'punkty odbioru']),
+                'Gdy klient ma znaleźć najbliższy punkt odbioru.', 'branches', ['lokalizacje', 'adres', 'mapa', 'punkty odbioru'],
+                ['locations_scope' => 'all']),
             self::contentList('news', 'posts', 'Aktualności',
                 'Gdy piszesz o tym, co nowego w firmie, i chcesz pokazać wpisy.', 'news', ['wpisy', 'blog', 'posty']),
             self::contentList('promos', 'promotions', 'Promocje',
@@ -207,12 +208,16 @@ final class SectionLibrary
         ], requiresModule: $requiresModule, matcher: self::automaticList($rule));
     }
 
-    /** @param  array<int, string>  $synonyms */
-    private static function contentList(string $key, string $contentType, string $label, string $description, string $picture, array $synonyms): SectionPreset
+    /**
+     * @param  array<int, string>  $synonyms
+     * @param  array<string, mixed>  $state
+     */
+    private static function contentList(string $key, string $contentType, string $label, string $description, string $picture, array $synonyms, array $state = []): SectionPreset
     {
         return new SectionPreset($key, 'content_grid', SectionGroup::Company, $label, $description, $picture, $synonyms, [
             'content_type' => $contentType,
             'heading' => $label,
+            ...$state,
         ], matcher: fn (array $data): bool => ($data['content_type'] ?? null) === $contentType);
     }
 }

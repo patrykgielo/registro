@@ -1,6 +1,6 @@
 # Faza 6 — Zaufanie i zapytania
 
-**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B scalone 2026-12-29 (PR #358), 6C w budowie (`feature/contact-bar`), 6D–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
+**Status:** 🟡 w trakcie: 6A scalone 2026-12-28 (PR #357), 6B scalone 2026-12-29 (PR #358), 6C scalone 2026-12-29 (PR #359), 6D gotowe, czeka na scalenie (`feature/branch-cards`), 6E–6F przed kodem. Właściciel wybrał wygląd z makiet (A1, B2, D2, E1); decyzje 1–4 przyjęte
 według propozycji i każdą można później zmienić. Decyzja 5 czeka do 6F.
 
 ## Cel biznesowy
@@ -177,8 +177,7 @@ razem z dniem. **Dzień, którego nie było w starym zapisie albo nie dało się
 „Brak informacji” i przycisk „Zamknięte”, a zapis innych danych oddziału niczego za firmę nie rozstrzyga (dzień nie dostaje wiersza).
 Oddział bez godzin i bez dopisku zaczyna od samych dni zamkniętych i dopóki nic nie włączono, nie zapisuje nic.
 Sam dopisek bez godzin oznacza dni nieznane, bo to może być nieodczytany stary wpis.
-Stary wiersz o świętach edytor zamienia na propozycję wyjątków na najbliższe 12 miesięcy. Karty wyjątków jeszcze nie pokazują (6D),
-więc do tego czasu po zapisie nie mówią o świętach nic.
+Stary wiersz o świętach edytor zamienia na propozycję wyjątków na najbliższe 12 miesięcy. Karty oddziałów pokazują te wyjątki od 6D.
 
 **Edytor w panelu: siedem stałych wierszy.** Przełącznik, dzień, od, do. Bez przesuwania, dodawania i kosza. „7”, „7.30” i „730”
 zmieniają się na „7:00” i „7:30”. „Poniedziałek na wt–pt” kopiuje jednym kliknięciem. Obok lista „Inne godziny w wybrane dni”:
@@ -220,9 +219,41 @@ elementem całej strony, więc ma własne ustawienia i wybór koloru, bo to, co 
 
 ## 6D. Oddziały
 
-„Wyznacz trasę” (link do nawigacji, bez kosztu API), tryb „wszystkie aktywne oddziały” obok ręcznego wyboru, oznaczenie oddziału
-wybranego przez klienta. Święta i inne wyjątki z 6C także na karcie oddziału, na karcie przy formularzu i w danych dla Google
-(`specialOpeningHoursSpecification`). Osadzonej mapy nie ma: wymaga zgody na pliki cookie Google i nie daje nic ponad link.
+Blok „Oddziały” (Siatka treści, typ Lokalizacje) z kartami z makiety E1. Godziny widać od razu, bez klikania
+(wariant A, wybór właściciela z 2026-12-29).
+
+**Które oddziały.** Pole „Które oddziały” w bloku: „Wszystkie aktywne” albo „Wybrane ręcznie”. Klucz `locations_scope` (`all` / `manual`).
+
+- Blok zapisany wcześniej nie ma klucza i działa jak ręczny. Nowy blok z biblioteki sekcji startuje od „Wszystkie aktywne”.
+- „Wszystkie” bierze `LocationContext::activeLocations()` w kolejności z panelu, najwyżej `ContentGridResolver::MAX_ITEMS`.
+- Zmiana typu treści czyści wybór. Nieznana wartość klucza znaczy „ręcznie”, nigdy „wszystkie”.
+
+**Karta.** Nazwa, stan („Otwarte do 17:00”), adres, godziny, wyjątki, dopisek, telefon i „Wyznacz trasę”.
+
+- Jeden oddział w bloku: karta na całą szerokość, zdjęcie z lewej, godziny z prawej. Dwa: po dwie w rzędzie. Trzy i więcej: tyle
+  kolumn, ile ustawiono w bloku.
+- Bez zdjęcia nie ma szarego pola zastępczego.
+- „Twój oddział”: tylko gdy klient wybrał oddział i firma ma więcej niż jeden aktywny. Sam blok niczego nie wybiera, od tego jest pasek.
+- „Wyznacz trasę”: link do nawigacji Google, bez API i bez kosztu. Jedno miejsce budowania adresu dla karty i paska: współrzędne,
+  gdy są, w przeciwnym razie adres tekstem. Bez obu nie ma przycisku.
+- Wyjątki: do trzech najbliższych od dziś, w ciągu trzech tygodni. Pasek liczy je dopiero po bieżącym tygodniu, bo sam tydzień już
+  je pokazuje; karta tygodnia z datami nie ma, więc potrzebuje własnej listy. Ta sama lista na karcie przy formularzu zapytania.
+
+**Wąskie miejsce** (rozstrzygnięte po przeglądzie). Ten sam blok stoi na zwykłej stronie i w wąskiej kolumnie strony produktu,
+więc o układzie decyduje szerokość miejsca, nie ekranu (zapytania kontenerowe w `resources/css/branch-card.css`):
+
+- Liczba kolumn z bloku to górna granica. Siatka zmniejsza ją sama, gdy karta byłaby węższa niż 13rem.
+- Godziny nigdy nie są ucinane ani łamane w środku. Gdy nie mieszczą się obok dnia, schodzą pod niego.
+- `display: flex` na wierszach tabeli odbiera jej znaczenie w części przeglądarek, dlatego tabela ma jawne role ARIA.
+- Rzędy sąsiednich kart są wyrównane (`subgrid`) tylko wtedy, gdy zdjęcie mają wszystkie oddziały albo żaden.
+- Szeroka karta bez godzin, wyjątków i dopisku nie drukuje pustej kolumny: pusty element tworzył pasek obok zdjęcia.
+
+**Dane dla Google.** Wyjątki trafiają do `openingHoursSpecification` jako wpisy z `validFrom` i `validThrough` (ten sam dzień).
+Zamknięte przez cały dzień: `opens` i `closes` równe `00:00`. Tak opisuje to dokumentacja Google dla firm lokalnych;
+`specialOpeningHoursSpecification` jest w schema.org, ale Google go tam nie wymienia, więc go nie używamy. Wyjątek z nieczytelnymi
+godzinami pomijamy.
+
+**Poza 6D:** osadzona mapa (wymaga zgody na pliki cookie Google i nie daje nic ponad link), osobna strona oddziału, wybór oddziału z karty.
 
 ## 6E. Pytania i odpowiedzi
 

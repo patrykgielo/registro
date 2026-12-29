@@ -8,6 +8,7 @@ use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Sections\SectionLibrary;
 use App\Filament\Sections\SectionPreset;
 use App\Support\ContentGrid\ServiceGridCriteria;
+use App\Support\ContentGridResolver;
 use App\Support\Storefront\ProductTabsBlock;
 use Filament\Forms\Components\Builder\Block;
 use Illuminate\Support\HtmlString;
@@ -166,6 +167,8 @@ final class BuilderBlockSummary
 
         if (blank($data['content_type'] ?? null)) {
             $badges[] = ['warn', 'Wybierz, co pokazać'];
+        } elseif (ContentGridResolver::showsAllLocations($data['content_type'], $data)) {
+            $badges[] = ['ok', 'Wszystkie aktywne oddziały'];
         } elseif ($data['content_type'] === 'services' && ($data['mode'] ?? null) === 'query') {
             $limit = $data['query']['limit'] ?? null;
 
@@ -213,7 +216,8 @@ final class BuilderBlockSummary
     {
         $contentType = $data['content_type'] ?? null;
 
-        if ($type !== 'content_grid' || blank($contentType) || ($contentType === 'services' && ($data['mode'] ?? null) === 'query')) {
+        if ($type !== 'content_grid' || blank($contentType) || ($contentType === 'services' && ($data['mode'] ?? null) === 'query')
+            || ContentGridResolver::showsAllLocations($contentType, $data)) {
             return '';
         }
 

@@ -1,25 +1,22 @@
 # Podróż klienta — Wybór oddziału
 
-> **Status: CZĘŚCIOWO WDROŻONE** (stan 2026-08-29).
-> **Oddział już istnieje** — jako encja z adresem, godzinami, zdjęciem i galerią, zarządzalny
-> w panelu i **widoczny na stronie** (fazy 0-2, PR #227-#231).
-> **Jeszcze nie istnieje** wybór oddziału przez klienta ani dostępność per punkt — to fazy 5-6,
-> zaplanowane na kolejne etapy.
-> Sekcja „Co klient widzi dziś" opisuje stan faktyczny; reszta dokumentu opisuje stan docelowy.
+> **Status: WDROŻONE** (stan 2026-12-29).
+> Oddział ma adres, godziny, zdjęcie i galerię, jest widoczny na stronie, a klient wybiera go w pasku kontaktu lub nagłówku.
+> Dostępność, koszyk i odbiór dotyczą wybranego oddziału.
 > Szczegóły techniczne: [`app/docs/features/lokalizacje/`](../../app/docs/features/lokalizacje/README.md).
 
 **Dla klientów:** jeśli Twoja firma ma kilka oddziałów, klient wybiera oddział raz — jak sklep
 w Castoramie — a katalog, dostępność i odbiór dotyczą już tylko tego punktu. Jeśli masz jedną
 siedzibę, klient nie zobaczy żadnego wyboru i wszystko wygląda tak jak dziś.
 
-Dotyczy tenantów z włączoną flagą `multi_location_stock`. Rozszerza
+Wybór pojawia się sam, gdy firma ma co najmniej dwa aktywne oddziały. Rozszerza
 [podróż wypożyczenia](customer-journey-rental.md) — nie zastępuje jej.
 
 ## Zasada nadrzędna
 
 **Jedno zamówienie = jeden oddział odbioru.** Klient potrzebujący sprzętu z dwóch punktów składa
-dwa zamówienia. Ta reguła **będzie** wymuszona schematem (`carts.location_id`, Faza 6), a nie
-dyscypliną kodu — nie da się jej wtedy obejść przypadkiem. Kolumna jeszcze nie istnieje.
+dwa zamówienia. Koszyk zapamiętuje jeden oddział (`carts.location_id`),
+więc tej reguły nie da się obejść przypadkiem.
 
 ## Pełna ścieżka
 
@@ -31,7 +28,7 @@ flowchart TD
     CTX -- Nie --> AUTO["Oddział główny ustawiony automatycznie\nPrzełącznik się NIE renderuje"]
     AUTO --> CAT
 
-    CTX -- Tak --> DEFAULT["Oddział główny ustawiony wstępnie\nPrzełącznik widoczny w pasku nad nagłówkiem"]
+    CTX -- Tak --> DEFAULT["Pasek pokazuje oddział główny,\nklient wybiera swój\nPrzełącznik widoczny w pasku nad nagłówkiem"]
     DEFAULT --> CAT["/wypozyczalnia\nKatalog"]
 
     CAT --> CARD["Kafelek sprzętu\nDostępne w Twoim oddziale: N szt."]
@@ -55,7 +52,7 @@ flowchart TD
     REVALIDATE -- Tak --> ORDER["Zamówienie złożone\nProtokół wydania z adresem oddziału"]
 ```
 
-## Co klient widzi DZIŚ
+## Co klient widzi na stronie
 
 Oddziały pojawiają się na stronie jako **karty w sekcji „Oddziały"** na dowolnej stronie CMS.
 Karta pokazuje:
@@ -66,15 +63,16 @@ Karta pokazuje:
 | Symbol jako plakietka przy nazwie | pole „Symbol" (np. `MMZ`) |
 | Adres | ulica, budynek, kod, miasto |
 | Krótki opis | pole „Opis", skracany do 120 znaków |
-| Godziny otwarcia | tabela „Godziny otwarcia" |
+| „Otwarte do 17:00” albo „Zamknięte · jutro od 7:00” | godziny oddziału |
+| Godziny otwarcia oraz święta i inne wyjątki z najbliższych trzech tygodni (najwyżej trzy) | „Godziny otwarcia” |
 | Zdjęcie siedziby | pole „Zdjęcie siedziby" |
 | Pasek do 4 miniatur galerii, z licznikiem „+N" | pole „Galeria" |
 | Telefon (klikalny) i e-mail (klikalny) | pola „Telefon", „E-mail" |
-| „Zobacz na mapie" | współrzędne z pickera, z zapasowym wyszukaniem po adresie |
+| „Wyznacz trasę” (otwiera nawigację Google) | punkt na mapie, a gdy go nie ma, adres. Po zmianie adresu przesuń też punkt na mapie |
+| Znaczek „Twój oddział” | oddział wybrany przez klienta, gdy firma ma ich kilka |
 
-**Czego nie ma:** oddział nie ma własnej podstrony ani adresu URL — istnieje wyłącznie jako
-karta w siatce. Klient nie wybiera oddziału, katalog i dostępność nie są jeszcze podzielone
-na punkty.
+Firma z jednym oddziałem dostaje jedną szeroką kartę, a z dwoma dwie obok siebie. Oddział nie ma własnej podstrony: cały opis
+mieści się na karcie.
 
 ### Godziny otwarcia trafiają do Google
 
@@ -83,7 +81,7 @@ w formacie, który rozumie wyszukiwarka (`LocalBusiness` wg schema.org) — raze
 telefonem i współrzędnymi. To materiał, z którego Google buduje panel firmy przy wynikach
 wyszukiwania i w mapach.
 
-Godziny ustawione przełącznikami dni trafiają tam zawsze. Dopisek do godzin zobaczy klient, ale nie wyszukiwarka.
+Godziny ustawione przełącznikami dni trafiają tam zawsze, a razem z nimi święta i inne dni z listy wyjątków. Dopisek do godzin zobaczy klient, ale nie wyszukiwarka.
 
 ### Godziny otwarcia i dni wyjątkowe
 
@@ -91,27 +89,25 @@ Z tych samych godzin powstaje „Otwarte do 17:00” i cały tydzień w [pasku k
 Każdy dzień tygodnia ma przy oddziale swój przełącznik i godziny. Święta dodasz jednym przyciskiem, a urlop i skrócone dni
 wpiszesz na liście „Inne godziny w wybrane dni”.
 
-### Dwa kroki, o których trzeba pamiętać
+### Które oddziały widać na stronie
 
-**1. Po dodaniu oddziału dopisz go do strony.** Sekcja „Oddziały" trzyma ręcznie
-wybraną listę elementów i nie ma opcji „wszystkie". Po dodaniu nowego oddziału trzeba wejść
-w stronę CMS i dopisać go do sekcji. Nic o tym nie przypomina — strona po prostu wygląda tak
-jak wcześniej.
+W ustawieniach sekcji „Oddziały” wybierz jedną z opcji:
 
-**2. Żeby oddział zniknął ze strony, usuń go z sekcji.** Odznaczenie „Aktywna" usuwa oddział
-z listy do wyboru w panelu, ale jeśli był już dodany do sekcji — nadal się renderuje.
-Żeby zniknął, trzeba usunąć go z sekcji.
+- **Wszystkie aktywne** (domyślnie w nowej sekcji): nowy oddział pojawia się na stronie sam, w kolejności z listy lokalizacji.
+- **Wybrane ręcznie**: widać tylko oddziały z listy. Nowy oddział dopisz do niej samodzielnie. Tak działają też sekcje dodane
+  wcześniej, dopóki nie przełączysz ich na „Wszystkie aktywne”.
 
-Obie sytuacje wyglądają dla właściciela tak samo: „ustawiłem, a strona pokazuje co innego".
-Przy każdej takiej skardze sprawdź najpierw sekcję „Oddziały", a dopiero potem oddział.
+Oddział z odznaczonym polem „Aktywna” znika ze strony w obu przypadkach i wraca po ponownym zaznaczeniu.
+
+Dodaj zdjęcia wszystkim oddziałom albo żadnemu: karty mają wtedy równą wysokość.
 
 ---
 
-## Co klient zobaczy docelowo (fazy 5-6)
+## Co klient widzi przy wynajmie
 
-| Etap | Co się zmienia względem dziś |
+| Etap | Co widzi klient |
 |---|---|
-| Wejście na stronę | Oddział główny ustawiony wstępnie; przełącznik w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu) nad nagłówkiem (tylko gdy oddziałów > 1); po wyłączeniu paska w nagłówku |
+| Wejście na stronę | Pasek pokazuje oddział główny. Dopóki klient nie wybierze swojego, katalog liczy sprzęt ze wszystkich oddziałów, a zamówienie poprosi o wybór. Przełącznik w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu) nad nagłówkiem (tylko gdy oddziałów > 1); po wyłączeniu paska w nagłówku |
 | Katalog | Kafelek pokazuje dostępność **w wybranym oddziale**, nie sumę ze wszystkich |
 | Strona sprzętu | Kalendarz i licznik dotyczą wybranego oddziału. Dodatkowo: „Dostępne też w: Gdańsk (2 szt.)" |
 | Koszyk | Niesie jeden oddział odbioru; zmiana oddziału z niepustym koszykiem to **jawne pytanie**, nie błąd |

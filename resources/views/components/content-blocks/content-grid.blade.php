@@ -51,24 +51,52 @@
             :columns="$data['columns'] ?? null"
             :surface="$tone->cardSurface"
         />
+    @elseif($contentType === 'locations')
+        {{-- A branch has no page of its own: its own card, not x-cms.card --}}
+        @php
+            $ownBranch = app(\App\Support\LocationContext::class)->highlightedId();
+        @endphp
+
+        @if($items->count() === 1)
+            <div class="not-prose">
+                <x-ios.location-card :location="$items->first()" :dark="$isDark" :selected="$items->first()->id === $ownBranch" wide />
+            </div>
+        @else
+            @php
+                $withPhoto = $items->filter(fn ($branch) => filled($branch->photo))->count();
+                // Rows line up across cards, unless only some have a photo: those keep their natural heights
+                $aligned = $withPhoto === 0 || $withPhoto === $items->count();
+                $branchColumns = $items->count() === 2 ? '2' : \App\Support\Cms\GridColumns::normalize($data['columns'] ?? null);
+                $branchGrid = \Illuminate\Support\Arr::toCssClasses([
+                    'not-prose',
+                    'branch-grid--two' => $branchColumns === '2',
+                    'branch-grid--three' => $branchColumns === '3',
+                    'branch-grid--four' => $branchColumns === '4',
+                    'branch-grid--aligned' => $aligned,
+                    'items-start' => ! $aligned,
+                ]);
+            @endphp
+            <div class="branch-list">
+                <x-cms.columns-grid :columns="$branchColumns" gap="6" :class="$branchGrid">
+                    @foreach($items as $item)
+                        <x-ios.location-card :location="$item" :dark="$isDark" :selected="$item->id === $ownBranch" />
+                    @endforeach
+                </x-cms.columns-grid>
+            </div>
+        @endif
     @else
         <x-cms.columns-grid :columns="$data['columns'] ?? null" gap="8">
             @foreach($items as $item)
-                @if($contentType === 'locations')
-                    {{-- Has no detail route (out of Faza 1 scope) — own card, not x-cms.card --}}
-                    <x-ios.location-card :location="$item" :dark="$isDark" />
-                @else
-                    {{-- CMS Content Card for posts, promotions, portfolio --}}
-                    @php
-                        $itemUrl = ($item->slug ?? false) ? route(match($contentType) {
-                            'posts' => 'post.show',
-                            'promotions' => 'promotion.show',
-                            'portfolio' => 'portfolio.show',
-                            default => 'home'
-                        }, $item->slug) : '#';
-                    @endphp
-                    <x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />
-                @endif
+                {{-- CMS Content Card for posts, promotions, portfolio --}}
+                @php
+                    $itemUrl = ($item->slug ?? false) ? route(match($contentType) {
+                        'posts' => 'post.show',
+                        'promotions' => 'promotion.show',
+                        'portfolio' => 'portfolio.show',
+                        default => 'home'
+                    }, $item->slug) : '#';
+                @endphp
+                <x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />
             @endforeach
         </x-cms.columns-grid>
     @endif

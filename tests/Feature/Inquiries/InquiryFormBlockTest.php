@@ -12,6 +12,7 @@ use App\Support\Storefront\ContactDetails;
 use App\Support\Storefront\InquiryFormBlock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -96,7 +97,12 @@ class InquiryFormBlockTest extends TestCase
         // Never the company's address next to the branch's phone.
         $this->assertNull($contact->email);
         $this->assertSame(
-            [['label' => __('storefront.hours.days.monday').' – '.__('storefront.hours.days_to.friday'), 'hours' => '7:00–17:00']],
+            [[
+                'label' => __('storefront.hours.days.monday').' – '.__('storefront.hours.days_to.friday'),
+                'hours' => '7:00–17:00',
+                'short' => Str::ucfirst(__('storefront.hours.days_short.monday')).' – '.__('storefront.hours.days_short.friday'),
+                'closed' => false,
+            ]],
             $contact->hours,
         );
     }

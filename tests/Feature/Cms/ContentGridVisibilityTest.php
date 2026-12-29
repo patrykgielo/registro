@@ -87,7 +87,9 @@ class ContentGridVisibilityTest extends TestCase
     private function assertInOrder(string $html, array $names): void
     {
         // The header's branch switcher also lists branch names, in its own order.
-        $html = substr($html, (int) strpos($html, 'lg:grid-cols-3 gap-8'));
+        $main = strpos($html, '<main');
+        $this->assertNotFalse($main);
+        $html = substr($html, $main);
         $last = -1;
         foreach ($names as $name) {
             $pos = strpos($html, $name);

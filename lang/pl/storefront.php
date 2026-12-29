@@ -122,6 +122,7 @@ return [
         'no_information' => 'Brak informacji',
         'date' => ':day :month',
         'date_on' => ':date',
+        'date_with_weekday' => ':weekday :date',
         'day_range' => ':from – :to',
         'days' => [
             'monday' => 'Poniedziałek',
@@ -173,6 +174,16 @@ return [
             11 => 'listopada',
             12 => 'grudnia',
         ],
+    ],
+    'branch' => [
+        'yours' => 'Twój oddział',
+        'hours' => 'Godziny otwarcia',
+        'hours_of' => 'Godziny otwarcia: :branch',
+        'exceptions' => 'Inne godziny w wybrane dni',
+        'route' => 'Wyznacz trasę',
+        'route_label' => 'Wyznacz trasę: :branch, otwiera się w nowej karcie',
+        'call_label' => 'Zadzwoń: :phone, :branch',
+        'photo' => 'Zdjęcie oddziału: :branch',
     ],
     'contact_bar' => [
         'label' => 'Kontakt',

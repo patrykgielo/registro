@@ -122,7 +122,10 @@ class BranchHoursTest extends TestCase
         $this->assertSame(array_column($week, 'label'), array_column($hours->week, 'day'));
         $this->assertSame(array_column($week, 'hours'), array_column($hours->week, 'hours'));
         $this->assertSame([false], array_values(array_unique(array_column($hours->week, 'today'))));
-        $this->assertSame($week, $hours->grouped);
+        $this->assertSame(
+            array_map(fn (array $row): array => $row + ['short' => $row['label'], 'closed' => false], $week),
+            $hours->grouped,
+        );
         $this->assertSame('Dopisek', $hours->note);
     }
 
@@ -291,9 +294,9 @@ class BranchHoursTest extends TestCase
         $hours = $this->hours('2026-12-29 10:00', self::WEEK, [['date' => '2026-12-29', 'hours' => null]]);
 
         $this->assertSame([
-            ['label' => 'Poniedziałek – piątek', 'hours' => '7:00–17:00'],
-            ['label' => 'Sobota', 'hours' => '8:00–13:00'],
-            ['label' => 'Niedziela', 'hours' => 'Zamknięte'],
+            ['label' => 'Poniedziałek – piątek', 'hours' => '7:00–17:00', 'short' => 'Pon. – pt.', 'closed' => false],
+            ['label' => 'Sobota', 'hours' => '8:00–13:00', 'short' => 'Sobota', 'closed' => false],
+            ['label' => 'Niedziela', 'hours' => 'Zamknięte', 'short' => 'Niedziela', 'closed' => true],
         ], $hours->grouped);
 
         // A day nothing is known about breaks the run.
@@ -326,6 +329,52 @@ class BranchHoursTest extends TestCase
         );
     }
 
+    public function test_the_short_label_of_a_range_has_a_capital_first_letter(): void
+    {
+        $rows = $this->hours('2026-12-29 10:00', [['label' => 'Śr-Pt', 'hours' => '7-17']])->grouped;
+
+        $this->assertSame(['Śr. – pt.'], array_column($rows, 'short'));
+    }
+
+    public function test_a_row_shown_as_typed_keeps_its_label_and_is_never_closed(): void
+    {
+        $rows = $this->hours('2026-12-29 10:00', [['label' => 'Dni robocze', 'hours' => 'Zamknięte']])->grouped;
+
+        $this->assertSame([['label' => 'Dni robocze', 'hours' => 'Zamknięte', 'short' => 'Dni robocze', 'closed' => false]], $rows);
+    }
+
+    public function test_upcoming_lists_three_exceptions_from_today_within_three_weeks(): void
+    {
+        $exceptions = [
+            ['date' => '2026-12-28', 'hours' => null, 'reason' => 'wczoraj'],
+            ['date' => '2027-01-06', 'hours' => null, 'reason' => 'Trzech Króli'],
+            ['date' => '2026-12-29', 'hours' => '9-12', 'reason' => 'dziś'],
+            ['date' => '2027-01-01', 'hours' => null],
+            ['date' => '2027-01-07', 'hours' => null, 'reason' => 'czwarty'],
+        ];
+
+        $this->assertSame([
+            ['date' => 'wt. 29 grudnia', 'reason' => 'dziś', 'hours' => '9:00–12:00', 'closed' => false],
+            ['date' => 'pt. 1 stycznia', 'reason' => null, 'hours' => 'Zamknięte', 'closed' => true],
+            ['date' => 'śr. 6 stycznia', 'reason' => 'Trzech Króli', 'hours' => 'Zamknięte', 'closed' => true],
+        ], $this->hours('2026-12-29 10:00', self::WEEK, $exceptions)->upcoming);
+    }
+
+    public function test_upcoming_ends_twenty_one_days_ahead(): void
+    {
+        $exceptions = [['date' => '2027-01-19', 'hours' => null], ['date' => '2027-01-20', 'hours' => null]];
+
+        $this->assertSame(['wt. 19 stycznia'], array_column($this->hours('2026-12-29 10:00', self::WEEK, $exceptions)->upcoming, 'date'));
+    }
+
+    public function test_corrupt_stored_values_leave_nothing_upcoming(): void
+    {
+        $hours = $this->hours('2026-12-29 10:00', 'abc', [['date' => ['x'], 'hours' => ['y']], 'row', ['date' => '2026-02-30']]);
+
+        $this->assertSame([], $hours->upcoming);
+        $this->assertSame([], $hours->grouped);
+    }
+
     public function test_it_speaks_english(): void
     {
         app()->setLocale('en');
@@ -335,5 +384,7 @@ class BranchHoursTest extends TestCase
         $this->assertSame(['Closed, we open on Monday at 7:00', 'Closed · Mon from 7:00'], [$hours->state, $hours->stateShort]);
         $this->assertSame('Monday – Friday', $hours->grouped[0]['label']);
         $this->assertSame('6 January', $hours->soon[0]['date']);
+        $this->assertSame('Wed 6 January', $hours->upcoming[0]['date']);
+        $this->assertSame('Mon – Fri', $hours->grouped[0]['short']);
     }
 }
