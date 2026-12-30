@@ -34,12 +34,42 @@ class SettingsManager
     private const CACHE_PREFIX = 'settings';
 
     /**
-     * Sentinel cached under a tenant's cache key to mean "no row of this
-     * tenant's own exists" — deliberately NOT the same thing as caching the
-     * inherited global value under that key (see getForOrganization()'s
-     * docblock for why that distinction is the whole fix).
+     * Cached to mean "no row". Never a caller's default, and on a tenant's key never the inherited
+     * global value (see getForOrganization()). The text keeps "tenant": tenant keys kept their name,
+     * so entries the previous code cached must still read as "no row".
      */
-    private const TENANT_ROW_MISS = "\0__settings_tenant_row_miss__\0";
+    private const ROW_MISS = "\0__settings_tenant_row_miss__\0";
+
+    /**
+     * What a setting is when nothing is stored. Readers fall back to these and the settings pages fill
+     * their forms with them, so saving an untouched tab cannot change how the application behaves.
+     */
+    public const DEFAULTS = [
+        'general.vat_rate' => 23,
+        'booking.booking_enabled' => true,
+        'auth.registration_enabled' => true,
+        'design.use_logo_in_emails' => true,
+        'design.use_color_in_emails' => true,
+        'sms.enabled' => true,
+        'sms.send_booking_confirmation' => true,
+        'sms.send_admin_confirmation' => true,
+        'checkout.settlement_online_enabled' => true,
+        'checkout.settlement_offline_enabled' => true,
+        'checkout.offline_reservation_hold_hours' => 48,
+        'checkout.terms_label' => 'Akceptuję Regulamin Wypożyczalni i zapoznałem/am się z warunkami najmu sprzętu.',
+        'checkout.rodo_label' => 'Wyrażam zgodę na przetwarzanie moich danych osobowych przez {org_name} w celu realizacji umowy najmu zgodnie z art. 6 ust. 1 lit. b) RODO. Dane będą przechowywane przez 5 lat od zakończenia umowy.',
+        'checkout.withdrawal_label' => 'Przyjmuję do wiadomości, że w związku z określeniem terminów wynajmu (art. 38 ust. 1 pkt 12 Ustawy o Prawach Konsumenta) nie przysługuje mi prawo odstąpienia od umowy na odległość.',
+        'checkout.deposit_policy_note' => 'Kaucja pobierana gotówką / kartą przy odbiorze sprzętu. Zwracana po oddaniu sprzętu w stanie nienaruszonym.',
+    ];
+
+    /** Keys for which a stored blank also means the default. */
+    private const BLANK_MEANS_DEFAULT = [
+        'general.vat_rate',
+        'checkout.offline_reservation_hold_hours',
+        'checkout.terms_label',
+        'checkout.rodo_label',
+        'checkout.withdrawal_label',
+    ];
 
     /**
      * Get a setting value by dot notation path.
@@ -114,15 +144,17 @@ class SettingsManager
     {
         [$group, $key] = $this->parsePath($path);
 
-        return Cache::remember($this->globalCacheKey($group, $key), self::CACHE_TTL, function () use ($group, $key, $default) {
+        $value = Cache::remember($this->globalCacheKey($group, $key), self::CACHE_TTL, function () use ($group, $key) {
             $setting = Setting::withoutGlobalScope('organization')
                 ->whereNull('organization_id')
                 ->group($group)
                 ->key($key)
                 ->first();
 
-            return $setting ? $this->unwrapValue($setting->value) : $default;
+            return $setting ? $this->unwrapValue($setting->value) : self::ROW_MISS;
         });
+
+        return $value === self::ROW_MISS ? $default : $value;
     }
 
     /**
@@ -157,9 +189,13 @@ class SettingsManager
         return true;
     }
 
+    /**
+     * Not `settings:tenant:global:…`: the previous code cached callers' defaults under that key, and
+     * a new name leaves those entries to expire unread after a deploy.
+     */
     private function globalCacheKey(string $group, string $key): string
     {
-        return self::CACHE_PREFIX.":tenant:global:{$group}:{$key}";
+        return self::CACHE_PREFIX.":global:{$group}:{$key}";
     }
 
     /**
@@ -177,7 +213,7 @@ class SettingsManager
      *
      * A tenant with no row of its own INHERITS the global value — that inherited value is
      * NEVER cached under the tenant's own cache key (only "this tenant has no row of its
-     * own" is, via TENANT_ROW_MISS). The inherited read instead delegates to getGlobal(),
+     * own" is, via ROW_MISS). The inherited read instead delegates to getGlobal(),
      * which caches under the global key that setGlobal() already invalidates correctly.
      * Caching the inherited value under the tenant key was the original bug here
      * (2026-08-14, feature/settings-store-disconnect code review): setGlobal()'s
@@ -193,7 +229,7 @@ class SettingsManager
         if ($tenantId) {
             $tenantValue = $this->tenantRowValue($group, $key, $tenantId);
 
-            if ($tenantValue !== self::TENANT_ROW_MISS) {
+            if ($tenantValue !== self::ROW_MISS) {
                 return $tenantValue;
             }
         }
@@ -210,7 +246,7 @@ class SettingsManager
         [$group, $key] = $this->parsePath($path);
         $value = $this->tenantRowValue($group, $key, $organization->id);
 
-        return $value === self::TENANT_ROW_MISS ? null : $value;
+        return $value === self::ROW_MISS ? null : $value;
     }
 
     private function tenantRowValue(string $group, string $key, int $tenantId): mixed
@@ -224,7 +260,7 @@ class SettingsManager
                 ->key($key)
                 ->first();
 
-            return $setting ? $this->unwrapValue($setting->value) : self::TENANT_ROW_MISS;
+            return $setting ? $this->unwrapValue($setting->value) : self::ROW_MISS;
         });
     }
 
@@ -282,6 +318,44 @@ class SettingsManager
         }
 
         return $grouped;
+    }
+
+    /**
+     * all() for filling a settings form: every key in DEFAULTS holds the value the application uses.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function allWithDefaults(): array
+    {
+        $settings = $this->all();
+
+        foreach (array_keys(self::DEFAULTS) as $path) {
+            [$group, $key] = $this->parsePath($path);
+            $settings[$group][$key] = $this->valueOrDefault($path);
+        }
+
+        return $settings;
+    }
+
+    /** A key listed in DEFAULTS, as the application uses it. */
+    private function valueOrDefault(string $path): mixed
+    {
+        $default = self::DEFAULTS[$path];
+        $value = $this->get($path, $default);
+
+        return in_array($path, self::BLANK_MEANS_DEFAULT, true) && $this->isBlankText($value) ? $default : $value;
+    }
+
+    /** Nothing a reader would see, including the empty paragraph or hard spaces an editor leaves behind. */
+    private function isBlankText(mixed $value): bool
+    {
+        if (! is_string($value)) {
+            return $value === null;
+        }
+
+        $text = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_replace('/[\s\x{00A0}]+/u', '', $text) === '';
     }
 
     /**
@@ -401,6 +475,8 @@ class SettingsManager
             Cache::forget($this->getCacheKey($group, $key));
             // Also clear group cache as it contains this setting
             Cache::forget($this->getCacheKey($group));
+            // set() without a tenant writes the global row, which getGlobal() caches separately.
+            Cache::forget($this->globalCacheKey($group, $key));
         }
     }
 
@@ -409,7 +485,7 @@ class SettingsManager
      */
     public function vatRate(): int
     {
-        return (int) $this->get('general.vat_rate', 23);
+        return (int) $this->valueOrDefault('general.vat_rate');
     }
 
     /**
@@ -506,7 +582,7 @@ class SettingsManager
             return false;
         }
 
-        return (bool) $this->get('booking.booking_enabled', true);
+        return (bool) $this->valueOrDefault('booking.booking_enabled');
     }
 
     /**
@@ -538,8 +614,7 @@ class SettingsManager
     }
 
     /**
-     * Whether Przelewy24 checkout is offered. Default true — keeps existing
-     * tenants unchanged (online-only, exactly like before this feature).
+     * Whether Przelewy24 checkout is offered. Default on.
      *
      * The tenant toggle is necessary but NOT sufficient: a gateway with no
      * credentials on this machine cannot take money no matter what the tenant
@@ -549,21 +624,19 @@ class SettingsManager
      */
     public function isOnlineSettlementEnabled(): bool
     {
-        return (bool) $this->get('checkout.settlement_online_enabled', true)
+        return (bool) $this->valueOrDefault('checkout.settlement_online_enabled')
             && Przelewy24Service::isConfigured();
     }
 
     /**
      * Whether "pay at pickup" (cash/bank transfer, settled in person) is
-     * offered. Default true, unconditionally — including for organizations
-     * with no `checkout.settlement_offline_enabled` row at all (new and
-     * already-existing tenants alike). A tenant must explicitly opt OUT via
-     * SystemSettings' checkout tab, not opt in. See
+     * offered. Default on for every organization; it is switched off in
+     * SystemSettings' checkout tab, not switched on. See
      * app/docs/features/payment-settlement-modes.md, "Faza 1a".
      */
     public function isOfflineSettlementEnabled(): bool
     {
-        return (bool) $this->get('checkout.settlement_offline_enabled', true);
+        return (bool) $this->valueOrDefault('checkout.settlement_offline_enabled');
     }
 
     /**
@@ -605,7 +678,22 @@ class SettingsManager
      */
     public function offlineReservationHoldHours(): int
     {
-        return max(1, min(168, (int) $this->get('checkout.offline_reservation_hold_hours', 48)));
+        return max(1, min(168, (int) $this->valueOrDefault('checkout.offline_reservation_hold_hours')));
+    }
+
+    /**
+     * A consent text on the checkout page, never blank: `terms_label`, `rodo_label` (may hold
+     * `{org_name}`) or `withdrawal_label`. HTML as stored — sanitise where it is printed.
+     */
+    public function consentText(string $key): string
+    {
+        return (string) $this->valueOrDefault("checkout.{$key}");
+    }
+
+    /** The optional note under the deposit: a company that saved it blank wants none. */
+    public function depositPolicyNote(): string
+    {
+        return (string) $this->valueOrDefault('checkout.deposit_policy_note');
     }
 
     /**
@@ -646,7 +734,7 @@ class SettingsManager
      */
     public function isRegistrationEnabledFor(?Organization $organization): bool
     {
-        return (bool) $this->getForOrganization('auth.registration_enabled', $organization, true);
+        return (bool) $this->getForOrganization('auth.registration_enabled', $organization, self::DEFAULTS['auth.registration_enabled']);
     }
 
     /** The contact bar above the storefront header. */
@@ -1061,7 +1149,7 @@ class SettingsManager
      */
     public function useLogoInEmails(): bool
     {
-        return (bool) $this->get('design.use_logo_in_emails', true);
+        return (bool) $this->valueOrDefault('design.use_logo_in_emails');
     }
 
     /**
@@ -1069,7 +1157,7 @@ class SettingsManager
      */
     public function useColorInEmails(): bool
     {
-        return (bool) $this->get('design.use_color_in_emails', true);
+        return (bool) $this->valueOrDefault('design.use_color_in_emails');
     }
 
     /**
@@ -1095,14 +1183,14 @@ class SettingsManager
     {
         $logoUrl = null;
 
-        if ((bool) $this->getForOrganization('design.use_logo_in_emails', $organization, true)) {
+        if ((bool) $this->getForOrganization('design.use_logo_in_emails', $organization, self::DEFAULTS['design.use_logo_in_emails'])) {
             $path = $this->extractFilePath($this->getForOrganization('appearance.header_logo', $organization));
             $logoUrl = $path ? Storage::disk('public')->url($path) : null;
         }
 
         $brandColor = null;
 
-        if ((bool) $this->getForOrganization('design.use_color_in_emails', $organization, true)) {
+        if ((bool) $this->getForOrganization('design.use_color_in_emails', $organization, self::DEFAULTS['design.use_color_in_emails'])) {
             $color = $this->getForOrganization('design.brand_color', $organization, '#6366f1');
             $brandColor = (is_string($color) && preg_match('/^#[0-9a-fA-F]{3}$|^#[0-9a-fA-F]{6}$/', $color))
                 ? $color

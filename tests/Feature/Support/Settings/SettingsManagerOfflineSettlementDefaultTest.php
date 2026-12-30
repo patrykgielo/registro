@@ -13,8 +13,8 @@ use Tests\TestCase;
  * Guards the code-level default from app/docs/features/payment-settlement-modes.md:
  * isOfflineSettlementEnabled() defaults to true, unconditionally — including for
  * organizations that were never provisioned through SeedOrganizationDefaults (there
- * is no seeder step involved at all here; the row simply never exists and the
- * SettingsManager::get() fallback carries the whole guarantee).
+ * is no seeder step involved at all here; the row simply never exists and
+ * SettingsManager::DEFAULTS carries the whole guarantee).
  *
  * Without this, isOnlineSettlementEnabled() is false on any machine with no P24
  * credentials, and availableSettlementMethods()'s fail-safe still falls back to
@@ -24,9 +24,8 @@ use Tests\TestCase;
  * Lives in Feature/, not Unit/: it uses RefreshDatabase and Organization::factory(),
  * so it genuinely hits the database — tests.md forbids DB access from Unit tests.
  *
- * For the companion regression that this fix silently reverses on save (SystemSettings'
- * Toggle field default disagreeing with this one), see
- * SystemSettingsCheckoutOfflineDefaultTest in tests/Feature/Filament/.
+ * For what a save of the settings form does with this default, see
+ * SystemSettingsCheckoutOfflineDefaultTest and SettingsFormDefaultsTest in tests/Feature/Filament/.
  */
 class SettingsManagerOfflineSettlementDefaultTest extends TestCase
 {

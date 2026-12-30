@@ -70,7 +70,7 @@ class ProcessRemindersJob implements ShouldBeUnique, ShouldQueue
         Log::info('[ProcessRemindersJob] Starting unified reminder processing');
 
         $smsSettings = $settings->group('sms');
-        $smsEnabled = $smsSettings['enabled'] ?? true;
+        $smsEnabled = $smsSettings['enabled'] ?? SettingsManager::DEFAULTS['sms.enabled'];
 
         // Load all enabled configs ordered by priority
         $configs = ReminderConfig::enabled()
