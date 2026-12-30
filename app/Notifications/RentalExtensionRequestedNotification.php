@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\OrderItemExtensionRequest;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,7 +58,7 @@ class RentalExtensionRequestedNotification extends Notification implements Shoul
                     'requested_end_date' => $req->requested_end_date->format('d.m.Y'),
                     'additional_days' => $req->additional_days,
                     'additional_amount' => number_format((float) $req->additional_amount, 2, ',', ' '),
-                    'admin_url' => route('filament.admin.resources.extension-requests.index'),
+                    'admin_url' => TenantUrl::route($req->order->organization, 'filament.admin.resources.extension-requests.index'),
                     'app_name' => $appName,
                 ],
                 [

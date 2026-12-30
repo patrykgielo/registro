@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Services\Email\EmailService;
 use App\Support\Email\TrustedHtml;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -84,7 +85,7 @@ class OrderReturnedNotification extends Notification implements ShouldBeUnique, 
                     [
                         'customer_name' => $customerName,
                         'order_number' => $order->order_number,
-                        'orders_url' => route('orders.index'),
+                        'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
                         'app_name' => app(\App\Support\Settings\SettingsManager::class)->appName(),
                     ],
                     $this->buildItemsListVariables($order)

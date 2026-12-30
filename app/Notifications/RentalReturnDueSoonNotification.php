@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\Email\EmailService;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -70,7 +71,7 @@ class RentalReturnDueSoonNotification extends Notification implements ShouldQueu
                     'order_number' => $order->order_number,
                     'service_name' => $item->service_name,
                     'return_date' => $item->end_date?->format('d.m.Y') ?? '',
-                    'orders_url' => route('orders.index'),
+                    'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
                     'app_name' => app(\App\Support\Settings\SettingsManager::class)->appName(),
                 ],
                 [
