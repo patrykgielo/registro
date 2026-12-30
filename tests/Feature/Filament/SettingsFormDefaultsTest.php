@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionMethod;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -153,6 +154,23 @@ class SettingsFormDefaultsTest extends TestCase
         $this->assertTrue($sms['send_booking_confirmation']);
         $this->assertTrue($sms['send_admin_confirmation']);
         $this->assertFalse($sms['test_mode']);
+    }
+
+    public function test_the_editors_are_given_html_for_defaults_and_for_plain_stored_texts(): void
+    {
+        // A platform row as SettingSeeder writes it, a company row, and two keys left to the defaults.
+        Setting::withoutEvents(fn () => Setting::create([
+            'organization_id' => null, 'group' => 'checkout', 'key' => 'terms_label', 'value' => ['Regulamin platformy.'],
+        ]));
+        $this->store('checkout', 'deposit_policy_note', 'Kaucja <a href="/kaucja">tutaj</a>.');
+        $this->actingAsAdmin();
+
+        $checkout = (new ReflectionMethod(SystemSettings::class, 'formData'))->invoke(new SystemSettings)['checkout'];
+
+        $this->assertSame('<p>Regulamin platformy.</p>', $checkout['terms_label']);
+        $this->assertSame('<p>Kaucja <a href="/kaucja">tutaj</a>.</p>', $checkout['deposit_policy_note']);
+        $this->assertSame('<p>'.self::RODO.'</p>', $checkout['rodo_label']);
+        $this->assertSame('<p>'.self::WITHDRAWAL.'</p>', $checkout['withdrawal_label']);
     }
 
     public function test_saving_the_general_tab_keeps_the_vat_rate(): void

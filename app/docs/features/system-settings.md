@@ -111,6 +111,9 @@ else, one unrelated save turned the default into a wrong stored value:
 showed those texts. It creates none for the payment methods, the hold hours or the VAT rate. A new company gets its own
 VAT row at provisioning.
 
+The four consent and note editors are given HTML: a default or a seeded text is plain, so `SystemSettings` wraps it in
+`<p>` when it fills the form (`RichEditorHtml`), because not every libxml version does that while parsing.
+
 There were two causes:
 
 1. **The form was filled from stored rows only.** Filament ignores a field's `->default()` when the form is filled with

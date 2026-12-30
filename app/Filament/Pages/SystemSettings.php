@@ -20,6 +20,7 @@ use App\Support\Cms\LinkRef;
 use App\Support\Cms\LinkResolver;
 use App\Support\Heroicons;
 use App\Support\Media\LogoUploadStorer;
+use App\Support\Settings\RichEditorHtml;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
@@ -173,6 +174,17 @@ class SystemSettings extends Page implements HasForms
      */
     public function mount(): void
     {
+        // Flatten settings for form
+        $this->form->fill($this->formData());
+    }
+
+    /**
+     * What the form is filled with.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function formData(): array
+    {
         $settingsManager = app(SettingsManager::class);
         // Keys without a stored row come with the value the application uses: a tab save writes all of them.
         $allSettings = $settingsManager->allWithDefaults();
@@ -184,8 +196,12 @@ class SystemSettings extends Page implements HasForms
             $allSettings['cms'][$key] = $tenant === null ? null : app(LegalLinks::class)->existingPageId($key, $tenant);
         }
 
-        // Flatten settings for form
-        $this->form->fill($allSettings);
+        // Default and seeded texts are plain; the editors need them as HTML.
+        foreach (['terms_label', 'rodo_label', 'withdrawal_label', 'deposit_policy_note'] as $key) {
+            $allSettings['checkout'][$key] = RichEditorHtml::withBlocks($allSettings['checkout'][$key] ?? null);
+        }
+
+        return $allSettings;
     }
 
     /**
