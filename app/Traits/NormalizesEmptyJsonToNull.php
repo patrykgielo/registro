@@ -73,13 +73,18 @@ trait NormalizesEmptyJsonToNull
      * that can carry non-text content (`img`/`iframe`/`video`/`audio`/`source`/`embed`) does
      * NOT count as empty even with zero text around it -- `<p><img src="..."></p>` is real
      * content, not a blank paragraph, and must survive this normalization untouched.
+     *
+     * Tags go first, entities second: the editor stores "<100 kg" as `&lt;100 kg`, and decoding
+     * it before strip_tags() turns the whole text into one unclosed tag. A raw `<` that cannot
+     * open a tag is text to a browser but not to strip_tags(), hence the first line.
      */
     private static function isEmptyHtmlValue(string $value): bool
     {
-        $decoded = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $stripped = strip_tags($decoded, '<img><iframe><video><audio><source><embed>');
-        $stripped = str_replace("\xC2\xA0", ' ', $stripped); // &nbsp; decodes to U+00A0, not a plain space
+        $html = preg_replace('~<(?![a-z/!?])~i', '&lt;', $value) ?? $value;
+        $text = strip_tags($html, '<img><iframe><video><audio><source><embed>');
+        $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = str_replace("\xC2\xA0", ' ', $text); // &nbsp; decodes to U+00A0, not a plain space
 
-        return trim($stripped) === '';
+        return trim($text) === '';
     }
 }

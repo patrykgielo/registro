@@ -94,4 +94,21 @@ class RentalCategoryResourceContentTest extends TestCase
         $page()->fillForm(['body' => '<p></p>'])->call('save')->assertHasNoFormErrors();
         $this->assertNull($category->fresh()->body);
     }
+
+    public function test_content_starting_with_a_less_than_sign_survives_saving_twice(): void
+    {
+        $category = RentalCategory::factory()->create(['organization_id' => $this->org->id]);
+        $html = '<p>&lt;100 kg bez prawa jazdy</p><p>Drugi akapit</p>';
+
+        Livewire::test(EditRentalCategory::class, ['record' => $category->slug])
+            ->fillForm(['body' => $html])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($html, $category->fresh()->body);
+
+        // Reopening and saving again must not encode it a second time.
+        Livewire::test(EditRentalCategory::class, ['record' => $category->slug])->call('save')->assertHasNoFormErrors();
+        $this->assertSame($html, $category->fresh()->body);
+    }
 }
