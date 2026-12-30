@@ -195,3 +195,9 @@ Strona wygląda „prawie dobrze”, więc nikt tego nie zgłasza (2026-12-28, o
 
 `onclick="openX()"` bez definicji nie daje błędu w testach ani na ekranie, przycisk po prostu nic nie robi. Gdy przycisk
 tylko prowadzi pod adres, użyj `<a href>`.
+
+## Tekst z HTML-a edytora
+
+Tekst z HTML-a edytora (karta, meta opis, skrót) bierz z `App\Support\Cms\PlainText::fromHtml($html, $limit)`,
+nigdy z gołego `strip_tags()` ani `Str::limit($html)`: pierwsze zostawia encje i skleja akapity, drugie
+wypisuje klientowi „<p>…” (karty promocji, 2026-12-30). Wynik to surowy tekst, więc zawsze przez `{{ }}`.

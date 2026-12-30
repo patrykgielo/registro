@@ -31,7 +31,7 @@ Fallback chain per model (`meta_title`/`meta_description` win when present and n
 | Model | Title fallback | Description fallback |
 |-------|-----------------|------------------------|
 | `Post` | `title` | `excerpt` |
-| `PortfolioItem` | `title` | `Str::limit(strip_tags($body), 160)` (no `excerpt` field) |
+| `PortfolioItem` | `title` | `PlainText::fromHtml($body, 160)` (no `excerpt` field) |
 | `Page` | `title` | `null` (no body-derived fallback) |
 | `Service` | `name` | `excerpt` |
 
@@ -142,6 +142,10 @@ public function category(Category $category): View
 The CMS card markup previously duplicated inline in `content-grid.blade.php` (posts/promotions/portfolio grid items) was extracted to `resources/views/components/cms/card.blade.php`, props `:item`, `:url`, `:dark`. `content-grid.blade.php` now calls `<x-cms.card :item="$item" :url="$itemUrl" :dark="$isDark" />` instead of an inline `<article>` block. The two new category archive views use the same component, built with `route('post.show', $item->slug)` / `route('portfolio.show', $item->slug)`.
 
 Image fallback inside the component: `$item->featured_image ?? $item->before_image ?? null` — `Post` has `featured_image`, `PortfolioItem` doesn't (uses `before_image` instead, same fallback OG tags already use in `portfolio/show.blade.php`).
+
+Text of the card: `excerpt` when it is filled in, otherwise the beginning of `body` as plain text through
+`App\Support\Cms\PlainText::fromHtml()`. `Promotion` and `PortfolioItem` have no `excerpt`, so their cards
+always take the second path.
 
 ### Deliberate MVP scope limits
 
