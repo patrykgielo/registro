@@ -18,7 +18,7 @@ diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 p
 | Web research, docs | `web-research-specialist` |
 | Code review (po implementacji) | `code-reviewer` (OBOWIĄZKOWY) |
 | ClickUp | `clickup-task-manager` |
-| Koordynacja wielu agentów | `project-coordinator` |
+| Przegląd UI po zmianie widoków | `ui-quality-reviewer` (read-only) |
 
 **Research:** `WebSearch`/`WebFetch`. Loginy, SPA: przeglądarka sesji głównej (Claude in Chrome).
 

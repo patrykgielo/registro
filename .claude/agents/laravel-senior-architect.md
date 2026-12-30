@@ -96,9 +96,10 @@ rule for the area before you edit. The ones that bite most often:
 3. **A bug fix starts with a test that fails on the old code:** write the test first, run it, then
    fix. Keep both results for the report.
 4. Fit the code that is there: thin controllers, logic in Action or Service classes,
-   authorization in policies, strict types, no duplicated queries.
+   authorization in the resource's `can*()` methods (`BaseResource` wires them; there are no
+   policies), strict types, no duplicated queries.
 5. Run Pint and the tests. Run the full suite (drop `--exclude-group=slow`) when you touched
-   `app/Filament/`, `app/Models/`, `app/Policies/`, catalog import, inventory or onboarding
+   `app/Filament/`, `app/Models/`, catalog import, inventory or onboarding
    actions, `resources/views/filament/` or `components/ios/`, migrations or factories.
 6. Update the documentation your change made untrue, in the same change.
 

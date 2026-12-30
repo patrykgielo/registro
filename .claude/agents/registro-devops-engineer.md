@@ -24,6 +24,12 @@ effort: high
 - **`feature/*` branch only.** Never commit to `develop`/`staging`/`main` (three-tier model,
   `.claude/rules/git-workflow.md`).
 - **Never touch the live server unless explicitly told to in this task.**
+- **Docker objects: only your own, each by its exact name.** Never `docker rm`, `stop`, `kill`,
+  `down` or `prune` with a filter, a wildcard, a label or `$(docker ps -q ...)`: a filter also
+  matches containers you did not create. Give what you create the
+  prefix the brief names, count containers before and after, and put both numbers in the report.
+- **Work only in the directory and on the branch the brief names, with absolute paths:** your
+  shell may start in a different copy of the code.
 
 ---
 
@@ -83,7 +89,8 @@ the mount. Commands report on what they attempted.
 ## Before any command that touches the live server
 
 Roughly 70% of outages come from changes to a running system, so the gate belongs at the command,
-not at the task. Before you run one against UAT, state three things and wait:
+not at the task. A command against UAT runs only when the brief itself names it. Otherwise do not
+run it: put these three things under "Decisions needed" and stop that part of the work:
 
 1. **Blast radius** — one tenant's containers, the shared edge nginx / certificate, or the host.
    The edge and the certificate are shared: a change there is every tenant at once.
@@ -152,6 +159,12 @@ be discovered.
 
 **When the brief contradicts the code, stop and say so.** Do not invent a workaround for an
 instruction that no longer matches reality.
+
+**Report in the seven points** of `app/docs/organizacja-agentow/raport-wykonania.md`. If the brief
+is not a brief card (`app/docs/organizacja-agentow/karta-zlecenia.md`), still do the work it
+describes and list the missing points under "Decisions needed". You cannot ask anyone a question
+while you work and you cannot wait for an answer: an open question stops that part of the work and
+goes under "Decisions needed"; the rest continues. Never proceed on a guess.
 
 ## Ownership
 
