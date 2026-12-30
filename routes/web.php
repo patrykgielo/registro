@@ -473,11 +473,13 @@ if (! config('app.tenant_slug')) {
 // CMS Pages - Catch-all Route (MUST BE LAST!)
 // =============================================================================
 // Pages are served at root level: /{slug} (WordPress-style SEO-friendly URLs)
-// Example: /o-nas, /kontakt, /regulamin-promocji
+// Example: /o-nas, /platformy-robocze, /regulamin-promocji
 //
 // This route MUST be defined LAST to prevent matching other routes.
-// Reserved slugs are blocked in Page model validation.
+// The constraint is still needed: packages may register their routes after this one.
+// It rejects Page::SYSTEM_PATH_SEGMENTS as a first segment; the page form refuses those too, and more
+// (Page::RESERVED_SLUGS).
 // =============================================================================
 Route::middleware([ResolveTenant::class, RequireTenant::class])->get('/{slug}', [PageController::class, 'show'])
     ->name('page.show')
-    ->where('slug', '^(?!admin|platform|api|livewire|filament|horizon|storage|sanctum|health|register|customer|get-started).*$');
+    ->where('slug', \App\Models\Page::slugRoutePattern());
