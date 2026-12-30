@@ -65,6 +65,11 @@ to nigdy nie zaszło, więc `url()`/`route()` spadają na `APP_URL`.
 Zweryfikowane: `route('password.reset', [...], true)` bez kontekstu żądania
 zwraca host z `APP_URL`, nie subdomenę tenanta.
 
+**Link w wiadomości: `TenantUrl::route()` / `url()` / `admin()` z firmą z zamówienia albo zdarzenia**
+(albo gotowy adres przekazany z żądania). `TenantUrl` zna oba modele: na dedykowanym zwraca `APP_URL`
+bez dokładania sluga, bo `APP_DOMAIN` to tam już host firmy. Gołe `route()`/`url()` w `app/Notifications`
+odrzuca `MessageLinksPointAtTheCompanyTest`.
+
 **Testy tego nie złapią.** `.env.testing` ma `QUEUE_CONNECTION=sync`, więc
 powiadomienie renderuje się w żądaniu, gdzie `forceRootUrl` już zadziałał.
 Produkcja i dev mają `redis`. To ślepa plamka strukturalna, nie luka w pokryciu —
