@@ -58,36 +58,23 @@ class MySettings extends Page implements HasForms
 4. **Cache:** `Cache::forget("settings:{$group}")` - czyści cache grupy
 5. **Notyfikacja:** Success/error z labela grupy
 
-### CRITICAL: `->default()` na polu tej strony NIE DZIAŁA — nie polegaj na nim
+### CRITICAL: `->default()` na polu tej strony NIE DZIAŁA — default dopisz w `SettingsManager`
 
-**Problem, zweryfikowany empirycznie (nie hipoteza — pierwsza teoria w code review 2026-08-22
-była błędna, zobacz `payment-settlement-modes.md` → "Faza 1a"):** `Schema::fill($state)`
-konsultuje `->default()` na polu WYŁĄCZNIE gdy CAŁY formularz wypełniany jest dosłownym `null`
-(świeża strona "Create", bez rekordu) — patrz `vendor/filament/schemas/src/Concerns/HasState.php`,
-`fill()`/`hydrateDefaultState()`. `SystemSettings::mount()` zawsze woła
-`fill($settingsManager->all())` z PRAWDZIWĄ (nie-null) tablicą, gdy tenant ma choć jedno
-ustawienie w JAKIEJKOLWIEK grupie — więc `->default()` na polach tej strony **nigdy nie jest
-konsultowany**. Klucz nieobecny w `all()` hydratuje się do `null`. Dla `Toggle` ten `null` jest
-następnie BEZWARUNKOWO koerentowany na `false` przez wbudowany `BooleanStateCast(isNullable:
-false)` (`Toggle::getDefaultStateCasts()`) — PRZED jakimkolwiek hookiem, w tym
-`afterStateHydrated`. Dla `TextInput` numeryczny brak wiersza zostaje `null` i po zapisie ląduje
-w bazie jako `null` (np. `checkout.offline_reservation_hold_hours` → `(int) null` = `0` → po
-`max(1, ...)` = **`1`** zamiast zamierzonych 48h). `persistSettingsGroup()` zapisuje WSZYSTKIE
-klucze grupy, nie tylko zmieniony — więc zapis JEDNEGO niezwiązanego pola cicho utrwala złą
-wartość dla całej reszty, dla KAŻDEGO tenanta bez własnego wiersza.
+`mount()` wypełnia formularz tablicą, więc Filament nie czyta `->default()` (robi to tylko przy
+`fill(null)`), a `Toggle` zamienia brak wartości na `false` przed jakimkolwiek hookiem. Zapis
+zakładki utrwala WSZYSTKIE jej pola, więc puste pole staje się złą wartością w bazie.
 
-**Prawdziwa poprawka:** `->afterStateHydrated()` na polu, sprawdzający SUROWE ustawienie wprost
-przez `app(SettingsManager::class)->get($key)` **bez defaultu** (zwraca `null` tylko gdy naprawdę
-nie ma żadnego wiersza — tenant ani global) i dopiero wtedy wymuszający właściwą wartość przez
-`$component->state(...)`. Nie sprawdzaj `$state === null` wewnątrz hooka — dla `Toggle` state już
-dotarł jako coerced `false`, nie `null` (patrz wyżej); trzeba pytać `SettingsManager` wprost, PRZED
-tym, jak cast zdąży zatrzeć różnicę między "brak wiersza" a "tenant świadomie wybrał false/0".
-Wzór: `checkout.settlement_offline_enabled` w `SystemSettings.php` (naprawione
-`feature/offline-settlement-default`, 2026-08-22). **Nienaprawione tam samo (poza mandatem tej
-gałęzi, sprawdź przy najbliższej okazji):** `settlement_online_enabled` (ten sam mechanizm,
-potwierdzone empirycznie: świeży tenant z realnie skonfigurowanym P24 dostaje
-`isOnlineSettlementEnabled() === false` po dowolnym zapisie tej zakładki) i
-`offline_reservation_hold_hours` (ląduje jako `1h` zamiast `48h`).
+**Reguła:** ustawienie, którego brak wiersza nie znaczy „wyłączone/puste", dostaje wpis w
+`SettingsManager::DEFAULTS`. Czytelnicy biorą default z tej stałej, a `SystemSettings` i `DesignHub`
+wypełniają formularz przez `allWithDefaults()`. Nie dodawaj `->default()` ani `afterStateHydrated`
+dla takiego klucza. Gdy zapisana pustka też ma znaczyć default: `BLANK_MEANS_DEFAULT`.
+`SettingsFormDefaultsTest` wymaga, żeby każdy klucz z `DEFAULTS` miał sprawdzone pole.
+
+`getGlobal()` cache'uje „brak wiersza", nigdy default wywołującego — dzięki temu
+`get($key) === null` znaczy „nie ma wiersza (albo zapisano null)".
+
+Historia: do 2026-12 obchodzono to hookiem na jednym polu, a cache przechowywał default pierwszego
+czytelnika (`app/docs/features/system-settings.md` → "Defaults").
 
 **Test-strażnik musi przejść przez prawdziwy round-trip** (`Livewire::test(SystemSettings::class)`,
 mount+fill realne, `->call('saveXxxSettings')`), nie tylko sprawdzić `SettingsManager`
