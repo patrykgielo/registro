@@ -25,17 +25,17 @@ Numery i poziomy ryzyka pochodzą z [progów ryzyka](../organizacja-agentow/prog
 |---|---|---|---|
 | 1 | Koszyk, zamówienie, płatności | krytyczny | [karta](01-koszyk-zamowienie-platnosci.md) |
 | 2 | Dostępność i stany magazynowe | krytyczny | [karta](02-dostepnosc-i-stany.md) |
-| 3 | Zamówienia i cykl wypożyczenia | wysoki | |
+| 3 | Zamówienia i cykl wypożyczenia | wysoki | [karta](03-zamowienia-i-cykl-wypozyczenia.md) |
 | 4 | Katalog i strona produktu | średni | [karta](04-katalog-i-strona-produktu.md) |
 | 5 | Formularz produktu i import katalogu | wysoki | [karta](05-formularz-produktu-i-import.md) |
 | 6 | CMS: strony, bloki, sekcje, menu | wysoki | [karta](06-cms.md) |
 | 7 | Strona główna, szkielet witryny, SEO | średni | |
 | 8 | Oddziały i godziny | średni | |
-| 9 | Konto klienta, logowanie, dane osobowe | wysoki | |
+| 9 | Konto klienta, logowanie, dane osobowe | wysoki | [karta](09-konto-klienta-i-dane-osobowe.md) |
 | 10 | Zapytania i formularze | średni | |
-| 11 | Powiadomienia e-mail i SMS | wysoki | |
+| 11 | Powiadomienia e-mail i SMS | wysoki | [karta](11-powiadomienia.md) |
 | 12 | Wizyty i grafik pracowników | średni | |
-| 13 | Ustawienia panelu, użytkownicy, role, audyt | wysoki | |
+| 13 | Ustawienia panelu, użytkownicy, role, audyt | wysoki | [karta](13-ustawienia-uzytkownicy-role-audyt.md) |
 | 14 | Wygląd i system projektowy | średni | [karta](14-wyglad-i-system-projektowy.md) |
 | 15 | Firmy, platforma, cykl życia firmy | krytyczny | [karta](15-firmy-i-platforma.md) |
 | 16 | Analityka | niski | |
