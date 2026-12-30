@@ -12,6 +12,7 @@ use App\Models\PortfolioItem;
 use App\Models\Post;
 use App\Models\Promotion;
 use App\Models\ReminderConfig;
+use App\Models\RentalCategory;
 use App\Models\Service;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -137,6 +138,9 @@ class NormalizesEmptyJsonToNullTest extends TestCase
             'paragraph with a bare line break' => ['<p><br></p>'],
             'paragraph with a non-breaking space' => ['<p>&nbsp;</p>'],
             'pure whitespace' => ["   \n  "],
+            'empty list item' => ['<ul><li><p></p></li></ul>'],
+            'numeric non-breaking spaces' => ['<p>&#160;&#xA0;</p>'],
+            'comment only' => ['<!-- nothing -->'],
         ];
     }
 
@@ -178,6 +182,41 @@ class NormalizesEmptyJsonToNullTest extends TestCase
         $page->save();
 
         $this->assertSame('<p>Realna treść</p>', $page->fresh()->body);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function bodyStartingWithLessThanProvider(): array
+    {
+        return [
+            'as the editor stores it' => ['<p>&lt;100 kg bez prawa jazdy</p>'],
+            'with a second paragraph' => ['<p>&lt;100 kg</p><p>Drugi akapit</p>'],
+            'numeric entity' => ['<p>&#60;100 kg</p>'],
+            'text that looks like a tag' => ['<p>&lt;b&gt;</p>'],
+            'raw character' => ['<p><100 kg</p>'],
+            'raw character without markup' => ['<100 kg bez prawa jazdy'],
+        ];
+    }
+
+    #[DataProvider('bodyStartingWithLessThanProvider')]
+    public function test_a_body_starting_with_a_less_than_sign_is_kept_on_every_model(string $html): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+
+        $models = [
+            Page::create(['organization_id' => $org->id, 'title' => 'Page H', 'slug' => 'page-h']),
+            Post::create(['organization_id' => $org->id, 'title' => 'Post H', 'slug' => 'post-h', 'body' => 'x']),
+            PortfolioItem::create(['organization_id' => $org->id, 'title' => 'Portfolio H', 'slug' => 'portfolio-h']),
+            Promotion::create(['organization_id' => $org->id, 'title' => 'Promo H', 'slug' => 'promo-h', 'body' => 'x']),
+            Service::factory()->for($org, 'organization')->create(['body' => null]),
+            RentalCategory::factory()->create(['organization_id' => $org->id, 'body' => null]),
+        ];
+
+        foreach ($models as $model) {
+            $model->body = $html;
+            $model->save();
+
+            $this->assertSame($html, $model->fresh()->getRawOriginal('body'), $model::class.' lost its body');
+        }
     }
 
     /**
