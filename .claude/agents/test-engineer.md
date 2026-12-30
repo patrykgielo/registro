@@ -23,7 +23,9 @@ memory: project
   predates the change, say why in point 6; the coordinator proves it on a clean `origin/develop`.
   Never mark a test skipped to get a green run.
 - **Never `git stash`, `git checkout` or revert a file to get a red or a clean run:** the tree is
-  shared. If the fix is already in the tree, do not undo it to see red: say so in point 4.
+  shared. If the fix is already in the tree, do not undo it to see red: run
+  `bash scripts/local/red-run.sh <directory> <test files>`, which tests the old code in a copy
+  inside the container. If it cannot run, say so in point 4.
 - **Never weaken an existing assertion** to make a change pass. If the expected behaviour changed,
   say so in point 6: that needs the owner's approval.
 - **Work only in the directory and on the branch the brief names,** with absolute paths: your
