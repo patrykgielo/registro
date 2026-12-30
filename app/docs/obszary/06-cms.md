@@ -59,7 +59,7 @@ trasa `/{slug}`.
 | 8 | Strony, menu, pamięć podręczna i trasa `/{slug}` są osobne dla każdej firmy | `BelongsToOrganization`, `services.md` | `RootDomainTenantIsolationTest`, `NavigationCacheTenantIsolationTest`, `MenuTreeTest`, `StorefrontWalkthroughTest` |
 | 9 | Polecenia konsoli i zadania w kolejce podają firmę wprost (zakres firmy tam nie działa) | `LinkResolver.php`, `PageMenuSync.php` | `RelativizeCmsLinksCommandTest` |
 | 10 | Treść nieopublikowana, wygasła albo nieaktywna jest ukryta w siatkach i odnośnikach | zakresy modeli, `content-grid-visibility.md` | `Cms/ContentGridVisibilityTest`, `LinkRenderTest` |
-| 11 | Adres strony jest unikalny w firmie; adresy zastrzeżone są odrzucane | `Page::RESERVED_SLUGS`, `migrations.md` | testy `*ResourceSlugUniqueScopeTest`, `PageReservedSlugWypozyczalniaTest` |
+| 11 | Adres strony jest unikalny w firmie; adresy zastrzeżone są odrzucane | `Page::RESERVED_SLUGS`, `migrations.md` | testy `*ResourceSlugUniqueScopeTest`, `PageReservedSlugWypozyczalniaTest`, `Cms/PageReservedSlugRouteTest`, `Cms/PageReservedSlugFormTest` |
 | 12 | Tekst z edytora użyty jako zwykły tekst przechodzi przez `PlainText::fromHtml` | `blade-components.md` | `Cms/ContentCardTextTest`, `PlainTextTest` |
 | 13 | Etykiety interfejsu po polsku i angielsku; treść i menu firmy mają jedną wersję | `localisation.md` | `tests/Feature/Localisation/` |
 
@@ -117,7 +117,7 @@ algorytmiczne); `docs/business/page-sections.md` i `oferta-na-stronie.md` z bli�
 - **`PageMenuSync` pisze flagi strony przez konstruktor zapytań,** żeby zdarzenie modelu nie wróciło pętlą; działa tylko przy zmianie `show_in_menu` albo `menu_location`.
 - **Pamięć podręczna menu** ma klucz z wersją, położeniem i firmą, 30 minut; zmiana kształtu danych wymaga podbicia wersji.
 - **`LinkResolver` żyje jedno żądanie** i ma limit 200 wskaźników.
-- **Adresy zastrzeżone są w dwóch miejscach:** `Page::RESERVED_SLUGS` (sprawdza formularz) i wyrażenie trasy `/{slug}` w `web.php` (decyduje, co w ogóle trafi do strony). Zmiana jednego wymaga zmiany drugiego.
+- **Adresy zastrzeżone mają jedno źródło w `Page`, dwie stałe.** `SYSTEM_PATH_SEGMENTS` to słowa systemu: trasa `/{slug}` (`Page::slugRoutePattern()`) nie obsługuje ich jako całego pierwszego członu (`admin`, `admin/x`), a sam początek (`administracja`) to zwykła strona. `RESERVED_SLUGS` to te same słowa plus własne słowa witryny (`kontakt`, `login`, ...): formularz (`Page::isReservedSlug()`, bez względu na wielkość liter) odrzuca każde z nich jako cały adres oraz wszystko pod słowem systemu. Słów witryny trasa nie odrzuca (`kontakt/mapa` to zwykła strona). Trasa pakietu zarejestrowana po tej trasie pod nowym przedrostkiem wywraca `Cms/PageReservedSlugRouteTest`: dopisz wtedy słowo do `SYSTEM_PATH_SEGMENTS`. Ścieżki systemu rozpoznają też, każde z własną listą, powrót po logowaniu (`IntendedDestination::DENYLISTED_PATH_PREFIXES`, obszar 9) i kontrola dostępu pracownika do panelu (`ResolveTenant::staffCanAccessTenant()`, obszar 15): zmieniasz słowa systemu, przejrzyj wszystkie trzy miejsca.
 - **Blok „Własny HTML” widzi tylko super-admin.** Na stosie jednej firmy takiej roli nie ma, więc blok jest tam niedostępny.
 - **Pozycja menu do oferty** jest zasiewana tylko firmom z włączonym wypożyczaniem.
 - **Klasa zwracana z PHP musi wystąpić też w pliku Blade.** Obraz produkcyjny buduje style bez katalogu `app/`: lokalnie taka klasa działa, na serwerze jej nie ma (`frontend-quality.md`).

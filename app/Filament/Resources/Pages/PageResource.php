@@ -72,7 +72,7 @@ class PageResource extends BaseResource
                             ->rules([
                                 fn (): \Closure => function (string $attribute, $value, \Closure $fail) {
                                     // Block reserved slugs that conflict with routes
-                                    if (in_array(strtolower($value), Page::RESERVED_SLUGS, true)) {
+                                    if (Page::isReservedSlug($value)) {
                                         $fail('Ten slug jest zarezerwowany przez system. Wybierz inny.');
                                     }
                                     // Disallow "/" - use is_homepage toggle instead

@@ -120,3 +120,5 @@
 - [project_offer_phase2_links_menu.md](project_offer_phase2_links_menu.md) — 2026-12-20 offer phase 2: link pointers `X_ref`, MenuItem + nav merge, `cms:relativize-links`; Select+array JSON needs a StateCast, MySQL JSON key order, walkthrough fixtures
 - [project_offer_menu_tree_2_6.md](project_offer_menu_tree_2_6.md) — 2026-12-21 menu as tree per location: MenuTree draft contract, PageMenuSync, wasRecentlyCreated + MySQL 1553 traps
 - [Price on request is secret](project_price_on_request_is_secret.md) — the stored price must not affect anything public, ordering included
+- [route() ignores where()](feedback_route_helper_ignores_where_constraints.md) — a rejected parameter still yields a URL; ask the router, not an exception
+- [Public route never rejects more](feedback_public_route_never_rejects_more_than_before.md) — form may be stricter than the content route; live pages we cannot see
