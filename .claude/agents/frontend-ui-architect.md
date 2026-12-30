@@ -75,8 +75,13 @@ the accessibility, motion and state requirements; these are the traps that keep 
   white button). Brand background:
   `bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse))`; brand
   text or icon: `text-(--brand-ink,var(--color-brand))`. Keep the fallback value.
-- **A class name built in PHP** (`match`, concatenation) needs `@source inline()` in
-  `resources/css/app.css`, or Tailwind never generates it. That file is hot: it must be in the brief.
+- **Every class stands whole in a file under `resources/`.** The production image builds the styles
+  without `app/`: a class written only in `app/**/*.php` works locally and is missing on the
+  server, and a class assembled from parts is missing everywhere. Use a `match` with complete names
+  in the view. `@source inline()` in `resources/css/app.css` is the last resort: that file is hot and
+  must be in the brief.
+- **Tailwind transition classes do nothing on a link or a button:** a global rule in `app.css` wins
+  (`.claude/rules/animations.md`, "TRAP"). Put a transform on an inner element.
 - **Sticky elements:** `top-[calc(var(--header-offset)+1rem)]`, never a constant. Fixed elements
   at the bottom move up by `var(--dock-height)`.
 - **Alpine.js comes from npm and starts in `resources/js/app.js`:** register a new component there

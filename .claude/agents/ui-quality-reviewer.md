@@ -74,7 +74,8 @@ If the brief names an area card (`app/docs/obszary/`), read it first: it lists w
   A `bg-primary-600` in a storefront view is an invisible element.
 - **Classes are written literally.** A class assembled at run time (`bg-{{ $color }}-500`) is not
   generated and is a finding; `@source inline()` in `resources/css/app.css` is the rare exception
-  (`.claude/rules/frontend-quality.md`, "Dynamic Tailwind Classes").
+  (`.claude/rules/frontend-quality.md`, "Dynamic Tailwind Classes"). So is a class that appears only in
+  `app/**/*.php`: the production build has no `app/`, so it works locally and is missing there.
 - **Sticky elements and anchors** sit under a fixed header: `.claude/rules/frontend-quality.md`
   ("Sticky i kotwice").
 - **On the storefront, dark sections are not a dark mode.** Read `.claude/rules/dark-theme.md`

@@ -120,5 +120,5 @@ algorytmiczne); `docs/business/page-sections.md` i `oferta-na-stronie.md` z bli�
 - **Adresy zastrzeżone są w dwóch miejscach:** `Page::RESERVED_SLUGS` (sprawdza formularz) i wyrażenie trasy `/{slug}` w `web.php` (decyduje, co w ogóle trafi do strony). Zmiana jednego wymaga zmiany drugiego.
 - **Blok „Własny HTML” widzi tylko super-admin.** Na stosie jednej firmy takiej roli nie ma, więc blok jest tam niedostępny.
 - **Pozycja menu do oferty** jest zasiewana tylko firmom z włączonym wypożyczaniem.
-- **Klasy budowane w PHP** trzeba zgłosić w `resources/css/app.css` przez `@source inline()`.
+- **Klasa zwracana z PHP musi wystąpić też w pliku Blade.** Obraz produkcyjny buduje style bez katalogu `app/`: lokalnie taka klasa działa, na serwerze jej nie ma (`frontend-quality.md`).
 - **Treść z edytora tekstu jest drukowana jako HTML.** Każde nowe miejsce, które wypisuje treść firmy, wymaga przeglądu bezpieczeństwa.

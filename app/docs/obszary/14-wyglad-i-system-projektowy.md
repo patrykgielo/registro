@@ -104,7 +104,7 @@ kolor firmy, bez gwarancji kontrastu.
 ## Reguły do przeczytania
 
 - `.claude/rules/frontend-quality.md`: `*-primary-*` nic nie generuje na witrynie; zmienne marki z wartością zapasową; przebudowa zasobów.
-- `.claude/rules/animations.md`: animuj tylko `transform` i `opacity`.
+- `.claude/rules/animations.md`: ruch tylko przez `transform` i `opacity`; klasy przejść nie działają na linkach i przyciskach.
 - `.claude/rules/dark-theme.md`: na witrynie „ciemny" znaczy ciemna sekcja, nie motyw systemowy.
 - `.claude/rules/blade-components.md`: listy produktów przez `<x-product-grid>`; bez zapytań w widokach.
 - `.claude/rules/filament.md`: style panelu.
@@ -125,5 +125,7 @@ kolor firmy, bez gwarancji kontrastu.
 - **Rodzina `ios/` nadal dostarcza** alert, przycisk i pole, choć `ui/` też je ma; kilka jej komponentów nie ma jeszcze następcy.
 - **Na witrynie nie ma przełącznika jasny/ciemny;** panele go mają.
 - **Style tekstu z edytora** są napisane ręcznie w `prose-typography.css`.
-- **Klasa wymieniona tylko w kodzie PHP nie powstanie:** `app.css` skanuje widoki i skrypty, nie katalog `app/`.
+- **Klasa wymieniona tylko w kodzie PHP działa lokalnie, a na serwerze jej nie ma:** obraz produkcyjny buduje style bez katalogu `app/`. Klasa musi stać w całości w pliku Blade albo JS.
+- **Klasy przejść Tailwinda nie działają na linkach i przyciskach:** globalna reguła w `app.css` (kolor, tło, obramowanie, cień, przezroczystość; 200 ms) wygrywa z nimi. Ruch przycisku wymaga elementu wewnątrz (`animations.md`).
+- **Globalny pierścień fokusu to cień, nie obrys** (`app.css`). Komponent z własnym fokusem pisze regułę poza warstwą, jak `contact-bar.css`.
 - **`public/build` i `public/hot` nie są w repozytorium.** Stary `public/hot` sprawia, że strona szuka serwera deweloperskiego i pokazuje stare style.

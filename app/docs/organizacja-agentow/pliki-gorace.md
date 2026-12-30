@@ -25,7 +25,7 @@ poza repozytorium.
 | `resources/views/services/show.blade.php` | strona produktu |
 | `resources/views/orders/show.blade.php` | strona zamówienia |
 | `resources/views/components/content-blocks/content-grid.blade.php` | siatka treści: produkty, promocje, aktualności |
-| `resources/css/app.css` | wspólne style; tu trafiają też klasy budowane w PHP (`@source inline()`), więc zlecenia interfejsu często muszą go wymienić |
+| `resources/css/app.css` | wspólne style i reguły globalne (przejścia, fokus, ciemne sekcje); zlecenia interfejsu często muszą go wymienić |
 | `docker/nginx/**` | konfiguracja serwera dla wszystkich firm |
 | `composer.lock`, `package-lock.json` | każda aktualizacja pakietów |
 | `lang/pl/**`, `lang/en/**` | dopisywanie kluczy jest bezpieczne; **zmiana istniejącego klucza** wymaga właściciela pliku |
