@@ -23,8 +23,8 @@ Numery i poziomy ryzyka pochodzą z [progów ryzyka](../organizacja-agentow/prog
 
 | # | Obszar | Poziom | Karta |
 |---|---|---|---|
-| 1 | Koszyk, zamówienie, płatności | krytyczny | |
-| 2 | Dostępność i stany magazynowe | krytyczny | |
+| 1 | Koszyk, zamówienie, płatności | krytyczny | [karta](01-koszyk-zamowienie-platnosci.md) |
+| 2 | Dostępność i stany magazynowe | krytyczny | [karta](02-dostepnosc-i-stany.md) |
 | 3 | Zamówienia i cykl wypożyczenia | wysoki | |
 | 4 | Katalog i strona produktu | średni | [karta](04-katalog-i-strona-produktu.md) |
 | 5 | Formularz produktu i import katalogu | wysoki | [karta](05-formularz-produktu-i-import.md) |
@@ -37,13 +37,15 @@ Numery i poziomy ryzyka pochodzą z [progów ryzyka](../organizacja-agentow/prog
 | 12 | Wizyty i grafik pracowników | średni | |
 | 13 | Ustawienia panelu, użytkownicy, role, audyt | wysoki | |
 | 14 | Wygląd i system projektowy | średni | [karta](14-wyglad-i-system-projektowy.md) |
-| 15 | Firmy, platforma, cykl życia firmy | krytyczny | |
+| 15 | Firmy, platforma, cykl życia firmy | krytyczny | [karta](15-firmy-i-platforma.md) |
 | 16 | Analityka | niski | |
-| 17 | Infrastruktura i wdrożenia | krytyczny | |
+| 17 | Infrastruktura i wdrożenia | krytyczny | [karta](17-infrastruktura-i-wdrozenia.md) |
 
 Obszar bez karty nie jest zamknięty dla pracy: zlecenie opisuje wtedy granice i testy samo. Kartę
-pisze koordynator przy pierwszej większej pracy w obszarze, z faktów zebranych w kodzie, nie
-z pamięci, i daje ją do sprawdzenia opiekunowi obszaru, zanim trafi do repozytorium.
+pisze koordynator albo agent, któremu koordynator zlecił przeczytanie kodu obszaru: z faktów
+zebranych w kodzie, nie z pamięci. Zanim karta trafi do repozytorium, sprawdza ją z kodem opiekun
+obszaru, czyli ktoś inny niż autor. To, co autor znalazł przy okazji (usterki, rozjechaną
+dokumentację, niezmiennik bez testu), trafia do zgłoszeń, nie na kartę.
 
 ## Plik gorący ma jedną kartę
 
