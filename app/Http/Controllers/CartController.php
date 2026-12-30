@@ -46,7 +46,7 @@ class CartController extends Controller
         abort_unless($org !== null, 404);
 
         $service = Service::findOrFail($request->service_id);
-        $cart = $this->cart->getOrCreateCart($org, auth()->user());
+        $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         try {
             $this->cart->addItem(
@@ -80,7 +80,7 @@ class CartController extends Controller
 
         abort_unless($org !== null, 404);
 
-        $cart = $this->cart->getOrCreateCart($org, auth()->user());
+        $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         try {
             $this->cart->removeItem($cart, $item);
@@ -104,7 +104,7 @@ class CartController extends Controller
 
         abort_unless($org !== null, 404);
 
-        $cart = $this->cart->getOrCreateCart($org, auth()->user());
+        $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         try {
             $this->cart->updateQuantity($cart, $item, (int) $request->quantity);

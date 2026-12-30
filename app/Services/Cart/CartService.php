@@ -65,10 +65,15 @@ class CartService
      * stock — is precisely the job Faza 6 krok 6.2's
      * `CartService::setLocation()` is built for. This is a one-time stamp
      * at creation, not a live sync.
+     *
+     * `$recordActivity: true` is for a request in which the customer USES the cart (adds, changes or removes a
+     * line, opens or submits the checkout). It restarts the 30 minutes after which MarkCartsAbandonedJob takes the cart
+     * away: that job reads `carts.updated_at`, and writing a line never touches the cart row. Recorded here,
+     * under the lock and before the change itself, so the job cannot abandon the cart in the middle of the request.
      */
-    public function getOrCreateCart(Organization $organization, User $user): Cart
+    public function getOrCreateCart(Organization $organization, User $user, bool $recordActivity = false): Cart
     {
-        return DB::transaction(function () use ($organization, $user): Cart {
+        return DB::transaction(function () use ($organization, $user, $recordActivity): Cart {
             $existing = Cart::with('items.service')
                 ->active()
                 ->forUser($user)
@@ -77,6 +82,10 @@ class CartService
                 ->first();
 
             if ($existing !== null) {
+                if ($recordActivity) {
+                    $existing->touch();
+                }
+
                 return $existing;
             }
 

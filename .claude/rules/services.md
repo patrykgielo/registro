@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/Services/**"
+  - "app/Jobs/**"
 ---
 
 # Service Layer Rules
@@ -41,6 +42,17 @@ interface EmailGatewayInterface {
 // app/Services/Email/SmtpMailer.php - produkcja
 // app/Services/Email/FakeEmailGateway.php - testing
 ```
+
+## Zapis pozycji nie odświeża rodzica; zadanie z paczką nie zapisuje modelu
+
+- **Koszyk żyje 30 minut od `carts.updated_at`.** Zapis `cart_items` nie rusza wiersza `carts`. Żądanie, w którym
+  klient zmienia pozycje, otwiera albo wysyła kasę, woła `getOrCreateCart(recordActivity: true)` jako pierwsze
+  odczytanie koszyka. `$touches` na `CartItem` tego nie zastąpi: odświeża dopiero przy zapisie pozycji (zadanie zdąży
+  wejść w środek żądania) i nie działa przy zapisach przez query builder (`syncItemLocationsToCart()`).
+- **Zadanie, które czyta paczkę (`chunkById`) i zmienia status, używa warunkowego `UPDATE`** (ten sam warunek co odczyt)
+  i pomija wiersz przy wyniku 0. `$model->update()` zapisuje po kluczu, więc nadpisuje to, co zmieniło się od odczytu:
+  koszyk zamieniony w zamówienie wracał jako „porzucony". Zapis przez query builder omija hak `saving`: ustaw
+  `active_slot` sam. Wzór i test: `MarkCartsAbandonedJob`, `CartActivityTest`.
 
 ## SettingsManager Integration
 

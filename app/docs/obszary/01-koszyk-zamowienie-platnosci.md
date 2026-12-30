@@ -63,6 +63,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 12 | Powtórzone powiadomienie bramki nie księguje wpłaty drugi raz | status pod blokadą, unikalny `payments.p24_session_id` | brak testu |
 | 13 | Anulowane zamówienie wraca do opłaconego tylko, gdy istnieje udana płatność | `validatorForTransition()` | `OrderTest::test_state_machine_forbids_cancelled_to_paid_without_successful_payment` |
 | 14 | Wpłata przy odbiorze w innej kwocie wymaga potwierdzenia i powodu | `recordOfflinePayment()` | `OrderServiceTest::test_record_offline_payment_rejects_a_mismatched_amount_without_confirmation`, `::test_record_offline_payment_rejects_a_mismatched_amount_confirmed_but_without_a_reason` |
+| 15 | Dodanie, zmiana i usunięcie pozycji oraz otwarcie i wysłanie kasy chronią koszyk przed porzuceniem, także gdy zadanie z harmonogramu trafi w środek tego żądania | `getOrCreateCart(recordActivity: true)`, `MarkCartsAbandonedJob` | `CartActivityTest::test_using_the_cart_restarts_its_thirty_minutes`, `::test_the_job_running_in_the_middle_of_an_add_does_not_take_the_cart_away`, `::test_the_job_running_while_the_order_is_placed_does_not_take_the_cart_away`, `::test_a_cart_used_after_the_job_read_it_is_not_abandoned` |
 
 ## Testy obszaru
 
@@ -119,7 +120,7 @@ bash scripts/test-concurrency.sh
 
 - **Nie ma zakupu bez konta.** Trasy koszyka i zamówienia wymagają logowania, firmy (`RequireTenant`) i włączonego modułu wypożyczeń.
 - **Jeden aktywny koszyk na klienta w firmie** pilnuje baza przez `active_slot`, ustawiane w haku modelu. Zapis przez query builder musi ustawić je sam (`reactivate()`).
-- **Porzucenie koszyka** liczy się od `updated_at` wiersza koszyka (30 minut), nie od `expires_at`; porzucone są usuwane po 7 dniach.
+- **Porzucenie koszyka** liczy się od `updated_at` wiersza koszyka (30 minut), nie od `expires_at`; porzucone są usuwane po 7 dniach. Zapis pozycji nie rusza wiersza koszyka, dlatego dodanie, zmiana ilości, usunięcie, otwarcie i wysłanie kasy wołają `getOrCreateCart(recordActivity: true)`. Samo otwarcie `/koszyk` nie odnawia czasu.
 - **Koszyk nie blokuje sprzętu.** Blokuje dopiero zamówienie: opłacone i dalej, oraz `pending_payment` przed terminem ważności.
 - **Kolejność blokad:** najpierw wiersz koszyka, potem usługi rosnąco po id. Sam odczyt bez blokady pod MySQL potrafi zwrócić stan sprzed cudzego zatwierdzenia.
 - **`unit_price` to cena dnia albo tygodnia;** rozstrzyga `price_snapshot['unit']`. Tę samą regułę liczy PHP (`calculatePricing()`) i JavaScript na stronie produktu; opis pozycji składa `RentalLinePrice`.

@@ -26,9 +26,19 @@ class MarkCartsAbandonedJob implements ShouldQueue
             // whole checkout funnel (checkout.started / cart.abandoned / order.completed).
             ->withSum('items', 'quantity')
             ->where('updated_at', '<', $cutoff)
-            ->chunkById(100, function ($carts) use ($dispatcher): void {
+            ->chunkById(100, function ($carts) use ($dispatcher, $cutoff): void {
                 foreach ($carts as $cart) {
-                    $cart->update(['status' => 'abandoned', 'abandoned_at' => now()]);
+                    // One conditional UPDATE, not $cart->update(): the batch was read earlier, and since then the
+                    // customer may have used this cart or turned it into an order. `active_slot` is set by hand
+                    // because a query-builder update skips the model's saving hook.
+                    $marked = Cart::active()
+                        ->whereKey($cart->id)
+                        ->where('updated_at', '<', $cutoff)
+                        ->update(['status' => 'abandoned', 'active_slot' => null, 'abandoned_at' => now()]);
+
+                    if ($marked === 0) {
+                        continue;
+                    }
 
                     $dispatcher->trackForCart($cart, 'cart.abandoned', [
                         'cart_id' => $cart->id,

@@ -29,6 +29,14 @@ The entire purchase path sits behind authentication — see
 | 9 | `POST /webhooks/przelewy24` (async, server-to-server) | none (excluded from CSRF+auth) | Verifies P24 signature, calls `verify()`, creates `Payment`, transitions order to `paid`, fires `OrderPaid` |
 | 10 | `GET /moje-zamowienia/{order}` (`orders.show`) | auth + tenant, ownership enforced | Order detail page |
 
+## How long the cart waits
+
+The cart waits for the customer for **30 minutes after it was last used**. The time starts again when the customer adds
+a product, changes a quantity, removes a line or goes to the checkout, so putting an order together at an easy pace does
+not empty it. The cart does not reserve equipment: availability is checked once more when the order is placed.
+
+After a longer break the customer starts with an empty cart and adds the products again.
+
 ## Full funnel diagram
 
 ```mermaid
