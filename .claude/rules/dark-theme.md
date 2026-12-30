@@ -14,14 +14,17 @@ paths:
 | Termin | Znaczenie |
 |--------|-----------|
 | **Dark theme/mode** | Sekcje z ciemnym tłem (tokeny `--color-dark-bg`, `--color-dark-bg-raised`) |
-| **NIE** `prefers-color-scheme: dark` | Projekt nie ma przełącznika dark/light |
+| **NIE** `prefers-color-scheme: dark` | Strona publiczna nie ma przełącznika dark/light |
 | **NIE** systemowy dark mode | Nie reagujemy na ustawienia systemu |
+
+Panele Filament mają własny tryb ciemny (`->darkMode(true)`, klasa `.dark` na `<html>`). To osobny
+temat: ten plik dotyczy strony publicznej.
 
 ---
 
 ## Kolory ciemnych sekcji — STAN FAKTYCZNY
 
-Wszystko poniżej odczytane z `resources/css/design-tokens.css:67-71`. **Nie wpisuj tu
+Wszystko poniżej odczytane z `resources/css/design-tokens.css` (blok „Dark sections”). **Nie wpisuj tu
 wartości, której nie da się znaleźć `grep`em w `resources/`.**
 
 | Element | Token | Wartość | sRGB |
@@ -30,7 +33,12 @@ wartości, której nie da się znaleźć `grep`em w `resources/`.**
 | Tło kafelka/karty | `--color-dark-bg-raised` | `oklch(20% 0.01 250)` | **rgb(19, 22, 26)** |
 | Tekst | `--color-dark-text` | `oklch(100% 0 0)` | `#FFFFFF` |
 | Tekst przyciszony | `--color-dark-text-muted` | `oklch(70% 0.01 250)` | ~rgb(163, 167, 172) |
-| Akcent / CTA / linki | `--color-dark-accent` | `oklch(65% 0.2 250)` | ~`#0AB1EA` |
+| Akcent (dziś nieczytany) | `--color-dark-accent` | `oklch(65% 0.2 250)` | ~rgb(0, 145, 255) po przycięciu do sRGB |
+
+**`--color-dark-accent` to nie jest `#0AB1EA`.** Token daje nasycony niebieski, a `#0AB1EA` to cyjan
+(po przeliczeniu `oklch(71% 0.14 231)`). Tokenu nie czyta dziś żaden widok ani arkusz. Linki w treści na ciemnym tle
+biorą literał `#0AB1EA` z `prose-typography.css`, a kilka widoków wpisuje go wprost (`text-[#0AB1EA]`).
+Zanim użyjesz „akcentu”, sprawdź `grep`em, który z tych dwóch kolorów ma sąsiedni element.
 
 ### PUŁAPKA: tło ciemnej karty NIE jest czernią
 
@@ -69,7 +77,7 @@ w obrazie dla `tests/Browser`) i porównaj z przeliczeniem. Gdy obie drogi dają
 wynik jest pewny; gdy się rozjeżdżają, myli się przeliczenie.
 
 **Ciemna karta to `--color-dark-bg-raised` (`#13161a`), nie `--color-dark-bg`.** Klasa
-`.service-card-dark` (`app.css:152`) używa właśnie tego tokenu. Pomiar na ciemniejszym
+`.service-card-dark` (w `app.css`) używa właśnie tego tokenu. Pomiar na ciemniejszym
 z tych dwóch zawyża wynik — na tym potknąłem się 2026-09-10 przy plakietkach statusu.
 
 **Jasność tekstu spełniająca próg na jasnym i ciemnym tle to zbiory ROZŁĄCZNE.** Dla
@@ -89,10 +97,9 @@ oraz literały `#00323B` / `#000000` jako wartości tła **nie występują w `re
 `#00323B` żyje wyłącznie w komentarzach (`prose-typography.css:12,77`,
 `text-block.blade.php:24`) jako historyczna notatka o życzeniu klienta z 2025-12.
 
-`text-dark-primary` i `text-dark-muted` są mimo to **użyte 8× w
-`components/ios/footer.blade.php`** — to martwe klasy, kolor tekstu jest tam dziedziczony,
-a nie ustawiany. Nie powielaj ich; przy okazji dotykania stopki zgłoś to (ClickUp
-`123k99ct3zb`).
+`text-dark-primary` i `text-dark-muted` są mimo to **użyte w 8 liniach
+`components/ios/footer.blade.php`** — to martwe klasy w komponencie, którego nie wywołuje żaden
+widok. Nie powielaj ich i nie bierz tej stopki za wzór.
 
 ---
 
@@ -110,7 +117,7 @@ już karty na ciemną. Styl `industrial` jest ciemny w obu motywach. Kolory mark
 `--brand-fill` / `--brand-on-fill` / `--brand-ink(-dark)` (`BrandContrast`, ≥ 4,5:1), nigdy `bg-brand` + biały tekst:
 domyślne `#6366f1` z bielą ma 4,47:1.
 
-Karty oddziałów i wpisów nadal używają `.service-card-dark`.
+Karty wpisów (`x-cms.card`) i oddziałów (`x-ios.location-card`) nadal używają `.service-card-dark`.
 
 ### 2. Block Tekstowy z ciemnym tłem
 
@@ -138,6 +145,14 @@ $isDark = ($data['background_type'] ?? 'none') === 'solid'
 $proseClasses = $isDark ? 'prose-invert' : '';
 ```
 
+To jasność ważona na wartościach gamma (wagi 0,299 / 0,587 / 0,114), **nie luminancja WCAG**, choć
+komentarz w widoku tak ją nazywa. Do decyzji „jasne czy ciemne” wystarcza; kontrastu nią nie licz.
+
+Ten sam wzór stoi w trzech miejscach: `text-block.blade.php`, `cta-banner.blade.php` i
+`SectionTone::isColorDark()`, z którego wynika `isDark`, kolor nagłówków i motyw kafelków w sekcji.
+Prawdziwą luminancję WCAG `SectionTone` liczy osobno (`luminanceOf()`) i bierze z niej tylko
+`lightText`, `textSurface` i `cardSurface`. Nie dopisuj czwartej kopii.
+
 ### 3. Sekcja z klasą `.bg-section-dark`
 
 ```blade
@@ -150,7 +165,8 @@ $proseClasses = $isDark ? 'prose-invert' : '';
 
 ## Istniejące klasy CSS
 
-Zdefiniowane w `resources/css/app.css` — **wszystkie przez tokeny, żadna przez literał**:
+Zdefiniowane w `resources/css/app.css`. Tło i tekst idą przez tokeny; cienie `.shadow-dark-glow`
+i `.shadow-dark-glow-hover` mają wpisany literał `oklch`:
 
 ```css
 .bg-section-dark  { background-color: var(--color-dark-bg); color: var(--color-dark-text); }
@@ -162,8 +178,9 @@ Zdefiniowane w `resources/css/app.css` — **wszystkie przez tokeny, żadna prze
 `.service-card-dark` jest oznaczona w `app.css` jako **legacy**, do usunięcia po
 przepisaniu komponentów w Fazie 3 — nie buduj na niej nowych rzeczy.
 
-Warstwa tokenów jest po to, żeby tenant mógł nadpisać kolory. Wpisanie literału
-zamiast `var(--color-dark-*)` cicho wyłącza tę możliwość.
+Z tokenów kolorów firma nadpisuje dziś tylko kolory marki (`--color-brand*`, `--brand-*` w `layouts/app.blade.php`).
+Tokenów `--color-dark-*` nikt nie nadpisuje, choć komentarze w CSS to zapowiadają. Token daje jedno
+miejsce zmiany: literał wpisany obok rozjedzie się z nim przy pierwszej zmianie.
 
 ---
 
@@ -189,9 +206,10 @@ Zdefiniowane w `resources/css/prose-typography.css`.
 1. **NIGDY nie używaj `@media (prefers-color-scheme: dark)`** dla głównych stylów
 2. **NIGDY nie zmieniaj kolorów klienta** bez jego zgody
 3. **NIGDY nie używaj odcieni szarości** (#D1D5DB, #F3F4F6) zamiast `--color-dark-text` na ciemnym tle
-4. **NIGDY nie używaj innego koloru linków** niż `--color-dark-accent` na ciemnym tle
-5. **NIGDY nie wpisuj literału koloru** tam, gdzie istnieje token — literał wyłącza
-   nadpisanie per tenant
+4. **NIGDY nie dodawaj trzeciego koloru linków na ciemnym tle** — treść ma `#0AB1EA` z `.prose-invert`
+   (patrz „`--color-dark-accent` to nie jest `#0AB1EA`”)
+5. **NIGDY nie wpisuj literału koloru** tam, gdzie istnieje token — literał rozjedzie się
+   z tokenem przy pierwszej zmianie
 6. **NIGDY nie deklaruj kontrastu bez policzenia go** — patrz pułapka wyżej
 
 ---
@@ -221,7 +239,7 @@ str_contains($data['background_color'], '1f') || str_contains($data['background_
 
 Kolory klienta (#00323B, #000000) nie zawierają `1f` ani `111` → nie były wykrywane jako ciemne.
 
-**Rozwiązanie:** Kalkulacja luminance (jasności) według WCAG.
+**Rozwiązanie:** próg jasności ważonej (patrz „Block Tekstowy z ciemnym tłem”; to nie jest luminancja WCAG).
 
 ---
 
