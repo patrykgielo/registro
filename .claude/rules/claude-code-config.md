@@ -32,7 +32,7 @@ Jeśli agenci nie są wywoływani: `/clear` i spróbuj ponownie.
 
 ## Konfiguracja (`.claude/settings.json` — commitowany)
 
-Od 2026-11-21 wspólna konfiguracja i **całe wpięcie hooków** siedzą w **`.claude/settings.json`, który jest w gitcie**: `hooks`, `env` (Agent Teams), `attribution` (puste), `worktree.baseRef`. `.claude/settings.local.json` (gitignorowany) to tylko osobiste nadpisania. **Nie wpisuj tam tych samych hooków** — hooki z obu plików się sumują i odpalą dwa razy (`cc-doctor` to flaguje). Poprzednio wpięcie żyło wyłącznie w gitignorowanym pliku, którego na tej maszynie nie było — patrz „Hooki: Windows → WSL".
+Od 2026-11-21 wspólna konfiguracja i **całe wpięcie hooków** siedzą w **`.claude/settings.json`, który jest w gitcie**: `hooks`, `env` (nazwy agentów, patrz „Agent Teams"), `attribution` (puste), `worktree.baseRef`. `.claude/settings.local.json` (gitignorowany) to tylko osobiste nadpisania. **Nie wpisuj tam tych samych hooków** — hooki z obu plików się sumują i odpalą dwa razy (`cc-doctor` to flaguje). Poprzednio wpięcie żyło wyłącznie w gitignorowanym pliku, którego na tej maszynie nie było — patrz „Hooki: Windows → WSL".
 
 ### worktree.baseRef = "head"
 
@@ -54,9 +54,27 @@ agenci lecą po kolei. Koszt był realny (ręczne odzyskiwanie, ryzyko cichej ut
 Wracać do tego dopiero, gdy faktycznie pojawi się kilku agentów piszących równolegle — i wtedy
 zweryfikować, czy synchronizacja działa, zanim się na niej oprzemy.
 
-### Agent Teams
+### Agent Teams: ustawienie zostaje, zespołów nie używamy (2026-12-30)
 
-`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` — max 3 teammates równolegle.
+`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` zostaje w `.claude/settings.json` z jednego powodu:
+dokumentacja Claude Code wiąże z nim parametr `name` przy uruchamianiu agenta. Nazwa pozwala
+odesłać rundę poprawek temu samemu wykonawcy (`SendMessage` po nazwie). Bez zmiennej zostaje
+adresowanie po identyfikatorze. Z samych „zespołów" (teammates, team lead) nie korzystamy:
+równoległość to osobny katalog i gałąź na strumień, koordynuje sesja główna
+(`app/docs/guides/praca-w-kilku-katalogach.md`). **Zanim usuniesz zmienną, sprawdź w dokumentacji,
+czy nazwy agentów nadal od niej zależą.**
+
+### Usunięte skille: `/ship`, `frontend-design` (2026-12-30)
+
+- **`/ship`**: skill projektu o nazwie `ship` **w ogóle się nie ładuje** (dokumentacja skilli:
+  nazwy `ship`, `ship-local`, `steward` są zajęte). Po wpisaniu `/ship` rusza polecenie wbudowane,
+  które robi commit, push i PR. Plik opisywał więc ścieżkę, której nikt nie mógł uruchomić, a proces
+  i tak jej nie przewiduje (`progi-ryzyka.md`: pełny proces dla każdej zmiany).
+  **Zapobieganie:** przed nazwaniem skilla sprawdź listę poleceń wbudowanych.
+- **`frontend-design`**: kazał unikać kroju Inter i szukać „odważnej estetyki", czyli przeczył
+  systemowi projektowemu (`frontend-quality.md`).
+- **`allowed-tools` w skillu niczego nie zabrania.** Tylko zwalnia wymienione narzędzia z pytania
+  o zgodę na czas jednej tury. Zakaz to osobne pole `disallowed-tools`.
 
 ---
 

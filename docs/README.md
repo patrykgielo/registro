@@ -240,7 +240,7 @@ Complete architectural guides for Laravel Filament v4.2.3 admin panel developmen
 
 - **[Browser-use MCP](./guides/browser-use-mcp.md)** - Autonomous browser agent integration (instrukcja instalacji — **nieskonfigurowane na tej maszynie**, Firecrawl usunięty 2026-11-21). Research = WebSearch/WebFetch; pages behind login, SPA, form interaction, UI testing = przeglądarka sesji głównej albo browser-use po instalacji.
 
-- **[Agent Teams](./guides/agent-teams.md)** - Multi-agent configuration: effort levels, persistent memory, worktree isolation, Agent Teams (experimental parallel work).
+- **[Agents](./guides/agent-teams.md)** - Pointer to the current description of agents, orders, reports and parallel work (the old "agent teams" set-up is retired).
 
 ### Quick Navigation
 

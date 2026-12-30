@@ -1,21 +1,23 @@
 ---
 name: test
-description: Run Pint + PHPUnit tests in Docker. Reports results and treats every failure as a regression.
-argument-hint: "[optional --filter pattern]"
+description: Run Pint and the PHPUnit suite in Docker - the fast parallel set by default, the full set with "full", one test with a filter. Treats every failure as a regression.
+argument-hint: "[full | --filter pattern]"
 disable-model-invocation: true
 allowed-tools: Bash, Read
 effort: low
 ---
 
-# /test — Run Tests
+# /test - run the tests
 
-## Step 1: Verify .env.testing exists
+**Arguments:** $ARGUMENTS
+
+## Step 1: `.env.testing`
 
 ```bash
-test -f .env.testing && echo "OK" || echo "MISSING — tests will hit dev MySQL!"
+test -f .env.testing && echo "OK" || echo "MISSING"
 ```
 
-If MISSING — **STOP**. Create `.env.testing` with `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:`.
+MISSING: **stop**. Without it the tests run against the developers' MySQL and wipe it.
 
 ## Step 2: Pint
 
@@ -23,20 +25,32 @@ If MISSING — **STOP**. Create `.env.testing` with `DB_CONNECTION=sqlite` and `
 docker compose exec -T app ./vendor/bin/pint --test
 ```
 
-Report: pass/fail.
-
 ## Step 3: PHPUnit
 
-```bash
-docker compose exec -T app php artisan test $ARGUMENTS
-```
+Pick ONE by the arguments:
 
-## Step 4: Analyze Results
+| Arguments | Command |
+|---|---|
+| none | `docker compose exec -T app php artisan test --parallel --exclude-group=slow` |
+| `full` | `docker compose exec -T app php artisan test --parallel` |
+| anything else | `docker compose exec -T app php artisan test $ARGUMENTS` |
 
-**Pre-existing failures: none.** Verified 2026-12-29: `test.yml` is green on the full suite
-(MySQL), and the tests that used to be listed here pass locally on SQLite.
+With no arguments, still run the full set when a changed path matches `SLOW_TRIGGERS_RE` in
+`.claude/hooks/subagent-quality-gate.sh` (models, Filament, migrations, factories, catalogue and
+onboarding actions, and more: read the list), or when the order names the risk as high or critical.
 
-Any failure = **new regression**, must fix. If a failure really predates your change, prove it on
-a clean `origin/develop` and report it; do not add a list of excused tests.
+Locking, reservations, cart or stock changed: also `bash scripts/test-concurrency.sh` (MySQL;
+CI does not run it; `.claude/rules/tests.md`).
 
-Report: **"Pint: [pass/fail]. Tests: [X passed, Y failed]. New failures: [list or none]."**
+The main stack tests the main checkout only. For another working directory use its own container:
+`app/docs/guides/praca-w-kilku-katalogach.md`.
+
+## Step 4: Result
+
+**Pre-existing failures: none.** Any failure is a new regression and must be fixed. If you
+believe a failure predates the change, prove it on a clean `origin/develop` and report it; do not
+keep a list of excused tests.
+
+This run is SQLite. MySQL runs in CI on the pull request.
+
+Report: **"Pint: [pass/fail]. Tests ([fast/full/filter]): [X passed, Y failed]. New failures: [list or none]."**

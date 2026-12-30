@@ -34,8 +34,8 @@ Tłumaczenia i bezpieczeństwo przecinają wszystkie obszary.
 przegląd kodu, przegląd bezpieczeństwa, jedna runda poprawek, drugi przegląd kodu, sprawdzenie
 w przeglądarce, zrzuty dla właściciela przed PR-em.
 
-`CLAUDE.md` opisuje jeszcze krótszą ścieżkę `/ship`. Ona wybiera sposób prowadzenia pracy, a nie
-listę bramek: po niej koordynator dokłada te, których ścieżka nie uruchomiła.
+Krótszej ścieżki nie ma. `/implement` prowadzi każdą zmianę przez te same bramki
+(`.claude/skills/implement/SKILL.md`).
 
 Poziom **dokłada** wymagania:
 
