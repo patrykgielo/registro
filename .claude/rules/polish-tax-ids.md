@@ -13,7 +13,7 @@ paths:
 
 **ALWAYS check if checksum === 10 and REJECT!**
 
-Polish modulo-11 algorithms (NIP, REGON) can produce checksum of 10, which has NO valid single-digit representation. This is a common bug.
+Modulo-11 can produce 10, which has no single-digit representation. For **NIP** that means INVALID. (**REGON** differs: 10 maps to control digit 0, see below.)
 
 ```php
 // CRITICAL CHECK - NEVER FORGET THIS!
@@ -78,7 +78,7 @@ $nip = preg_replace('/[\s-]/', '', $value);
 
 **Resolution:** Added explicit check and 20 unit tests.
 
-**ADR:** [ADR-022: Polish NIP Validation Algorithm](../../docs/decisions/ADR-022-polish-nip-validation-algorithm.md)
+**ADR:** [ADR-022: Polish NIP Validation Algorithm](../../docs/archive/decisions/ADR-022-polish-nip-validation-algorithm.md)
 
 ---
 
@@ -115,7 +115,7 @@ Zaimplementowane w `feature/checkout-legal-data` (2026-03-28). Wymagane dla B2B 
 
 ### Algorytm 9-cyfrowy
 - Wagi: `[8, 9, 2, 3, 4, 5, 6, 7]`
-- Checksum = `suma mod 11` — **jeśli = 10 → 0** (jak NIP!)
+- Checksum = `suma mod 11` — **jeśli = 10 → 0** (inaczej niż NIP, gdzie 10 = błąd)
 - Cyfra kontrolna: cyfra[8]
 
 ### Algorytm 14-cyfrowy
@@ -123,7 +123,7 @@ Zaimplementowane w `feature/checkout-legal-data` (2026-03-28). Wymagane dla B2B 
 - Checksum = `suma mod 11` — **jeśli = 10 → 0**
 - Cyfra kontrolna: cyfra[13]
 
-**REGON używa `mod 11` — ten sam problem checksum = 10 co NIP!**
+**REGON używa `mod 11`, ale 10 → cyfra kontrolna 0. Nie kopiuj z NIP odrzucania 10: odrzuciłoby poprawne numery.**
 
 ---
 
@@ -132,7 +132,7 @@ Zaimplementowane w `feature/checkout-legal-data` (2026-03-28). Wymagane dla B2B 
 ```
 app/Rules/ValidPolishNIP.php       # NIP validation (mod 11, checksum≠10)
 app/Rules/ValidPolishPESEL.php     # PESEL validation (mod 10, 11 cyfr) — PII!
-app/Rules/ValidPolishREGON.php     # REGON 9/14-digit (mod 11, checksum≠10)
+app/Rules/ValidPolishREGON.php     # REGON 9/14-digit (mod 11, 10 → 0)
 ```
 
 **Tests location:** `tests/Unit/ValidPolish*Test.php`

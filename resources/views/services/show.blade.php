@@ -17,8 +17,14 @@
     $isRental = $service->service_type === \App\Enums\ServiceType::ItemRental;
     $bookingEnabled = app(\App\Support\Settings\SettingsManager::class)->isBookingEnabled();
     $rentalEnabled = app(\App\Support\Settings\SettingsManager::class)->isRentalEnabled();
-    $contactPhone = app(\App\Support\Settings\SettingsManager::class)->contactInformation()['phone'] ?? null;
+    // The same number as the contact bar and the phone buttons
+    $chromeContact = \App\Support\Storefront\ContactChrome::current();
+    $contactPhone = $chromeContact->phone;
+    $contactPhoneHref = $chromeContact->phoneHref;
     $specs = $service->metadata['specs'] ?? [];
+    // Without it the inquiry routes answer 404: no button, no modal (the phone stays)
+    $takesInquiries = (bool) \App\Support\TenantFeature::currentTenant()?->receivesInquiries();
+    $askLink = 'inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-sm font-medium text-(--brand-ink,var(--color-brand)) underline underline-offset-4 transition-opacity duration-200 ease-out hover:opacity-80 active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none';
 @endphp
 
 @section('content')
@@ -102,8 +108,9 @@
                 </div>
             </div>
 
-            {{-- Pricing + CTA + calendar; right-hand column from lg --}}
-            <div class="lg:col-start-3 lg:row-start-1 lg:row-span-2">
+            {{-- Pricing + CTA + calendar; right-hand column from lg. Stretched to the grid's height, or the sticky card
+                 inside has no room to travel. --}}
+            <div class="lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:self-stretch">
                 @php
                     $calendarId = 'cal-heading-' . $service->id;
                     $calApiUrl  = route('rental.calendar', $service);
@@ -119,9 +126,12 @@
                     $hourRate = $shownAmount($service->price_per_hour);
                     $weekRate = $shownAmount($service->weeklyRate());
                     $deposit  = $shownAmount($service->deposit_amount);
+                    $priceWording = \App\Support\Storefront\RentalLinePrice::scriptWording();
                 @endphp
+                {{-- data-sticky-follow: resources/js/sticky-follow.js, for a card taller than the screen --}}
                 <div
-                    class="sticky top-20"
+                    class="sticky top-[calc(var(--header-offset)+1rem)] print:static"
+                    data-sticky-follow
                     x-data="availabilityCalendar({
                         apiUrl:       '{{ $calApiUrl }}',
                         today:        '{{ $todayStr }}',
@@ -198,12 +208,22 @@
                         {{-- Price breakdown (when dates selected) --}}
                         @if($dayRate > 0)
                         <div x-show="rentalDays > 0" x-transition class="rounded-lg bg-surface-sunken p-4 space-y-1.5 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-text-secondary">
+                            {{-- The total drops to its own line when the breakdown needs the width --}}
+                            <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                <span class="min-w-0 text-text-secondary" x-show="!weeklyApplies">
                                     <span x-text="rentalDays"></span> <span x-text="rentalDays === 1 ? @js(__('services.show.day')) : @js(__('services.show.days'))"></span>
                                     &times; <span x-text="formatPrice(unitPrice)"></span> {{ __('common.currency') }}
                                 </span>
-                                <span class="font-medium text-text-primary" x-text="formatPrice(totalPrice) + ' ' + @js(__('common.currency'))"></span>
+                                {{-- Weekly rate: "days × daily rate" would not add up, so the terms the cart prints --}}
+                                <span class="min-w-0 text-text-secondary" x-show="weeklyApplies" data-weekly-breakdown>
+                                    <span class="flex flex-wrap gap-x-1" aria-hidden="true">
+                                        <template x-for="term in breakdownTerms" :key="term">
+                                            <span class="whitespace-nowrap" x-text="term"></span>
+                                        </template>
+                                    </span>
+                                    <span class="sr-only" x-text="spokenBreakdown"></span>
+                                </span>
+                                <span class="ml-auto shrink-0 whitespace-nowrap font-medium text-text-primary" x-text="formatPrice(totalPrice) + ' ' + @js(__('common.currency'))"></span>
                             </div>
                             <template x-if="isDiscounted">
                                 <div class="text-xs text-success">{{ __('services.show.long_discount') }}</div>
@@ -222,17 +242,19 @@
                         {{-- Price-on-request: inquiry CTA instead of cart --}}
                         <div class="space-y-3">
                             <p class="text-sm text-text-muted text-center">{{ __('services.show.price_individual') }}</p>
-                            <button
-                                type="button"
-                                x-data
-                                @click="$dispatch('open-inquiry-modal')"
-                                class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
-                                aria-haspopup="dialog"
-                            >
-                                {{ __('services.show.ask_price') }}
-                            </button>
+                            @if($takesInquiries)
+                                <button
+                                    type="button"
+                                    x-data
+                                    @click="$dispatch('open-inquiry-modal')"
+                                    class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 cursor-pointer"
+                                    aria-haspopup="dialog"
+                                >
+                                    {{ __('services.show.ask_price') }}
+                                </button>
+                            @endif
                             @if($contactPhone)
-                                <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
+                                <x-ui.button variant="secondary" href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
                                 </x-ui.button>
                             @endif
@@ -272,11 +294,25 @@
                                 <p class="text-sm text-text-secondary text-center">{{ __('Tego produktu nie można teraz zamówić przez stronę. Skontaktuj się z wypożyczalnią.') }}</p>
                             @endif
                             @if($contactPhone)
-                                <x-ui.button variant="secondary" href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full">
+                                <x-ui.button variant="secondary" href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full">
                                     {{ __('services.show.or_call', ['phone' => $contactPhone]) }}
                                 </x-ui.button>
                             @endif
                         </div>
+                        @endif
+
+                        {{-- Priced product: a question instead of a booking; secondary to the CTA above --}}
+                        @if($takesInquiries && ! $service->price_on_request)
+                            <div class="-mt-3 text-center">
+                                <button
+                                    type="button"
+                                    @click="$dispatch('open-inquiry-modal')"
+                                    class="{{ $askLink }}"
+                                    aria-haspopup="dialog"
+                                >
+                                    {{ __('services.show.have_question') }}
+                                </button>
+                            </div>
                         @endif
 
                         {{-- Availability badge — same $availableQuantity as the badge
@@ -483,228 +519,6 @@
                         {{-- ─── /Availability Calendar ─── --}}
                     </x-ui.card>
 
-                    {{-- ─── Inquiry Modal (price_on_request) — must stay inside x-data scope for x-teleport to work ─── --}}
-                    @if($service->price_on_request)
-                    <template x-teleport="body">
-        <div
-            x-data="{
-                open: false,
-                name: '',
-                email: '',
-                phone: '',
-                message: '',
-                loading: false,
-                success: false,
-                error: '',
-                reset() {
-                    this.name = '';
-                    this.email = '';
-                    this.phone = '';
-                    this.message = '';
-                    this.loading = false;
-                    this.success = false;
-                    this.error = '';
-                },
-                submit() {
-                    this.loading = true;
-                    this.error = '';
-                    fetch('{{ route('service.inquiry', $service) }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
-                        },
-                        body: JSON.stringify({
-                            name: this.name,
-                            email: this.email,
-                            phone: this.phone,
-                            message: this.message
-                        })
-                    })
-                    .then(r => r.json())
-                    .then(d => {
-                        if (d.success) {
-                            this.success = true;
-                        } else {
-                            this.error = d.message ?? @js(__('services.show.error_generic'));
-                        }
-                    })
-                    .catch(() => {
-                        this.error = @js(__('services.show.error_generic'));
-                    })
-                    .finally(() => {
-                        this.loading = false;
-                    });
-                }
-            }"
-            x-on:open-inquiry-modal.window="open = true; reset()"
-            x-on:keydown.escape.window="open = false"
-            x-show="open"
-            x-cloak
-            role="dialog"
-            aria-modal="true"
-            aria-label="{{ __('services.show.ask_price') }}"
-            class="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center px-4"
-            x-transition:enter="transition ease-out duration-200"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition ease-in duration-150"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
-        >
-            {{-- Backdrop --}}
-            <div
-                class="absolute inset-0 bg-surface-overlay"
-                @click="open = false"
-                aria-hidden="true"
-            ></div>
-
-            {{-- Panel --}}
-            <div
-                class="relative w-full max-w-md rounded-2xl bg-surface-raised shadow-xl"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95"
-                x-transition:enter-end="opacity-100 scale-100"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100"
-                x-transition:leave-end="opacity-0 scale-95"
-                x-trap.inert.noscroll="open"
-            >
-                {{-- Header --}}
-                <div class="flex items-center justify-between border-b border-border px-6 py-4">
-                    <h2 class="text-base font-semibold text-text-primary" id="inquiry-modal-title">
-                        {{ __('services.show.ask_price') }}
-                    </h2>
-                    <button
-                        @click="open = false"
-                        type="button"
-                        class="flex items-center justify-center min-h-9 min-w-9 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-sunken transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                        aria-label="{{ __('services.show.close_dialog') }}"
-                    >
-                        <x-heroicon-m-x-mark class="h-5 w-5" />
-                    </button>
-                </div>
-
-                <div class="px-6 py-5">
-                    {{-- Service name context --}}
-                    <p class="text-sm text-text-muted mb-5">
-                        {!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}
-                    </p>
-
-                    {{-- Success state --}}
-                    <div
-                        x-show="success"
-                        x-transition
-                        class="rounded-xl bg-success/5 border border-success/20 p-4 text-sm text-success"
-                        role="status"
-                        aria-live="polite"
-                    >
-                        {{ __('services.show.inquiry_thanks') }}
-                    </div>
-
-                    {{-- Form --}}
-                    <form
-                        x-show="!success"
-                        @submit.prevent="submit()"
-                        novalidate
-                        class="space-y-4"
-                        aria-labelledby="inquiry-modal-title"
-                    >
-                        <div>
-                            <label for="inquiry-name" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.full_name') }} <span class="text-error" aria-hidden="true">*</span>
-                            </label>
-                            <input
-                                id="inquiry-name"
-                                type="text"
-                                x-model="name"
-                                required
-                                aria-required="true"
-                                maxlength="100"
-                                autocomplete="name"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="{{ __('services.show.full_name_placeholder') }}"
-                            >
-                        </div>
-
-                        <div>
-                            <label for="inquiry-email" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.email') }} <span class="text-error" aria-hidden="true">*</span>
-                            </label>
-                            <input
-                                id="inquiry-email"
-                                type="email"
-                                x-model="email"
-                                required
-                                aria-required="true"
-                                maxlength="255"
-                                autocomplete="email"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="{{ __('services.show.email_placeholder') }}"
-                            >
-                        </div>
-
-                        <div>
-                            <label for="inquiry-phone" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.phone') }}
-                            </label>
-                            <input
-                                id="inquiry-phone"
-                                type="tel"
-                                x-model="phone"
-                                maxlength="20"
-                                autocomplete="tel"
-                                class="w-full min-h-11 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow"
-                                placeholder="+48 600 000 000"
-                            >
-                        </div>
-
-                        <div>
-                            <label for="inquiry-message" class="mb-1.5 block text-sm font-medium text-text-primary">
-                                {{ __('services.show.message') }}
-                            </label>
-                            <textarea
-                                id="inquiry-message"
-                                x-model="message"
-                                rows="3"
-                                maxlength="1000"
-                                class="w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 transition-shadow resize-none"
-                                placeholder="{{ __('services.show.message_placeholder') }}"
-                            ></textarea>
-                        </div>
-
-                        {{-- Error message --}}
-                        <div
-                            x-show="error"
-                            x-text="error"
-                            role="alert"
-                            aria-live="assertive"
-                            class="text-sm text-error"
-                        ></div>
-
-                        <button
-                            type="submit"
-                            :disabled="loading"
-                            :aria-busy="loading"
-                            class="inline-flex items-center justify-center font-medium rounded-xl transition-all duration-200 text-base px-6 py-3 gap-2 w-full min-h-11 bg-brand text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                            <span x-show="!loading">{{ __('services.show.send_inquiry') }}</span>
-                            <span x-show="loading" x-cloak class="flex items-center gap-2" aria-hidden="true">
-                                <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                                {{ __('services.show.sending') }}
-                            </span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-                    </template>
-                    @endif
-                    {{-- ─── /Inquiry Modal ─── --}}
-
                 </div>
             </div>
 
@@ -851,7 +665,7 @@
                             {{ __('services.show.book_appointment') }}
                         </x-ui.button>
                     @elseif($contactPhone)
-                        <x-ui.button href="tel:{{ $contactPhone }}" size="lg" icon="phone" class="w-full sm:w-auto">
+                        <x-ui.button href="{{ $contactPhoneHref }}" size="lg" icon="phone" class="w-full sm:w-auto">
                             {{ __('services.show.call', ['phone' => $contactPhone]) }}
                         </x-ui.button>
                     @endif
@@ -860,6 +674,20 @@
                         {{ __('services.show.register_to_book') }}
                     </x-ui.button>
                 @endauth
+
+                @if($takesInquiries && ! $service->price_on_request)
+                    <div class="mt-3">
+                        <button
+                            type="button"
+                            x-data
+                            @click="$dispatch('open-inquiry-modal')"
+                            class="{{ $askLink }}"
+                            aria-haspopup="dialog"
+                        >
+                            {{ __('services.show.have_question') }}
+                        </button>
+                    </div>
+                @endif
             </div>
         </div>
     </x-layout.section>
@@ -953,6 +781,17 @@
     @endif
 @endif
 
+{{-- ─── Inquiry modal: one per page, for both branches ─── --}}
+@if($takesInquiries)
+<x-inquiry.modal
+    :action="route('service.inquiry', $service)"
+    :title="$service->price_on_request ? __('services.show.ask_price') : __('services.show.ask_about_product')"
+    :message-required="! $service->price_on_request"
+>
+    <x-slot:intro>{!! __('services.show.inquiry_about', ['name' => '<span class="font-medium text-text-secondary">'.e($service->name).'</span>']) !!}</x-slot:intro>
+</x-inquiry.modal>
+@endif
+
 @endsection
 
 @push('scripts')
@@ -970,6 +809,15 @@
 @push('scripts')
 <script>
 function availabilityCalendar({ apiUrl, today, currentYear, currentMonth, pricePerDay, pricePerDayLong, thresholdDays, pricePerWeek, depositAmount, selectedLocationId }) {
+    {{-- Words of RentalLinePrice, so the price of the picked dates reads as it will in the cart --}}
+    const wording = @js($priceWording);
+    const pluralRules = new Intl.PluralRules(@js(str_replace('_', '-', app()->getLocale())));
+    const duration = (forms, count) => {
+        const category = pluralRules.select(count);
+
+        return forms[category === 'one' ? 0 : category === 'few' ? 1 : forms.length - 1].replace(':count', count);
+    };
+
     return {
         // ── State ─────────────────────────────────────────────────
         year:         currentYear,
@@ -1005,15 +853,33 @@ function availabilityCalendar({ apiUrl, today, currentYear, currentMonth, priceP
             if (this.pricePerDayLong > 0 && this.thresholdDays > 0 && this.rentalDays >= this.thresholdDays) return this.pricePerDayLong;
             return this.pricePerDay;
         },
+        {{-- The rule of RentalAvailabilityService::calculatePricing() --}}
+        get weeklyApplies() {
+            return this.pricePerWeek > 0 && this.rentalDays >= 7 && this.pricePerWeek / 7 < this.unitPrice;
+        },
         get totalPrice() {
             if (this.rentalDays <= 0) return 0;
-            if (this.pricePerWeek > 0 && this.rentalDays >= 7) {
-                const wpd = this.pricePerWeek / 7;
-                if (wpd < this.unitPrice) {
-                    return Math.floor(this.rentalDays / 7) * this.pricePerWeek + (this.rentalDays % 7) * this.unitPrice;
-                }
+            if (this.weeklyApplies) {
+                return Math.floor(this.rentalDays / 7) * this.pricePerWeek + (this.rentalDays % 7) * this.unitPrice;
             }
             return this.unitPrice * this.rentalDays;
+        },
+        {{-- Weeks, then the days left over; empty when the daily rate applies --}}
+        get priceTerms() {
+            if (!this.weeklyApplies) return [];
+            const terms = [{ ...wording.week, amount: this.pricePerWeek, count: Math.floor(this.rentalDays / 7) }];
+            const daysLeft = this.rentalDays % 7;
+            if (daysLeft > 0) terms.push({ ...wording.day, amount: this.unitPrice, count: daysLeft });
+            return terms;
+        },
+        get breakdownTerms() {
+            return this.priceTerms.map((term, i) =>
+                `${i > 0 ? '+ ' : ''}${this.formatPrice(term.amount)}\u00a0${term.per} × ${duration(term.forms, term.count)}`);
+        },
+        get spokenBreakdown() {
+            return this.priceTerms.map((term) => wording.times
+                .replace(':rate', term.spoken.replace(':amount', this.formatPrice(term.amount)))
+                .replace(':duration', duration(term.forms, term.count))).join(wording.plus);
         },
         get isDiscounted() {
             return this.pricePerDayLong > 0 && this.thresholdDays > 0 && this.rentalDays >= this.thresholdDays;

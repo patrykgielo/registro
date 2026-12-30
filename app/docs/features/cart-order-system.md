@@ -242,6 +242,22 @@ added before the product became price-on-request keeps showing the amount it was
 
 ---
 
+## What `unit_price` means
+
+`unit_price` on `cart_items` and `order_items` is **not always a price per day**. `RentalAvailabilityService::calculatePricing()` returns
+the unit next to it, stored as `price_snapshot['unit']`:
+
+| `unit` | `unit_price` | `total` |
+|---|---|---|
+| `daily` (also when the snapshot is missing) | price per day | days × price × quantity |
+| `weekly` | price per **week** | (full weeks × weekly price + leftover days × daily price) × quantity |
+
+- Never print `unit_price` with a fixed "per day" label. The cart, the customer's order page and the order in the panel share one class for it.
+- The cart and the product page (after picking dates) show the calculation, in the same words when the weekly rate applies. An order shows only the price with its
+  unit: an approved [extension](rental-extension.md) changes `rental_days` and `total_price` of an order line but not
+  `unit_price`, so the multiplication would not add up.
+- The leftover daily price is derived from the stored amounts, never from the product: its price may have changed since.
+
 ## Availability messaging (feature/availability-messaging, 2026-08-16)
 
 Equipment being unavailable for the requested dates is a normal business situation — not a

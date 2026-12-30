@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\OrderItemExtensionRequest;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -56,7 +57,7 @@ class RentalExtensionRejectedNotification extends Notification implements Should
                     'service_name' => $req->orderItem->service_name,
                     'requested_end_date' => $req->requested_end_date->format('d.m.Y'),
                     'rejection_reason' => $req->rejection_reason ?? '',
-                    'orders_url' => route('orders.show', $req->order_id),
+                    'orders_url' => TenantUrl::route($req->order->organization, 'orders.show', ['order' => $req->order_id]),
                     'app_name' => $appName,
                 ],
                 [

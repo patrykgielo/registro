@@ -60,8 +60,8 @@ flowchart TD
 
     PIR -- TAK --> INQ_BTN["Przycisk: Zapytaj o cenę<br/>Kalendarz i cena ukryte"]
     INQ_BTN --> INQ_MODAL["Modał Alpine.js<br/>Imię, email, telefon, wiadomość"]
-    INQ_MODAL --> INQ_POST["POST /uslugi/{slug}/zapytaj<br/>throttle: 5 req/min"]
-    INQ_POST --> INQ_NOTIF["InquiryNotification → email właściciela<br/>ShouldQueue + ShouldBeUnique"]
+    INQ_MODAL --> INQ_POST["POST /uslugi/{slug}/zapytaj<br/>limit na IP i e-mail"]
+    INQ_POST --> INQ_NOTIF["Zapis Inquiry, potem<br/>InquiryReceivedNotification → e-mail firmy"]
     INQ_NOTIF --> INQ_DONE(["Dziękujemy!<br/>Skontaktujemy się wkrótce"])
 
     PIR -- NIE --> CAL["Kalendarz dostępności — Alpine.js<br/>GET /api/rental/{slug}/kalendarz"]
@@ -119,12 +119,14 @@ When `Service.price_on_request = true`:
 - "Dodaj do koszyka" replaced by "Zapytaj o cenę" button + optional phone CTA
 - Button dispatches Alpine event `open-inquiry-modal`
 
-**Inquiry modal flow:**
-1. Modal collects: name (required), email (required), phone (optional), message (optional)
-2. Submits via `fetch()` to `POST /uslugi/{service:slug}/zapytaj` (route: `service.inquiry`)
-3. Throttle: 5 requests/minute
-4. `ServiceInquiryController::store()` validates, resolves recipient from `checkout.inquiry_email` setting (fallback: `email.from_address`)
-5. Fires `InquiryNotification` (ShouldQueue + ShouldBeUnique) via `Notification::route('mail', $recipient)`
+**Priced products** show a small "Masz pytanie? Zapytaj" button below the booking area. It opens the same modal; the message is required there.
+
+**Inquiry modal flow** (one form, `<x-inquiry.form>` + `resources/js/inquiry-form.js`, shared with the page block `inquiry_form`):
+1. Modal collects: name (required), email (required), phone and dates from/to (optional), message (optional for price on request, required otherwise), plus a honeypot and an encrypted render time
+2. Submits via `fetch()` to `POST /uslugi/{service:slug}/zapytaj` (route: `service.inquiry`); the page block posts to `POST /zapytanie` (route: `inquiry.store`) with an optional `service_id`
+3. Named limiter `service-inquiry`: shared by both routes: 5/min and 30/h per IP; stored inquiries: 10/h and 30/day per IP and company, 5/h per e-mail and company; 429 as JSON
+4. Both controllers extend `InquiryFormController`: 404 without the `rentals` or `services` module, bot filter (`InquiryFormGuard`), shared rules, then `SubmitInquiry` saves the `Inquiry`. Only products visible on the site can be asked about
+5. `InquiryReceivedNotification` (queued, carries the id and the panel URL, capped by `InquiryNoticeBudget`) is sent through `EmailService` with Reply-To; recipient from `InquiryRecipient`. A missing address or a mail failure never fails the request
 6. On success: modal shows "Dziękujemy! Skontaktujemy się z Tobą wkrótce."
 
 **In product tiles** (`<x-product-card>`): when `price_on_request`, shows "Cena na zapytanie" and no amounts.
@@ -375,7 +377,7 @@ Admin can create rentals manually via the create page. Defaults: `status = pendi
 
 | Trigger | Channel | Class | Notes |
 |---------|---------|-------|-------|
-| `price_on_request` inquiry submitted | Email | `InquiryNotification` | ShouldQueue + ShouldBeUnique; recipient from `checkout.inquiry_email` setting or `email.from_address` |
+| `price_on_request` inquiry submitted | Email | `InquiryReceivedNotification` | Queued after the record is saved; template `inquiry-received`; recipient from `checkout.inquiry_email` or `email.from_address` |
 
 ### Status transition notifications
 

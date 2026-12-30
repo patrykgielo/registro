@@ -7,7 +7,9 @@ namespace App\Filament\Support;
 use App\Filament\Forms\Components\SectionBuilder;
 use App\Filament\Sections\SectionLibrary;
 use App\Filament\Sections\SectionPreset;
+use App\Support\Cms\PlainText;
 use App\Support\ContentGrid\ServiceGridCriteria;
+use App\Support\ContentGridResolver;
 use App\Support\Storefront\ProductTabsBlock;
 use Filament\Forms\Components\Builder\Block;
 use Illuminate\Support\HtmlString;
@@ -47,6 +49,7 @@ final class BuilderBlockSummary
         'content_grid' => ['heading', 'subheading'],
         'category_tiles' => ['heading', 'subheading'],
         'product_tabs' => ['heading', 'subheading'],
+        'inquiry_form' => ['heading', 'subheading'],
         'feature_list' => ['heading', 'subheading'],
         'cta_banner' => ['heading', 'subheading'],
         'custom_html' => ['html'],
@@ -165,6 +168,8 @@ final class BuilderBlockSummary
 
         if (blank($data['content_type'] ?? null)) {
             $badges[] = ['warn', 'Wybierz, co pokazać'];
+        } elseif (ContentGridResolver::showsAllLocations($data['content_type'], $data)) {
+            $badges[] = ['ok', 'Wszystkie aktywne oddziały'];
         } elseif ($data['content_type'] === 'services' && ($data['mode'] ?? null) === 'query') {
             $limit = $data['query']['limit'] ?? null;
 
@@ -212,7 +217,8 @@ final class BuilderBlockSummary
     {
         $contentType = $data['content_type'] ?? null;
 
-        if ($type !== 'content_grid' || blank($contentType) || ($contentType === 'services' && ($data['mode'] ?? null) === 'query')) {
+        if ($type !== 'content_grid' || blank($contentType) || ($contentType === 'services' && ($data['mode'] ?? null) === 'query')
+            || ContentGridResolver::showsAllLocations($contentType, $data)) {
             return '';
         }
 
@@ -266,9 +272,7 @@ final class BuilderBlockSummary
             // markup), so they skip the HTML clean-up below. Blade escapes whatever reaches the header.
             $text = implode(' ', self::tipTapBlocks($value));
         } elseif (is_string($value)) {
-            // `<script>` / `<style>` bodies are code, not text: drop them with their contents before stripping tags.
-            $value = (string) preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $value);
-            $text = html_entity_decode(strip_tags(str_replace('<', ' <', $value)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            return PlainText::fromHtml($value);
         } else {
             return null;
         }

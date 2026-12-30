@@ -49,6 +49,7 @@ Indexes:
 - `events.*.url` / `events.*.referrer`: must start with `http://` or `https://` — rejects `javascript:` URLs (XSS, stored)
 - `events.*.properties.*`: string values are rejected when longer than 256 chars (blocks PII injection)
 - `IngestAnalyticsEventsJob`: strips query string from `url`/`referrer` before INSERT (GDPR minimisation — removes tokens, emails from query params); also acts as second `javascript:` guard
+- `IngestAnalyticsEventsJob`: one-time tokens in the path are stored as `{token}` (`/password/reset/{token}`), in `url`, `referrer` and text properties, for every route with a `{token}`. Staff read these addresses in the panel, and the token alone is enough to set a password. **Name such a route parameter `{token}`**, otherwise it is stored as is
 - Blade `analytics-overview`: `href` is rendered only when `url` starts with `http` — belt-and-suspenders against stored XSS
 
 ## VALID_EVENTS (allow-list)

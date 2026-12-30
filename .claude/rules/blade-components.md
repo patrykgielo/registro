@@ -19,9 +19,9 @@ paths:
 
 @php
 $classes = match($variant) {
-    'primary' => 'bg-blue-500 text-white',
-    'secondary' => 'bg-gray-100 text-gray-900',
-    default => 'bg-blue-500 text-white',
+    'primary' => 'bg-brand text-text-inverse',
+    'secondary' => 'bg-surface-raised text-text-primary',
+    default => 'bg-brand text-text-inverse',
 };
 @endphp
 
@@ -51,8 +51,8 @@ Always support Livewire directives:
 
 ## Design Tokens
 
-Reference design tokens from `design-system.json` or Tailwind config:
-- Colors: Use semantic names (`primary`, `secondary`, `error`)
+Reference semantic tokens from `resources/css/design-tokens.css` (`design-system.json` is legacy):
+- Colors: `text-text-primary`, `bg-surface`, `bg-brand`, `border-border`
 - Spacing: Use Tailwind spacing scale
 - Typography: Use configured font families
 
@@ -195,3 +195,9 @@ Strona wygląda „prawie dobrze”, więc nikt tego nie zgłasza (2026-12-28, o
 
 `onclick="openX()"` bez definicji nie daje błędu w testach ani na ekranie, przycisk po prostu nic nie robi. Gdy przycisk
 tylko prowadzi pod adres, użyj `<a href>`.
+
+## Tekst z HTML-a edytora
+
+Tekst z HTML-a edytora (karta, meta opis, skrót) bierz z `App\Support\Cms\PlainText::fromHtml($html, $limit)`,
+nigdy z gołego `strip_tags()` ani `Str::limit($html)`: pierwsze zostawia encje i skleja akapity, drugie
+wypisuje klientowi „<p>…” (karty promocji, 2026-12-30). Wynik to surowy tekst, więc zawsze przez `{{ }}`.

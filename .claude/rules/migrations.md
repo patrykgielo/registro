@@ -159,7 +159,13 @@ $table->index(['status', 'created_at']); // Compound index
 
 ## Lokalne uruchomienie migracji (CRITICAL)
 
-**Po utworzeniu migracji ZAWSZE powiedz uzytkownikowi ze musi uruchomic migracje lokalnie:**
+**Migracja musi zostać uruchomiona lokalnie, ale NIE przez agenta.** Agent nie pisze do bazy
+deweloperskiej (`agent-usage.md`): pisze migrację z `down()`, sprawdza ją testami na SQLite, a
+zmianę schematu także przebiegiem `up()`/`down()` na jednorazowym `mysql:8.0` (niżej; tylko
+poleceniem z karty zlecenia), i w punkcie 4 raportu wpisuje, że nie jest zastosowana lokalnie.
+Hooki `post-merge` i `post-checkout` (niżej) robią `migrate` same, więc agent nie wykonuje
+`git merge`, `git pull` ani zmiany gałęzi w katalogu, w którym te hooki działają. Lokalnie
+uruchamia ją koordynator albo właściciel:
 
 ```bash
 docker compose exec -T app php artisan migrate
@@ -172,7 +178,7 @@ docker compose exec -T app php artisan migrate
 **Incident 2026-01-31:** Dodano pola `hero_overlay_color`/`hero_overlay_opacity` do ServiceResource bez uruchomienia migracji lokalnie. Zapis uslugi zwrocil blad Column not found.
 
 ### Checklist po utworzeniu migracji:
-1. Uruchom lokalnie: `docker compose exec -T app php artisan migrate`
+1. Lokalnie uruchamia ją koordynator albo właściciel (agent tylko zgłasza to w raporcie): `docker compose exec -T app php artisan migrate`
 2. Dodaj nowe pola do `$fillable` w modelu
 3. Dodaj `$casts` jesli potrzebne
 4. Sprawdz ze CI/CD uruchamia `migrate --force` (juz skonfigurowane)
@@ -232,6 +238,6 @@ Hooks live in `.githooks/` (committed to repo). They are activated automatically
 git config core.hooksPath .githooks
 ```
 
-- `pre-commit` — rejects new migrations with empty `down()` (strips comments before checking)
-- `post-merge` — auto-runs `php artisan migrate` if migration files changed
+- `pre-commit` — rejects new migrations with empty `down()` (strips comments before checking), in the container that mounts the commit's directory
+- `post-merge` — auto-runs `php artisan migrate` if migration files changed (main checkout only; never from a linked worktree, which shares the dev database)
 - `post-checkout` — same but on branch switches only

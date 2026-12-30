@@ -178,7 +178,7 @@ Resolves the current tenant from **dual context** (Filament admin panel or publi
 
 **`currentTenant(): ?Organization`** tries in order:
 
-1. **Filament context:** `filament()->getTenant()` — populated when admin browses `/admin/{slug}/...`
+1. **Filament context:** `filament()->getTenant()` — empty today, because the panel does not use Filament's own tenancy
 2. **Request context:** `app('request')->attributes->get('tenant')` — set by ResolveTenant middleware
 
 Both wrapped in `try/catch (\Throwable)` to avoid crashes in console/test contexts.
@@ -196,18 +196,25 @@ Used throughout Filament resources for conditional navigation and field visibili
 
 **File:** `app/Support/TenantUrl.php`
 
-Generates tenant-specific URLs with correct subdomain.
+Absolute addresses on a company's own site, independent of the current request. It knows both
+deployment models:
 
-| Method | Output |
-|--------|--------|
-| `url($tenant, '/path')` | `https://demo.registro.local:8444/path` |
-| `route($tenant, 'route.name')` | `https://demo.registro.local:8444/generated-path` |
-| `admin($tenant)` | `https://demo.registro.local:8444/admin/demo` |
+| Method | Shared stack | Dedicated stack (`TENANT_SLUG` set) |
+|--------|--------|--------|
+| `url($tenant, '/path')` | `https://demo.registro.local:8444/path` | `APP_URL` + `/path` |
+| `route($tenant, 'route.name', [...])` | `https://demo.registro.local:8444/generated-path` | `APP_URL` + generated path |
+| `admin($tenant, '/orders')` | `https://demo.registro.local:8444/admin/orders` | `APP_URL` + `/admin/orders` |
 
-Used in `TenantWelcomeNotification`/`NewTenantRegisteredNotification` (the panel-address link in the
-`TenantRegistered` mail, dispatched by `registro:tenant-provision`). Previously also used in
-`BusinessRegisterController` for post-onboarding redirects and the welcome screen — removed along
-with the public self-serve wizard, see `app/docs/features/tenant-stack-provisioning.md`.
+`$tenant` may be `null`: the platform's address is used then.
+
+**Every link to a company's site in a queued message goes through it.** A queue worker has no request host, so `route()` and
+`url()` give `APP_URL`, which on a shared stack is the platform's domain. The other correct way is to
+build the address in the request and pass it to the notification (`PasswordResetNotification`,
+`InquiryReceivedNotification`). `MessageLinksPointAtTheCompanyTest` checks the messages on both models
+and rejects a bare `route()` / `url()` in `app/Notifications`.
+
+Two messages link to the platform on purpose and do not use it: the operator's notice that a company
+asks to be closed, and the link to a company's data export, which its owner receives.
 
 ---
 
@@ -333,9 +340,8 @@ Migration `2026_03_15_000001_rename_permissions_to_module_namespaced.php` rename
 
 **File:** `app/Providers/Filament/AdminPanelProvider.php`
 
-- Tenant-aware: `->tenant(Organization::class, slugAttribute: 'slug')`
-- URLs: `/admin/{slug}/resource/...`
-- `filament()->getTenant()` returns current Organization
+- URLs: `/admin/resource/...` on the company's own host. There is no `->tenant()` and no company segment in the path; `/admin/{slug}` is a 404
+- The company comes from the request (`ResolveTenant`), read through `TenantFeature::currentTenant()`
 - Resources auto-discovered from `app/Filament/Resources`
 
 ### Platform Panel (`/platform`)

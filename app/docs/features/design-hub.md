@@ -71,6 +71,8 @@ Without the module:
 - Navigation item hidden (`shouldRegisterNavigation()` returns false)
 - Direct URL `/admin/design-hub` returns 403 (`canAccess()` returns false)
 
+With the module, only the `admin` and `super-admin` roles can open the page; staff get 403.
+
 ---
 
 ## ColorScaleGenerator

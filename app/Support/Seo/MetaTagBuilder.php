@@ -10,6 +10,7 @@ use App\Models\PortfolioItem;
 use App\Models\Post;
 use App\Models\RentalCategory;
 use App\Models\Service;
+use App\Support\Cms\PlainText;
 use Illuminate\Support\Str;
 
 /**
@@ -58,7 +59,7 @@ class MetaTagBuilder
     private static function fallbackDescription(Post|PortfolioItem|Page|Service|Category|RentalCategory $model): ?string
     {
         return match (true) {
-            $model instanceof PortfolioItem => Str::limit(strip_tags((string) ($model->body ?? '')), 160) ?: null,
+            $model instanceof PortfolioItem => PlainText::fromHtml($model->body, 160),
             $model instanceof Page => null,
             $model instanceof Category => $model->description,
             default => $model->excerpt,

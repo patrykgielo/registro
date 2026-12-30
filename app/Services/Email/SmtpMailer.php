@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Email;
 
+use App\Support\Settings\MailServer;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantFeature;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +34,7 @@ class SmtpMailer implements EmailGatewayInterface
      * @param  string  $subject  Email subject line
      * @param  string  $htmlBody  HTML email body
      * @param  string|null  $textBody  Plain text email body (optional)
-     * @param  array  $metadata  Additional data (not used for basic SMTP)
+     * @param  array  $metadata  Additional data; `reply_to` sets the Reply-To header
      * @return bool True if sent successfully
      *
      * @throws \Exception If sending fails
@@ -49,9 +51,13 @@ class SmtpMailer implements EmailGatewayInterface
             $this->configureSmtp();
 
             // Send email using Laravel Mail facade
-            Mail::mailer('smtp')->send([], [], function (Message $message) use ($to, $subject, $htmlBody, $textBody) {
+            Mail::mailer('smtp')->send([], [], function (Message $message) use ($to, $subject, $htmlBody, $textBody, $metadata) {
                 $message->to($to)
                     ->subject($subject);
+
+                if (is_string($metadata['reply_to'] ?? null)) {
+                    $message->replyTo($metadata['reply_to']);
+                }
 
                 // Set HTML body
                 $message->html($htmlBody);
@@ -88,15 +94,16 @@ class SmtpMailer implements EmailGatewayInterface
     private function configureSmtp(): void
     {
         $emailSettings = $this->settings->group('email');
+        $server = MailServer::for(TenantFeature::currentTenant());
 
         // Override SMTP configuration at runtime
         Config::set('mail.mailers.smtp', [
             'transport' => 'smtp',
-            'host' => $emailSettings['smtp_host'] ?? env('MAIL_HOST', 'smtp.mailgun.org'),
-            'port' => $emailSettings['smtp_port'] ?? env('MAIL_PORT', 587),
-            'encryption' => $emailSettings['smtp_encryption'] ?? env('MAIL_ENCRYPTION', 'tls'),
-            'username' => $emailSettings['smtp_username'] ?? env('MAIL_USERNAME'),
-            'password' => $emailSettings['smtp_password'] ?? env('MAIL_PASSWORD'),
+            'host' => $server->host(),
+            'port' => $server->port(),
+            'encryption' => $server->encryption(),
+            'username' => $server->username(),
+            'password' => $server->password(),
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ]);
@@ -108,8 +115,8 @@ class SmtpMailer implements EmailGatewayInterface
         ]);
 
         Log::debug('SMTP configuration loaded from database', [
-            'host' => $emailSettings['smtp_host'] ?? 'env fallback',
-            'port' => $emailSettings['smtp_port'] ?? 'env fallback',
+            'host' => $server->host(),
+            'port' => $server->port(),
             'from' => $emailSettings['from_address'] ?? 'env fallback',
         ]);
     }

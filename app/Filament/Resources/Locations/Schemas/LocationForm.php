@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Locations\Schemas;
 
+use App\Filament\Forms\Components\OpeningExceptionsField;
+use App\Filament\Forms\Components\OpeningWeekField;
+use App\Models\Location;
+use App\Support\Storefront\WeeklyHours;
 use App\Support\TenantFeature;
 use Filament\Forms;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
@@ -100,30 +105,29 @@ class LocationForm
                     ->columns(2),
 
                 Section::make('Godziny otwarcia')
-                    ->description('Opcjonalnie — wyświetlane na stronie przy tej lokalizacji')
+                    ->compact()
+                    ->columns(['default' => 1, 'xl' => 12])
                     ->schema([
-                        Forms\Components\Repeater::make('opening_hours')
-                            ->label('')
-                            ->schema([
-                                Forms\Components\TextInput::make('label')
-                                    ->label('Dni')
-                                    ->required()
-                                    ->maxLength(50)
-                                    ->placeholder('np. Pon–Pt'),
+                        OpeningWeekField::make('opening_hours')
+                            ->label(__('opening_hours.week'))
+                            ->hiddenLabel()
+                            ->columnSpan(['default' => 1, 'xl' => 5]),
 
-                                Forms\Components\TextInput::make('hours')
-                                    ->label('Godziny')
-                                    ->required()
-                                    ->maxLength(50)
-                                    ->placeholder('np. 7:00–17:00 lub „Zamknięte"'),
-                            ])
-                            ->columns(2)
-                            ->addActionLabel('Dodaj wiersz')
-                            ->reorderable()
-                            ->defaultItems(0)
-                            ->columnSpanFull(),
-                    ])
-                    ->collapsed(),
+                        Group::make([
+                            OpeningExceptionsField::make('opening_exceptions')
+                                ->label(__('opening_hours.exceptions'))
+                                ->hiddenLabel(),
+
+                            Forms\Components\Textarea::make('opening_note')
+                                ->label(__('opening_hours.note'))
+                                ->rows(2)
+                                ->maxLength(1000)
+                                // Old entries no day can stand for land here, so saving loses none of them.
+                                ->afterStateHydrated(fn (Forms\Components\Textarea $component, ?string $state, ?Location $record) => $component->state(
+                                    $record === null ? $state : WeeklyHours::from($record->opening_hours)->noteWithLeftovers($state, holidaysAsExceptions: true),
+                                )),
+                        ])->columnSpan(['default' => 1, 'xl' => 7]),
+                    ]),
 
                 Section::make('Zdjęcie siedziby i galeria')
                     ->schema([

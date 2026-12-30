@@ -22,8 +22,9 @@ $user->assignRole('admin');  // RoleDoesNotExist exception!
 
 ## Dlaczego
 
-- Role seedowane przez `RolePermissionSeeder` — ale seeder NIE JEST wywoływany w deploy
-- `deployment.md` zabrania: "NIGDY nie uruchamiaj seederów w CI/CD pipeline"
+- Role seeduje `RolePermissionSeeder`, uruchamiany przy pierwszej instalacji (`deploy-init.sh`),
+  nie przy zwykłym deployu
+- `deployment.md` zabrania gołego `db:seed` w skryptach deployu; seedery z `--class=` są dozwolone
 - Testy przechodzą bo `TestReferenceDataSeeder` (wpięty jako `Tests\TestCase::$seeder`,
   patrz `tests.md` -> "Reference data seeding") seeduje role raz na proces testowy
 - Produkcja/fresh dev DB nie ma ról → `assignRole()` rzuca `RoleDoesNotExist`
@@ -88,6 +89,10 @@ błędu + brak zmiany stanu, nie „sukces". Bramka zależna od stacku czyta `co
 |------|------|--------|
 | `app/Actions/Onboarding/ProvisionTenantOrganization.php` | admin | ✅ Zabezpieczone |
 | `app/Listeners/AssignCustomerRole.php` | customer | ✅ Zabezpieczone |
+| `app/Http/Controllers/Auth/RegisterController.php` (`registered()`) | customer | bez własnego `firstOrCreate` |
+| `app/Filament/Resources/CustomerResource/Pages/CreateCustomer.php` | customer | bez własnego `firstOrCreate` |
+| `app/Filament/Resources/EmployeeResource/Pages/CreateEmployee.php` | staff | bez własnego `firstOrCreate` |
+| `app/Console/Commands/CreateOwnerCommand.php` | super-admin | ✅ gdy brak roli `super-admin`, przed przypisaniem uruchamia `RolePermissionSeeder` |
 | `database/seeders/RolePermissionSeeder.php` | all | ✅ Seeder (firstOrCreate) |
 
 ## Permissions — module-namespaced (Phase 6)
@@ -129,9 +134,8 @@ Patrz `.claude/rules/filament-resources.md` (sekcja "Role Escalation Guard") i
 ## Kiedy seedować role na dev
 
 ```bash
-# Po migrate:fresh ZAWSZE dodaj --seed
-docker compose exec -T app php artisan migrate:fresh --seed
+# migrate:fresh uruchamia TYLKO deweloper ręcznie, zawsze z --seed (Claude: zakaz, patrz deployment.md)
 
-# Lub ręcznie seeduj role
+# Same role, bez kasowania danych
 docker compose exec -T app php artisan db:seed --class=RolePermissionSeeder
 ```

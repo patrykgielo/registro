@@ -77,8 +77,27 @@ class RentalExtensionService
         }
 
         $extensionStart = $item->end_date->copy()->addDay();
+        $requestedEndDate = $this->calendarDay($requestedEndDate);
 
         return $this->availabilityService->getAvailableQuantity($service, $extensionStart, $requestedEndDate, forUpdate: $forUpdate, locationId: $locationId);
+    }
+
+    /**
+     * Days added by moving the item's end date to the given one. The only place that counts them, so
+     * the availability check and the stored request cannot disagree.
+     */
+    public function additionalDays(OrderItem $item, Carbon $requestedEndDate): int
+    {
+        return (int) $item->end_date->diffInDays($this->calendarDay($requestedEndDate));
+    }
+
+    /**
+     * The day as written, at midnight in the application time zone. Converting an offset value to the
+     * application time zone instead would move it to another day or leave a fraction of one.
+     */
+    private function calendarDay(Carbon $date): Carbon
+    {
+        return Carbon::parse($date->toDateString());
     }
 
     /**
@@ -108,6 +127,8 @@ class RentalExtensionService
         Carbon $requestedEndDate,
         ?string $notes
     ): OrderItemExtensionRequest {
+        $requestedEndDate = $this->calendarDay($requestedEndDate);
+
         return DB::transaction(function () use ($item, $user, $requestedEndDate, $notes) {
             // Lock item row to prevent concurrent submissions (eager-load order to avoid lazy load inside lock)
             $item = OrderItem::with('order')->where('id', $item->id)->lockForUpdate()->first();
@@ -126,7 +147,7 @@ class RentalExtensionService
                 throw new RentalUnavailableException('Wybrany sprzęt nie jest dostępny w podanym terminie.');
             }
 
-            $additionalDays = (int) $item->end_date->diffInDays($requestedEndDate);
+            $additionalDays = $this->additionalDays($item, $requestedEndDate);
             $additionalAmount = $this->calculateAdditionalAmount($item, $additionalDays);
 
             $request = OrderItemExtensionRequest::create([

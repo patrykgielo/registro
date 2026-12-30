@@ -7,6 +7,8 @@ namespace Tests\Feature\Analytics;
 use App\Jobs\IngestAnalyticsEventsJob;
 use App\Models\Organization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class IngestAnalyticsEventsJobTest extends TestCase
@@ -168,5 +170,44 @@ class IngestAnalyticsEventsJobTest extends TestCase
             'event' => 'page_viewed',
             'url' => 'https://registro.local:8444/katalog',
         ]);
+    }
+
+    /**
+     * The company's staff see these addresses in the panel; the token alone lets them set the password.
+     */
+    public function test_one_time_tokens_never_reach_the_statistics(): void
+    {
+        $site = 'https://firma.registro.local:8444';
+
+        $this->ingest([
+            $this->makeEvent('page_viewed', ['url' => $site.'/password/setup/SECRET1']),
+            $this->makeEvent('page_viewed', ['url' => $site.'/password/reset/SECRET2?email=a@b.pl', 'referrer' => $site.'/password/setup/SECRET3']),
+            $this->makeEvent('back_navigation', ['properties' => [
+                'to_url' => $site.'/password/reset/SECRET4?email=a@b.pl',
+                'position' => 3,
+            ]]),
+        ]);
+
+        $rows = DB::table('analytics_events')->orderBy('id')->get();
+
+        $this->assertCount(3, $rows);
+        $this->assertStringNotContainsString('SECRET', $rows->toJson());
+        $this->assertSame($site.'/password/setup/{token}', $rows[0]->url);
+        $this->assertSame($site.'/password/reset/{token}', $rows[1]->url);
+        $this->assertSame($site.'/password/setup/{token}', $rows[1]->referrer);
+        $this->assertSame(3, json_decode($rows[2]->properties, true)['position']);
+    }
+
+    public function test_every_route_with_a_token_is_covered(): void
+    {
+        $uris = collect(Route::getRoutes()->getRoutes())->map->uri()->filter(fn (string $uri) => str_contains($uri, '{token}'));
+
+        $this->assertGreaterThanOrEqual(4, $uris->unique()->count());
+
+        foreach ($uris->unique() as $uri) {
+            $this->ingest([$this->makeEvent('page_viewed', ['url' => 'https://firma.test/'.str_replace('{token}', 'SECRET', $uri)])]);
+        }
+
+        $this->assertStringNotContainsString('SECRET', DB::table('analytics_events')->get()->toJson());
     }
 }

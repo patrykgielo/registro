@@ -117,3 +117,8 @@
 - [project_security_dependency_updates_2026-08-16.md](project_security_dependency_updates_2026-08-16.md) — composer audit 35→0, 11 packages, no composer.json changes. Reusable verification pattern: dompdf via git-stash-on-lock-only + real PDF pdftotext diff; guzzle/commonmark risk via grepping actual usage against the specific CVE, not assuming exposure
 - [project_content_grid_visibility_and_admin_reset.md](project_content_grid_visibility_and_admin_reset.md) — 2026-10-04: content_grid render filter (picker=renderer), Filament Select `in`-rule trap, panel login reset link
 - [Product form stage C](project_product_form_stage_c_tile_highlights.md) — tile stars (highlight key stripped in model), features by type; shared-statePath Repeater double-hydration trap
+- [project_offer_phase2_links_menu.md](project_offer_phase2_links_menu.md) — 2026-12-20 offer phase 2: link pointers `X_ref`, MenuItem + nav merge, `cms:relativize-links`; Select+array JSON needs a StateCast, MySQL JSON key order, walkthrough fixtures
+- [project_offer_menu_tree_2_6.md](project_offer_menu_tree_2_6.md) — 2026-12-21 menu as tree per location: MenuTree draft contract, PageMenuSync, wasRecentlyCreated + MySQL 1553 traps
+- [Price on request is secret](project_price_on_request_is_secret.md) — the stored price must not affect anything public, ordering included
+- [route() ignores where()](feedback_route_helper_ignores_where_constraints.md) — a rejected parameter still yields a URL; ask the router, not an exception
+- [Public route never rejects more](feedback_public_route_never_rejects_more_than_before.md) — form may be stricter than the content route; live pages we cannot see

@@ -46,11 +46,30 @@ class Page extends Model
     ];
 
     /**
-     * Reserved slugs that cannot be used for pages.
-     * These conflict with existing routes.
+     * First path segments that belong to the system: the `/{slug}` route serves nothing at or below them.
+     * A whole segment only (`admin`, `admin/x`), never a mere prefix (`administracja`).
+     */
+    public const SYSTEM_PATH_SEGMENTS = [
+        'admin',
+        'platform',
+        'api',
+        'livewire',
+        'filament',
+        'horizon',
+        'storage',
+        'sanctum',
+        'health',
+        'register',
+        'customer',
+        'get-started',
+    ];
+
+    /**
+     * Addresses the page form refuses: the system words plus the storefront's own. The route still matches
+     * the storefront words, so a page already stored under or below one is not cut off by it.
      */
     public const RESERVED_SLUGS = [
-        'admin',
+        ...self::SYSTEM_PATH_SEGMENTS,
         'uslugi',
         'wypozyczalnia',
         'aktualnosci',
@@ -58,20 +77,33 @@ class Page extends Model
         'portfolio',
         'kontakt',
         'rezerwacja',
-        'horizon',
         'login',
         'logout',
-        'register',
         'forgot-password',
         'reset-password',
         'verify-email',
         'profil',
-        'health',
-        'storage',
-        'api',
-        'livewire',
-        'filament',
     ];
+
+    /** A reserved word itself, or anything the route will not serve. */
+    public static function isReservedSlug(string $slug): bool
+    {
+        $slug = strtolower($slug);
+
+        return in_array($slug, self::RESERVED_SLUGS, true)
+            || in_array(Str::before($slug, '/'), self::SYSTEM_PATH_SEGMENTS, true);
+    }
+
+    /**
+     * Route constraint for `/{slug}`: everything except an address whose first segment is a system word.
+     * Case-sensitive, like route matching in general.
+     */
+    public static function slugRoutePattern(): string
+    {
+        $words = implode('|', array_map('preg_quote', self::SYSTEM_PATH_SEGMENTS));
+
+        return "^(?!(?:{$words})(?:/|$)).*$";
+    }
 
     /**
      * @return array<int, string>

@@ -394,6 +394,9 @@ class CartService
             // identical to how a genuine 0-/1-location tenant is handled. Not
             // a gap: a tenant effectively down to one active location has
             // nothing ambiguous left to resolve.
+            // The list was cached earlier in the request; a branch may have been switched off since.
+            $this->locationContext->refresh();
+
             if ($pickupLocation === null && $this->locationContext->selectionRequired()) {
                 throw PickupLocationRequiredException::make();
             }
@@ -650,9 +653,9 @@ class CartService
             foreach ($items as $item) {
                 $perUnitTotalPrice = round(((float) $item->total_price) / $item->quantity, 2);
                 // Only `total` is re-scoped to one unit; `unit`/`unit_price` are per-unit
-                // already, so they carry over verbatim. Nothing reads price_snapshot today
-                // (grepped app/ and resources/) — a future reader must not assume `total`
-                // still means "whole cart line", because since this step it means one unit.
+                // already, so they carry over verbatim. RentalLinePrice reads `unit` (cart,
+                // order page, panel) to tell a weekly unit_price from a daily one. Nothing
+                // reads `total`, which since this step means one unit, not the whole cart line.
                 $perUnitSnapshot = array_merge($item->price_snapshot ?? [], ['total' => $perUnitTotalPrice]);
 
                 for ($unit = 0; $unit < $item->quantity; $unit++) {

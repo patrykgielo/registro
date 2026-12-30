@@ -1,5 +1,13 @@
+@php
+    // The child view has rendered by now, so the dock can ask what the content already printed
+    $chrome = \App\Support\Storefront\ContactChrome::current();
+@endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class([
+    'has-contact-bar' => $chrome->showBar,
+    'has-contact-bar-phone' => $chrome->showBarOnPhone,
+    'has-contact-dock' => $chrome->showDock,
+])>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,7 +67,6 @@
 
     @php
         $contact = app(\App\Support\Settings\SettingsManager::class)->contactInformation();
-        $contactPhone = $contact['phone'] ?? null;
         $bookingEnabled = app(\App\Support\Settings\SettingsManager::class)->isBookingEnabled();
         $rentalEnabled = app(\App\Support\Settings\SettingsManager::class)->isRentalEnabled();
         $registrationEnabled = app(\App\Support\Settings\SettingsManager::class)->isRegistrationEnabled();
@@ -67,7 +74,7 @@
 
     {{-- ─── Header ─── --}}
     <x-nav.header
-        :contact-phone="$contactPhone"
+        :chrome="$chrome"
         :booking-enabled="$bookingEnabled"
         :rental-enabled="$rentalEnabled"
         :registration-enabled="$registrationEnabled"
@@ -118,6 +125,11 @@
 
     {{-- ─── Footer ─── --}}
     <x-nav.footer :contact="$contact" />
+
+    {{-- ─── Contact buttons on a phone ─── --}}
+    @if($chrome->showDock)
+        <x-nav.contact-dock :chrome="$chrome" />
+    @endif
 
     {{-- ─── Toast Container ─── --}}
     <x-interactive.toast />

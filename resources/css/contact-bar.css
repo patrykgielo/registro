@@ -1,0 +1,405 @@
+/*
+ * Contact bar (x-nav.contact-bar) and the hours panel / sheet (x-nav.contact-panel).
+ * Component rules sit in a layer, so utilities still override them. Focus rules are unlayered on purpose: they have to
+ * beat the global :focus-visible ring.
+ */
+
+@layer components {
+    /* Bar colours are the --bar-* variables on its root. The line under it keeps a light bar apart from the header. */
+    .site-contact-bar {
+        --dot-open: var(--bar-dot-open);
+        --dot-closed: var(--bar-dot-closed);
+        box-shadow: inset 0 -1px color-mix(in oklab, var(--bar-text) 12%, transparent);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .contact-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 100%;
+        max-width: 100%;
+        padding-inline: 12px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .contact-trigger:hover,
+    .contact-trigger[aria-expanded='true'] {
+        background-color: var(--bar-hover);
+    }
+
+    /* Full bleed on phones: the padding comes from utilities that mirror the container's */
+    .contact-trigger--phone {
+        flex: 1 0 auto;
+        width: calc(100% + 2rem);
+        max-width: none;
+        min-width: 0;
+        text-align: left;
+    }
+
+    @media (width >= 40rem) {
+        .contact-trigger--phone {
+            width: calc(100% + 3rem);
+        }
+    }
+
+    .contact-trigger__name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 600;
+    }
+
+    .contact-trigger__separator {
+        flex: none;
+        width: 1px;
+        height: 18px;
+        margin-inline: 6px;
+        background-color: var(--bar-muted);
+        opacity: 0.4;
+    }
+
+    .contact-trigger__chevron {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        transition: transform var(--duration-base) var(--ease-out);
+    }
+
+    .contact-trigger[aria-expanded='true'] .contact-trigger__chevron {
+        transform: rotate(180deg);
+    }
+
+    .contact-trigger__end {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        margin-left: auto;
+        color: var(--bar-muted);
+    }
+
+    /* Open is a filled dot, not open a ring: the two differ without colour too */
+    .contact-dot {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border-radius: 9999px;
+        background-color: var(--dot-open);
+    }
+
+    .contact-dot[data-open='false'] {
+        background-color: transparent;
+        box-shadow: inset 0 0 0 2.5px var(--dot-closed);
+    }
+
+    /* ── Panel and sheet: always the light surface ── */
+
+    .contact-panel {
+        --dot-open: color-mix(in oklab, var(--color-success) 75%, black);
+        --dot-closed: color-mix(in oklab, var(--color-warning) 70%, black);
+        --contact-reason: color-mix(in oklab, var(--color-warning) 55%, black);
+        --contact-strip: color-mix(in oklab, var(--color-surface-sunken), var(--color-border) 45%);
+        font-size: 15px;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+        white-space: normal;
+        text-align: left;
+    }
+
+    .contact-pop {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: var(--z-dropdown);
+        width: 40rem;
+        max-width: calc(100vw - 2rem);
+        max-height: calc(100dvh - 5rem);
+        margin-top: 6px;
+        overflow-y: auto;
+        border-radius: 14px;
+        background-color: var(--color-surface-raised);
+        color: var(--color-text-primary);
+        box-shadow: 0 0 0 1px var(--color-border), 0 18px 44px oklch(0% 0 0 / 0.24);
+    }
+
+    .contact-pop--one {
+        width: 35rem;
+    }
+
+    .contact-pop .contact-content {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+    }
+
+    .contact-pop--one .contact-content {
+        grid-template-columns: 220px minmax(0, 1fr);
+    }
+
+    .contact-pop .contact-side {
+        grid-column: 1;
+        grid-row: 1;
+        padding: 10px 10px 0;
+        background-color: var(--color-surface-sunken);
+    }
+
+    .contact-pop .contact-actions {
+        grid-column: 1;
+        grid-row: 2;
+        padding: 0 10px 10px;
+        background-color: var(--color-surface-sunken);
+    }
+
+    .contact-pop .contact-actions > div {
+        padding: 10px 12px 8px;
+    }
+
+    .contact-pop .contact-hours {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        padding: 18px 20px;
+    }
+
+    .contact-pop--one .contact-side {
+        padding: 18px 18px 0;
+    }
+
+    .contact-pop--one .contact-actions {
+        padding: 0 18px 18px;
+    }
+
+    .contact-pop--one .contact-actions > div {
+        padding: 8px 0 0;
+    }
+
+    .contact-content--sheet .contact-side {
+        margin-bottom: 14px;
+    }
+
+    .contact-content--sheet .contact-side > [role='group'] {
+        padding: 4px;
+        border-radius: 12px;
+        background-color: var(--color-surface-sunken);
+    }
+
+    .contact-content--sheet .contact-actions {
+        margin-top: 14px;
+    }
+
+    .contact-name {
+        margin-bottom: 8px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .contact-content--sheet .contact-name {
+        margin-bottom: 0;
+        font-size: 17px;
+    }
+
+    .contact-branch {
+        display: grid;
+        grid-template-columns: 9px minmax(0, 1fr) 18px;
+        gap: 2px 10px;
+        align-items: center;
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .contact-branch:hover {
+        background-color: var(--contact-strip);
+    }
+
+    /* Viewed: the raised card. Selected: the check mark. Edges are borders: the global mouse-focus rule clears shadows. */
+    .contact-branch[aria-pressed='true'] {
+        border-color: var(--color-border);
+        background-color: var(--color-surface-raised);
+    }
+
+    .contact-branch > .contact-dot {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .contact-branch__name {
+        grid-column: 2;
+        grid-row: 1;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .contact-branch__check {
+        grid-column: 3;
+        grid-row: 1;
+        width: 18px;
+        height: 18px;
+    }
+
+    .contact-branch__state {
+        grid-column: 2 / -1;
+        font-size: 13.5px;
+        color: var(--color-text-secondary);
+    }
+
+    .contact-state {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+    }
+
+    .contact-week {
+        width: 100%;
+        margin-top: 10px;
+        border-collapse: collapse;
+    }
+
+    .contact-pop .contact-week:first-child {
+        margin-top: 0;
+    }
+
+    .contact-week th,
+    .contact-week td {
+        padding: 5px 10px;
+        font-weight: 400;
+        text-align: left;
+        vertical-align: baseline;
+        overflow-wrap: anywhere;
+    }
+
+    .contact-week td {
+        text-align: right;
+    }
+
+    .contact-week tr.is-muted td {
+        color: var(--color-text-secondary);
+    }
+
+    .contact-week tr.is-today th,
+    .contact-week tr.is-today td {
+        padding-block: 7px;
+        background-color: var(--contact-strip);
+        font-weight: 700;
+    }
+
+    .contact-week tr.is-today th {
+        border-radius: 8px 0 0 8px;
+    }
+
+    .contact-week tr.is-today td {
+        border-radius: 0 8px 8px 0;
+    }
+
+    .contact-week__reason {
+        margin-left: 6px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--contact-reason);
+    }
+
+    .contact-soon {
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--color-border);
+        font-size: 14px;
+    }
+
+    .contact-soon__title {
+        margin-bottom: 2px;
+        font-weight: 600;
+    }
+
+    .contact-soon li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding-block: 2px;
+        overflow-wrap: anywhere;
+    }
+
+    .contact-note {
+        margin-top: 12px;
+        font-size: 14px;
+        color: var(--color-text-secondary);
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    .contact-address {
+        display: flex;
+        gap: 9px;
+        font-size: 14.5px;
+        color: var(--color-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .contact-go {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .contact-go + .contact-go {
+        margin-top: 8px;
+    }
+
+    .contact-button {
+        display: inline-flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding-inline: 14px;
+        border: 1px solid var(--color-border-strong);
+        border-radius: 11px;
+        background-color: var(--color-surface-raised);
+        color: var(--color-text-primary);
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .contact-button:hover {
+        background-color: var(--color-surface-sunken);
+    }
+
+    .contact-button--primary,
+    .contact-button--primary:hover {
+        border-color: transparent;
+        background-color: var(--brand-fill, var(--color-brand));
+        color: var(--brand-on-fill, var(--color-text-inverse));
+    }
+
+    .contact-button--primary:hover {
+        filter: brightness(0.9);
+    }
+
+    .contact-button:active {
+        filter: brightness(0.85);
+    }
+}
+
+.site-contact-bar [data-bar-control]:focus-visible {
+    outline: 2px solid var(--bar-text);
+    outline-offset: -2px;
+    box-shadow: none;
+}
+
+/* Text colour, not brand: a light brand colour would not reach 3:1 on the white panel */
+.contact-panel :focus-visible {
+    outline: 2px solid var(--color-text-primary);
+    outline-offset: 2px;
+    box-shadow: none;
+}

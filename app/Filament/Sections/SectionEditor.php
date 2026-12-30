@@ -25,7 +25,7 @@ enum SectionEditor: string
     /** Every type of `BuilderBlocks::allBlocks()`. */
     private const CMS_TYPES = [
         'text_block', 'image', 'gallery', 'video', 'quote', 'cta', 'two_columns', 'three_columns',
-        'hero', 'content_grid', 'category_tiles', 'product_tabs', 'feature_list', 'cta_banner', 'custom_html',
+        'hero', 'content_grid', 'category_tiles', 'product_tabs', 'inquiry_form', 'feature_list', 'cta_banner', 'custom_html',
     ];
 
     /** `services/show.blade.php`, rental branch */

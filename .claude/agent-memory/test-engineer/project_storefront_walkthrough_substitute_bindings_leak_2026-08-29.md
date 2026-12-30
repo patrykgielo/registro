@@ -1,6 +1,6 @@
 ---
 name: project_storefront_walkthrough_substitute_bindings_leak_2026-08-29
-description: Layer 2 (storefront) walkthrough test — tests/Feature/StorefrontWalkthroughTest.php — found a real cross-tenant leak in implicit route-model-binding via SubstituteBindings ordering
+description: Layer 2 (storefront) walkthrough test — tests/Feature/StorefrontWalkthroughTest.php — found a binding-order defect (route-model binding ran before tenant resolution), fixed since in bootstrap/app.php
 metadata:
   type: project
 ---
@@ -25,7 +25,10 @@ colliding) — each identically-slugged row gets a tenant-specific MARKER string
 distinguishable from "tenant A's row leaked and nobody noticed because the catalog looks the same
 anyway".
 
-## The finding (real, reproducible, NOT fixed — reported to team-lead, out of this task's scope)
+## The finding (FIXED since: `bootstrap/app.php` re-appends SubstituteBindings right after ResolveTenant)
+
+Kept as history of what the walkthrough caught, and why it uses the real middleware. The
+description below is the state on 2026-08-29, not today's.
 
 `Illuminate\Routing\Middleware\SubstituteBindings` (implicit `{model:slug}` route model binding)
 ships baked into Laravel's default `web` middleware GROUP

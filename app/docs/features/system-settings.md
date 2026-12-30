@@ -29,7 +29,8 @@ via `BaseResource.$module` + `Organization.hasModule()`.
 | SMS | `communication` | only tenants with communication module |
 | CMS | `website` | only tenants with website module |
 | Integrations | `website` | only tenants with website module |
-| Checkout | `rentals` | only item_rental / both tenants |
+| Checkout | — | ✅ always (it also holds the address for customer inquiries) |
+| Wypożyczalnia | `rentals` | only item_rental / both tenants |
 
 ---
 
@@ -37,11 +38,12 @@ via `BaseResource.$module` + `Organization.hasModule()`.
 
 | Industry | Modules | Visible tabs |
 |----------|---------|--------------|
-| EquipmentRental | services, rentals, website | Ogólne, Map, Kontakt, Wygląd, Marketing, CMS, Integrations, Checkout |
-| AutoDetailing | services, bookings, website | Ogólne, Booking, System rezerwacji, Map, Kontakt, Wygląd, Marketing, CMS, Integrations |
+| EquipmentRental | services, rentals, website | Ogólne, Map, Kontakt, Wygląd, Marketing, CMS, Integrations, Checkout, Wypożyczalnia |
+| AutoDetailing | services, bookings, website | Ogólne, Booking, System rezerwacji, Map, Kontakt, Wygląd, Marketing, CMS, Integrations, Checkout |
 | GeneralServices | services, bookings, website | (same as AutoDetailing) |
 
-Super-admins (no tenant context) always see **all 12 tabs**.
+Without a resolved company every tab is listed. The panel cannot reach that state: `RequireTenant` answers 404, also on
+Livewire requests.
 
 ---
 
@@ -59,7 +61,7 @@ private const TAB_MODULE_MAP = [
     'sms'            => 'communication',
     'cms'            => 'website',
     'integrations'   => 'website',
-    'checkout'       => 'rentals',
+    'wypozyczalnia'  => 'rentals',
 ];
 
 private function isTabVisible(string $tab): bool
@@ -68,13 +70,63 @@ private function isTabVisible(string $tab): bool
     if ($module === null) return true;
 
     $tenant = TenantFeature::currentTenant();
-    if ($tenant === null) return true; // super-admin sees all
+    if ($tenant === null) return true;
 
     return $tenant->hasModule($module);
 }
 ```
 
-Each gated tab has `->visible(fn () => $this->isTabVisible('key'))`.
+`form()` builds only the visible tabs, see the next section.
+
+---
+
+## A hidden tab does not exist in the page
+
+Everything a settings page is filled with is sent to the browser inside the page's Livewire state, whether or not a
+field shows it. So a tab the company cannot see is left out completely:
+
+- **State.** The form is filled only with groups returned by `getSettingsGroups()`, and only with keys that have a rule
+  there (`HasGroupedSettings::groupedSettingsData()`). `SystemSettings` returns the groups of visible tabs; two groups
+  live in a tab with another name (`auth` in Booking, `rentals` in Wypożyczalnia). `DesignHub` returns `appearance` and
+  `design`.
+- **Schema.** Hidden tabs are not built. A field hidden with `->visible()` would still put its name into the state.
+- **Saving.** A group that is not returned is refused, also when the save method is called by hand. The "Testuj
+  połączenie" buttons check their tab in the same way.
+- **Design Hub** needs the `design` module and the `admin` or `super-admin` role.
+
+Never fill a settings form with `all()` or `allWithDefaults()` directly: both contain the platform's rows of every group.
+
+### The mail server and its password
+
+`App\Support\Settings\MailServer` decides the server and the login together, from one read of the database. Nothing that
+sends for a company may read `email.smtp_*` itself. `AppServiceProvider` reads the platform's rows at boot for the default
+mailer, before any company is known; queued notifications and the "test connection" button use that one.
+
+| The company has | Server | Login |
+|---|---|---|
+| nothing of its own | the platform's | the platform's |
+| its own server, no login | its own | none |
+| its own username and password | its own, or the platform's if it entered no other | its own |
+
+The platform's values are its rows in `settings`, and `mail.platform` (the `MAIL_*` variables) for those it did not store.
+The platform's login is used only with the platform's server.
+
+In the form:
+
+- The password never returns to the browser, and neither does the platform's username. The hint under the password says
+  whether the company has one stored or uses the platform's account.
+- A blank password keeps the stored one only while the server and the username stay the same. Any other username needs a
+  password. Blank username and password mean "no login of our own".
+- With no login of its own, a company on the platform's server gets no server rows, so it follows the platform when that
+  changes. Server, port and encryption are compared and stored together.
+- With a login of its own, the server is always stored, even when it is the platform's. The password must not follow the
+  platform to another server.
+- To return to the platform's account, enter its server and leave the username and password blank.
+- A tab is saved in one transaction, so a failed save cannot leave a new server with an old password.
+
+The migration `2026_12_30_100000_remove_copied_platform_mail_logins` removes copies of the platform's login that older
+versions stored for companies. Replace the platform's mail password after deploying it, not before: the migration
+recognises a copy by comparing it with the current password.
 
 ---
 
@@ -92,13 +144,62 @@ Two optional settings of the `cms` group, chosen in **Ustawienia systemowe -> CM
 
 ---
 
+## Defaults: the form shows what the application uses
+
+A setting without a row in `settings` still has a value: the default the code falls back to. The form has to show that
+value, because saving a tab writes every field of the tab, not only the changed one. When the form showed something
+else, one unrelated save turned the default into a wrong stored value:
+
+| Setting | Default used by the application | Written by a save before the fix | Affected |
+|---|---|---|---|
+| `checkout.settlement_offline_enabled` | on | off, when the shop had read the setting first | every company that had never saved the tab |
+| `checkout.settlement_online_enabled` | on | off | every company that had never saved the tab |
+| `checkout.offline_reservation_hold_hours` | 48 | empty, read as 1 hour | every company that had never saved the tab |
+| `checkout.terms_label`, `rodo_label`, `withdrawal_label` | default consent text | empty: a consent checkbox without text | only installations without platform rows for them |
+| `checkout.deposit_policy_note` | default note | empty | only installations without platform rows for it |
+| `general.vat_rate` | 23 | empty, read as 0% | companies without a row, on saving the General tab |
+
+`SettingSeeder` creates platform rows for the consent texts and the deposit note, so on a normal installation the form
+showed those texts. It creates none for the payment methods, the hold hours or the VAT rate. A new company gets its own
+VAT row at provisioning.
+
+The four consent and note editors are given HTML: a default or a seeded text is plain, so `SystemSettings` wraps it in
+`<p>` when it fills the form (`RichEditorHtml`), because not every libxml version does that while parsing.
+
+There were two causes:
+
+1. **The form was filled from stored rows only.** Filament ignores a field's `->default()` when the form is filled with
+   an array, and a toggle turns a missing value into "off".
+2. **`SettingsManager::getGlobal()` cached the default of whoever asked first.** For up to an hour every other caller got
+   that value instead of its own default, so a check for "no row" (`get($key) === null`) stopped working.
+
+The rules that follow from it:
+
+- Each default lives in one place, `SettingsManager::DEFAULTS`, and is used both by the code that reads the setting and
+  by the form (`allWithDefaults()`, on `SystemSettings` and `DesignHub`). A new setting that is "on" or non-empty without
+  a row goes into that list; `->default()` on the field does nothing on these pages.
+- The cache stores "no row", never a caller's default. The platform-wide cache key changed name, so defaults the
+  previous code cached there are not read after a deploy. Company keys kept their name and the "no row" mark kept its
+  text, so their old entries are still understood.
+- The online payment toggle shows what the company chose. Whether Przelewy24 is configured decides only what the
+  checkout offers.
+- A blank VAT rate means 23%, a blank reservation time means 48 hours, and a blank consent text means the default text.
+  This also repairs rows saved blank before the fix. A stored VAT rate of 0 stays 0. A blank deposit note stays blank:
+  the note is optional and a company may want none.
+- A stored "off" is always respected. Rows written wrongly before the fix cannot be told apart from a deliberate choice,
+  so they are not changed; the company turns the method back on in the Checkout tab.
+
+---
+
 ## Adding a New Settings Tab
 
 When adding a new tab that belongs to a module:
 
 1. Add the tab key → module mapping to `TAB_MODULE_MAP`
-2. Add `->visible(fn () => $this->isTabVisible('your_key'))` to the tab
-3. Update the table above in this doc
+2. Add the tab to `visibleTabs()` under the same key
+3. If the settings group is not named like the tab, add it to `GROUP_TABS`
+4. Give every field a rule in `getSettingsGroups()`: a field without one is not filled
+5. Update the table above in this doc
 
 ---
 

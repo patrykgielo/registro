@@ -1126,6 +1126,7 @@ class ServiceFormEditCharacterizationTest extends TestCase
             ['label' => 'content_grid (columns as int)', 'type' => 'content_grid', 'data' => ['content_type' => 'locations', 'content_items' => [$locationId], 'columns' => 3]],
             ['label' => 'category_tiles (switches off)', 'type' => 'category_tiles', 'data' => ['layout' => 'icon', 'source' => 'picked', 'category_ids' => [$this->category()->id], 'columns' => 2, 'show_count' => false, 'show_price' => false, 'show_catalogue_link' => false]],
             ['label' => 'product_tabs', 'type' => 'product_tabs', 'data' => ['source' => 'all', 'per_tab' => 8, 'sort' => 'newest']],
+            ['label' => 'inquiry_form (card off)', 'type' => 'inquiry_form', 'data' => ['heading' => 'Zapytaj', 'show_contact' => false]],
             ['label' => 'feature_list', 'type' => 'feature_list', 'data' => ['features' => $features, 'layout' => 'grid']],
             ['label' => 'cta_banner (background_orbs true)', 'type' => 'cta_banner', 'data' => ['heading' => 'Nagłówek', 'cta_buttons' => $cta, 'background_orbs' => true]],
             ['label' => 'cta_banner (background_orbs false)', 'type' => 'cta_banner', 'data' => ['heading' => 'Nagłówek', 'cta_buttons' => $cta, 'background_orbs' => false]],

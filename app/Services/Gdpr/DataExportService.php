@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Gdpr;
 
 use App\Models\Appointment;
+use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemExtensionRequest;
@@ -27,7 +28,11 @@ use Carbon\CarbonInterface;
  * address internals (`user_addresses.place_id`/`components`,
  * `appointments.location_place_id`/`location_components`).
  *
- * Tenant scope: orders, payments, extension requests, rentals, appointments, addresses and vehicles
+ * Inquiries: the ones sent while signed in. The form is public and registration does not prove
+ * that the address is the customer's, so those sent as a guest are matched by e-mail only once the
+ * address is verified. The team's internal note is left out.
+ *
+ * Tenant scope: orders, payments, extension requests, rentals, appointments, inquiries, addresses and vehicles
  * all carry BelongsToOrganization, so inside a request the file only holds the current tenant's rows.
  * Do not add `withoutGlobalScope` here. The account itself and `user_consents` are global per user.
  */
@@ -61,6 +66,7 @@ class DataExportService
             'appointments' => $this->appointments($user),
             'rentals' => $this->rentals($user),
             'orders' => $this->orders($user),
+            'inquiries' => $this->inquiries($user),
             'consents' => $this->consents($user),
         ];
     }
@@ -370,6 +376,37 @@ class DataExportService
                 ])
                 ->all(),
         ];
+    }
+
+    private function inquiries(User $user): array
+    {
+        return Inquiry::query()
+            ->where(function ($query) use ($user): void {
+                $query->where('user_id', $user->id);
+
+                if ($user->email_verified_at !== null) {
+                    $query->orWhere(fn ($query) => $query
+                        ->whereNull('user_id')
+                        ->whereRaw('LOWER(email) = ?', [mb_strtolower($user->email)]));
+                }
+            })
+            ->with('location')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Inquiry $inquiry): array => [
+                'product' => $inquiry->service_name,
+                'branch' => $inquiry->location?->name,
+                'name' => $inquiry->name,
+                'email' => $inquiry->email,
+                'phone' => $inquiry->phone,
+                'date_from' => $this->date($inquiry->date_from),
+                'date_to' => $this->date($inquiry->date_to),
+                'message' => $inquiry->message,
+                'status' => $inquiry->status->value,
+                'created_at' => $this->dateTime($inquiry->created_at),
+                'closed_at' => $this->dateTime($inquiry->closed_at),
+            ])
+            ->all();
     }
 
     private function consents(User $user): array

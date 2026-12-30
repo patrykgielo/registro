@@ -23,7 +23,16 @@ docker compose exec -T app npm run build
 
 ## CRITICAL: Animation — GPU Only
 
-→ Patrz `animations.md`. Krótko: **tylko `transform` i `opacity`**. NIGDY `width/height/left/margin`.
+→ Patrz `animations.md`. Krótko: ruch **tylko przez `transform` i `opacity`**, NIGDY `width/height/left/margin`. Przejścia kolorów daje
+reguła globalna; klasy `transition-*` na `<a>` i `<button>` nie działają.
+
+---
+
+## CRITICAL: Sticky i kotwice pod nagłówkiem
+
+Element `sticky` na stronie sklepu: `top-[calc(var(--header-offset)+1rem)]`, nigdy stała (`top-24`). Nad nagłówkiem bywa pasek
+kontaktu, który firma włącza i wyłącza, więc wysokość się zmienia. Elementy `fixed` u dołu odsuwaj o `var(--dock-height)`.
+Zmienne: `resources/css/app.css`. Do 2026-12 kolumny w koszyku, kasie i na koncie chowały się pod nagłówkiem.
 
 ---
 
@@ -43,14 +52,17 @@ Use `max-w-screen-xl` (1280px) or `max-w-[1920px]` for screen-width matching.
 
 ---
 
-## CRITICAL: Dynamic Tailwind Classes → Safelist
+## CRITICAL: Dynamic Tailwind Classes — klasa stoi w całości w pliku z `resources/`
 
-Klasy generowane dynamicznie w PHP `match()` / concatenation nie są wykrywane przez Tailwind JIT.
+Obraz produkcyjny buduje style bez katalogu `app/` (`Dockerfile`, etap `frontend-builder`: kopiuje `resources/`,
+`public/`, `scripts/` i pliki konfiguracji). Lokalnie i w testach CI Tailwind widzi cały projekt, więc klasa wpisana
+tylko poza `resources/` **działa lokalnie i znika na serwerze** (zmierzone 2026-12-30: `max-w-prose` nie ma
+w żadnym pliku pod `resources/`, a lokalny build ją zawiera).
+Klasy składanej z części (`'grid-cols-'.$n`, `bg-{{ $color }}-500`) nie ma nigdzie.
 
-```js
-// tailwind.config.js
-safelist: ['p-8', 'p-10', 'md:p-12', 'rounded-xl', ...]
-```
+- Pełna nazwa klasy w pliku Blade albo JS w `resources/`: mapa w `match`, nie sklejanie.
+- Klasa zwracana z PHP musi wystąpić też w pliku Blade (patrz komentarz w `App\Support\Cms\SectionTone`).
+- `@source inline("…")` w `resources/css/app.css` to ostateczność: dziś nie ma tam żadnego, a plik jest gorący.
 
 **Incident 2026-01-21:** `p-10 md:p-16` nie działało bo dynamiczne.
 
@@ -94,7 +106,10 @@ style="background: linear-gradient({$css}, ...)"
 - ARIA labels na każdym interactive elemencie
 - Keyboard: Tab, Enter/Space, Escape
 - Touch targets ≥ 44×44px
-- Focus: `:focus-visible` z visible outline
+- Fokus z klawiatury zawsze widoczny. Globalny pierścień to `box-shadow` na `:focus-visible` w `app.css`
+  (z `outline: none`), nie `outline`. Komponent, który potrzebuje innego, pisze regułę fokusu **poza warstwą**
+  (wzór: `contact-bar.css`), bo reguła w `@layer` przegrywa z globalną. Z tego samego powodu klasy `focus:ring-*` na witrynie nie zmienią
+  pierścienia (wynika z kaskady warstw, jak przy przejściach; niezmierzone).
 - `aria-busy="true"` + `aria-live="polite"` na loading states
 - Color contrast ≥ 4.5:1 — **policzony, nie oceniony wzrokiem**
 
@@ -112,10 +127,11 @@ style="background: linear-gradient({$css}, ...)"
 - `prefers-reduced-motion` (patrz animations.md)
 
 ```html
-<button class="min-h-11 min-w-11 focus-visible:outline-2 focus-visible:outline-offset-2
-               focus-visible:outline-brand transition-transform active:scale-95"
-        aria-label="Close dialog">
+<button class="min-h-11 min-w-11" aria-label="Close dialog">
 ```
+
+Pierścień fokusu i przejścia kolorów przycisk dostaje z reguł globalnych. Klasy `transition-*` Tailwinda na
+`<button>` i `<a>` nie działają (`animations.md`, „TRAP”).
 
 ---
 
@@ -176,13 +192,13 @@ branżowo-neutralna, albo jej po prostu nie ma — nigdy nie wymyślaj nowego co
 ## Verification Checklist (przed commit)
 
 - [ ] `npm run build` wykonany
-- [ ] Animacje używają TYLKO transform/opacity
+- [ ] Ruch tylko przez transform/opacity (`animations.md`)
 - [ ] Touch targets ≥ 44px
 - [ ] ARIA labels na interactive elementach
 - [ ] Keyboard navigation działa
-- [ ] `:focus-visible` style obecne
+- [ ] Fokus z klawiatury widoczny (obejrzany, nie założony)
 - [ ] `prefers-reduced-motion` obsługiwane
-- [ ] Dynamiczne klasy Tailwind w safelist
+- [ ] Każda klasa stoi w całości w pliku z `resources/`
 
 ## Kolumny w blokach CMS: tylko `x-cms.columns-grid` (2026-12-20)
 
@@ -194,3 +210,11 @@ Tailwind JIT nie widzi w źródłach i która nie ma wariantów responsywnych.
 z dosłownymi klasami (1 kolumna → `md:` 2 → `lg:` N).
 **Zapobieganie.** Żadnych dynamicznych klas Tailwind w widokach — pilnuje
 `tests/Feature/Cms/NoDynamicGridColsInViewsTest.php`.
+
+## Tokeny: `resources/css/design-tokens.css` edytuj ręcznie
+
+`npm run generate:theme` nadpisuje ten plik z przestarzałego `design-system.json`
+(`scripts/generate-theme.js`). Nigdy go nie uruchamiaj. Nowy token tylko dla wartości
+wielokrotnego użytku, z nazwą semantyczną (`--color-warning`, nie `--color-orange`) i kolorem
+w OKLCH. Przed usunięciem tokenu wyszukaj jego użycia w `resources/`. Widoki panelu
+(`resources/views/filament/**`) nie widzą tych tokenów: styluje je `resources/css/filament/admin.css`.

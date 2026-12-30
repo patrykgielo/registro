@@ -1,5 +1,5 @@
 @props([
-    'contactPhone' => null,
+    'chrome',
     'bookingEnabled' => false,
     'rentalEnabled' => false,
     'registrationEnabled' => true,
@@ -13,9 +13,8 @@
     // "and is this a tenant domain" condition ANDed in here) — a
     // single-location (or zero-location, or no-tenant) case gets ZERO trace
     // of this block, not a hidden element (86cbahqg8 acceptance criterion,
-    // see LocationContext::selectionRequired()'s own docblock). Computed
-    // once here and reused by both the desktop dropdown and the mobile
-    // drawer list further down this same template.
+    // see LocationContext::selectionRequired()'s own docblock). Used by the
+    // mobile drawer list below; the dropdown is <x-nav.branch-switcher>.
     $__locationContext = app(\App\Support\LocationContext::class);
     $__locationSwitcherVisible = $__locationContext->selectionRequired();
     if ($__locationSwitcherVisible) {
@@ -24,18 +23,28 @@
     }
 @endphp
 
-<div x-data="{
+{{-- `contents`: .site-top has to be a child of <body>, or it could only stick within this wrapper --}}
+<div class="contents" x-data="{
     mobileOpen: false,
     scrolled: false,
 }" x-init="window.addEventListener('scroll', () => { scrolled = window.scrollY > 20 })">
 
-    {{-- ─── Desktop + Mobile Header ─── --}}
+    {{-- ─── Contact bar + header ─── --}}
+    <div class="site-top">
+    @if($chrome->showBar)
+        <x-nav.contact-bar :chrome="$chrome" />
+    @endif
+
+    {{-- The border is always there (transparent at the top), so scrolling never changes the height --}}
     <header
-        :class="scrolled ? 'bg-surface-raised/95 backdrop-blur-lg shadow-sm border-b border-border' : 'bg-surface-raised'"
-        class="fixed top-0 inset-x-0 z-[var(--z-sticky)] transition-all duration-300"
+        :class="{
+            'bg-surface-raised border-transparent': ! scrolled,
+            'bg-surface-raised/95 backdrop-blur-lg shadow-sm border-border': scrolled,
+        }"
+        class="relative h-(--header-height) border-b bg-surface-raised border-transparent transition-all duration-300 motion-reduce:transition-none"
     >
         <x-layout.container>
-            <div class="flex items-center justify-between h-16">
+            <div class="flex items-center justify-between h-[calc(var(--header-height)-1px)]">
 
                 {{-- Logo --}}
                 @php
@@ -58,51 +67,8 @@
 
                 {{-- Desktop Actions --}}
                 <div class="hidden md:flex items-center gap-3">
-                    @if($__locationSwitcherVisible)
-                        <x-interactive.dropdown align="left" width="64">
-                            <x-slot:trigger>
-                                <button
-                                    type="button"
-                                    class="flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm text-text-secondary hover:text-text-primary hover:bg-surface-sunken transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                                    aria-haspopup="true"
-                                    aria-label="{{ $__selectedLocation ? __('storefront.nav.selected_branch', ['name' => $__selectedLocation->name]) : __('storefront.nav.choose_branch') }}"
-                                >
-                                    <x-heroicon-m-map-pin class="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-                                    <span class="max-w-[140px] truncate">{{ $__selectedLocation->name ?? __('storefront.nav.choose_branch') }}</span>
-                                    <x-heroicon-m-chevron-up-down class="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-                                </button>
-                            </x-slot:trigger>
-
-                            <div class="px-4 pt-1 pb-2 text-xs font-medium uppercase tracking-wide text-text-muted" role="presentation">
-                                {{ __('storefront.nav.branches') }}
-                            </div>
-                            {{-- Faza 5.2 code review (2026-09-09): no cap on locations per
-                                 tenant, so an unbounded list here would run off-screen with no
-                                 way to reach the bottom. Bounded height + its own scroll —
-                                 keyboard users still reach every option, since Tab moves focus
-                                 into an out-of-view row and the browser auto-scrolls the
-                                 nearest scrollable ancestor to keep it visible; no extra JS. --}}
-                            <div class="max-h-72 overflow-y-auto">
-                                @foreach($__switcherLocations as $__location)
-                                    <form method="POST" action="{{ route('location.select') }}">
-                                        @csrf
-                                        <input type="hidden" name="location_id" value="{{ $__location->id }}">
-                                        <input type="hidden" name="redirect_to" value="{{ url()->full() }}">
-                                        <button
-                                            type="submit"
-                                            class="flex w-full min-h-11 items-center justify-between gap-2 px-4 py-2.5 text-sm text-left transition-colors {{ $__selectedLocation?->id === $__location->id ? 'text-brand font-medium bg-brand-subtle' : 'text-text-secondary hover:text-text-primary hover:bg-surface-sunken' }}"
-                                            role="menuitemradio"
-                                            aria-checked="{{ $__selectedLocation?->id === $__location->id ? 'true' : 'false' }}"
-                                        >
-                                            <span class="truncate">{{ $__location->name }}</span>
-                                            @if($__selectedLocation?->id === $__location->id)
-                                                <x-heroicon-m-check class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                            @endif
-                                        </button>
-                                    </form>
-                                @endforeach
-                            </div>
-                        </x-interactive.dropdown>
+                    @if($chrome->showSwitcherInHeader)
+                        <x-nav.branch-switcher />
                     @endif
                     @auth
                         @php
@@ -203,9 +169,7 @@
             </div>
         </x-layout.container>
     </header>
-
-    {{-- Spacer --}}
-    <div class="h-16"></div>
+    </div>
 
     {{-- ─── Mobile Drawer ─── --}}
     <x-interactive.drawer name="mobile-nav" title="Menu" side="right">

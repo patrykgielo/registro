@@ -21,6 +21,7 @@ use App\Events\PasswordResetRequested;
 use App\Events\RentalCancelled;
 use App\Events\TenantRegistered;
 use App\Events\UserRegistered;
+use App\Http\Controllers\InquiryFormController;
 use App\Listeners\LogAuthenticationEvents;
 use App\Listeners\RecordAnalyticsOnOrderPaid;
 use App\Listeners\SendRentalCancelledNotification;
@@ -62,6 +63,7 @@ use App\Services\MaintenanceService;
 use App\Services\Sms\SmsApiGateway;
 use App\Services\Sms\SmsGatewayInterface;
 use App\Services\Sms\SmsService;
+use App\Support\IpBucket;
 use App\Support\LocationContext;
 use App\Support\Settings\SettingsManager;
 use Illuminate\Auth\Events\Login;
@@ -206,12 +208,54 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerProfileRateLimiters();
 
+        $this->registerInquiryRateLimiter();
+
         // Inject $pageType into frontend layout for analytics tracking
         view()->composer('layouts.app', \App\View\Composers\PageTypeComposer::class);
 
         // Livewire admin/platform tenant isolation — see
         // app/docs/security/patterns/livewire-tenant-isolation.md
         $this->registerLivewireTenantIsolation();
+    }
+
+    /**
+     * The public inquiry form sends an e-mail to the company, so it is counted per address it
+     * comes from (every attempt; stored inquiries per company, so one sender cannot spend the
+     * company's notices) and per e-mail typed in (stored only, per company): one mailbox cannot
+     * be named from many addresses.
+     */
+    private function registerInquiryRateLimiter(): void
+    {
+        RateLimiter::for('service-inquiry', function (Request $request) {
+            $tooMany = fn (Request $request, array $headers) => response()->json(
+                ['message' => __('services.inquiry.too_many')],
+                429,
+                Arr::only($headers, 'Retry-After')
+            );
+
+            $ip = IpBucket::for($request->ip());
+            // The host names the company on a shared stack; a dedicated one has only one.
+            $company = config('app.tenant_slug') ?: $request->getHost();
+            $stored = fn () => $request->attributes->get(InquiryFormController::STORED) === true;
+
+            $limits = [
+                Limit::perMinute(5)->by('ip:'.$ip)->response($tooMany),
+                Limit::perHour(30)->by('ip-hour:'.$ip)->response($tooMany),
+                Limit::perHour(10)->by('stored-hour:'.$company.':'.$ip)->after($stored)->response($tooMany),
+                Limit::perDay(30)->by('stored-day:'.$company.':'.$ip)->after($stored)->response($tooMany),
+            ];
+
+            $email = $request->input('email');
+
+            if (is_string($email) && trim($email) !== '') {
+                $limits[] = Limit::perHour(5)
+                    ->by('email:'.$company.':'.hash('sha256', mb_strtolower(trim($email))))
+                    ->after($stored)
+                    ->response($tooMany);
+            }
+
+            return $limits;
+        });
     }
 
     /**
@@ -744,12 +788,12 @@ class AppServiceProvider extends ServiceProvider
             $smsSettings = $settingsManager->group('sms');
 
             // Check if SMS globally enabled
-            if (! ($smsSettings['enabled'] ?? true)) {
+            if (! ($smsSettings['enabled'] ?? SettingsManager::DEFAULTS['sms.enabled'])) {
                 return;
             }
 
             // Check if specific notification type is enabled
-            if (! ($smsSettings[$settingKey] ?? true)) {
+            if (! ($smsSettings[$settingKey] ?? SettingsManager::DEFAULTS["sms.{$settingKey}"] ?? true)) {
                 return;
             }
 

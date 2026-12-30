@@ -32,7 +32,7 @@ SectionBuilder::make('content')
 
 1. One `new SectionPreset(...)` in `SectionLibrary::all()` — key, block type, group, business name, one
    sentence on when to use it, picture name, search synonyms, optional `state`, `superAdminOnly`,
-   `requiresModule`.
+   `requiresModule` (one module, or a list where any one is enough).
 2. One picture `resources/svg/sections/{picture}.svg` (viewBox `0 0 200 120`).
 
 `SectionLibraryTest::pageCards()` lists the card keys. When several cards share one block type, give each a
@@ -76,6 +76,15 @@ without it every product link in the tabs points at the address for products wit
 and the product tiles. The category blocks write their own text by `lightText` (dark solid or gradient, or a
 photo under a dark overlay) and `textSurface` (neither light nor dark text reaches 4.5:1 all over, so the text
 gets a white surface).
+
+## Inquiry block
+
+`inquiry_form` reads everything through `InquiryFormBlock::fromData()`; `null` (no `rentals` or `services` module)
+prints nothing. The contact card comes from `ContactDetails::current()` (`app/Support/Storefront/`): selected branch,
+then the active primary branch, then the company settings, never mixed, resolved once per request; from a branch it also prints whether it is open now. The contact bar and
+the phone buttons do not use this rule: `ContactChrome` takes the phone and the hours separately. On a shared stack
+only the company's own settings rows count, because the global row is the platform's address. Above 200 visible
+products the equipment list is dropped. Form ids carry a random prefix: a modal and several blocks may share a page.
 
 ## Which cards are offered
 

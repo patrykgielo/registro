@@ -1,21 +1,23 @@
 ---
 name: test
-description: Run Pint + PHPUnit tests in Docker. Reports results and identifies new failures vs pre-existing.
-argument-hint: "[optional --filter pattern]"
+description: Run Pint and the PHPUnit suite in Docker - the fast parallel set by default, the full set with "full", one test with a filter. Treats every failure as a regression.
+argument-hint: "[full | --filter pattern]"
 disable-model-invocation: true
 allowed-tools: Bash, Read
 effort: low
 ---
 
-# /test — Run Tests
+# /test - run the tests
 
-## Step 1: Verify .env.testing exists
+**Arguments:** $ARGUMENTS
+
+## Step 1: `.env.testing`
 
 ```bash
-test -f .env.testing && echo "OK" || echo "MISSING — tests will hit dev MySQL!"
+test -f .env.testing && echo "OK" || echo "MISSING"
 ```
 
-If MISSING — **STOP**. Create `.env.testing` with `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:`.
+MISSING: **stop**. Without it the tests run against the developers' MySQL and wipe it.
 
 ## Step 2: Pint
 
@@ -23,30 +25,32 @@ If MISSING — **STOP**. Create `.env.testing` with `DB_CONNECTION=sqlite` and `
 docker compose exec -T app ./vendor/bin/pint --test
 ```
 
-Report: pass/fail. Known issue: `HasGroupedSettingsTraitTest` has pre-existing style issue.
-
 ## Step 3: PHPUnit
 
-```bash
-docker compose exec -T app php artisan test $ARGUMENTS
-```
+Pick ONE by the arguments:
 
-## Step 4: Analyze Results
+| Arguments | Command |
+|---|---|
+| none | `docker compose exec -T app php artisan test --parallel --exclude-group=slow` |
+| `full` | `docker compose exec -T app php artisan test --parallel` |
+| anything else | `docker compose exec -T app php artisan test $ARGUMENTS` |
 
-**Pre-existing failures (3, do NOT try to fix)** — verified 2026-08-08 against
-`docker compose exec -T app php artisan test` (`3 failed, 5 skipped, 1051 passed`):
-- `customer can cancel pending payment order` — CustomerOrdersTest
-- `cancel sets cancelled at timestamp` — CustomerOrdersTest
-- `booking wizard has 4 steps without vehicles` — TenantFeatureTest
+With no arguments, still run the full set when a changed path matches `SLOW_TRIGGERS_RE` in
+`.claude/hooks/subagent-quality-gate.sh` (models, Filament, migrations, factories, catalogue and
+onboarding actions, and more: read the list), or when the order names the risk as high or critical.
 
-Root cause of these three is **not** diagnosed — do not assume it, check.
+Locking, reservations, cart or stock changed: also `bash scripts/test-concurrency.sh` (MySQL;
+CI does not run it; `.claude/rules/tests.md`).
 
-This list drifts. It previously claimed 7 failures in two completely different
-test files, which would have made anyone comparing against it either chase a
-phantom regression or wave a real one through. **Re-derive it, don't trust it:**
-`php artisan test 2>&1 | grep -E "^  ⨯|Tests:"` — and if the output disagrees
-with the list above, fix the list in the same PR.
+The main stack tests the main checkout only. For another working directory use its own container:
+`app/docs/guides/praca-w-kilku-katalogach.md`.
 
-Any failure NOT in this list = **new regression**, must fix.
+## Step 4: Result
 
-Report: **"Pint: [pass/fail]. Tests: [X passed, Y failed]. New failures: [list or none]."**
+**Pre-existing failures: none.** Any failure is a new regression and must be fixed. If you
+believe a failure predates the change, prove it on a clean `origin/develop` and report it; do not
+keep a list of excused tests.
+
+This run is SQLite. MySQL runs in CI on the pull request.
+
+Report: **"Pint: [pass/fail]. Tests ([fast/full/filter]): [X passed, Y failed]. New failures: [list or none]."**

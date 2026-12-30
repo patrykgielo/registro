@@ -23,10 +23,9 @@ paths:
 
 ### Rate Limiting
 ```php
-// Auth routes - strict limiting
-Route::middleware(['throttle:5,1'])->group(function () {
-    Auth::routes();
-});
+// routes/web.php - each auth POST carries its own named limit
+Route::post('/login', [LoginController::class, 'login'])
+    ->middleware([ResolveTenant::class, 'throttle:5,1,login']);
 ```
 
 ## Input Validation

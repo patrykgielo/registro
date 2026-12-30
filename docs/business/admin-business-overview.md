@@ -156,8 +156,7 @@ nie przez sam rekord `Rental`.
 Zakładka **Ustawienia → Lokalizacje**. Służy do opisania fizycznych punktów firmy —
 adresu, godzin, kontaktu i zdjęć — i pokazania ich klientowi na stronie.
 
-**Uwaga:** to jeszcze **nie jest** magazyn per oddział. Sprzęt nie jest przypisany do punktu,
-klient nie wybiera oddziału, a dostępność liczy się wspólnie dla całej firmy. To fazy 4-6, zaplanowane na kolejne etapy. Dziś Lokalizacje są warstwą prezentacyjną i adresową.
+Sprzęt ma stan osobno w każdym oddziale, a klient wybiera oddział w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu).
 
 ### Co wypełniasz i co z tego widzi klient
 
@@ -167,23 +166,20 @@ klient nie wybiera oddziału, a dostępność liczy się wspólnie dla całej fi
 | Symbol (np. `MMZ`) | plakietka przy nazwie |
 | Ulica, budynek, kod, miasto | linia adresu na karcie |
 | Opis | akapit na karcie, skracany do 120 znaków |
-| Godziny otwarcia | lista na karcie |
+| Godziny otwarcia, inne godziny w wybrane dni | lista na karcie oraz „Otwarte do…” i cały tydzień w [pasku kontaktu](oferta-na-stronie.md#pasek-kontaktu) |
 | Telefon, e-mail | klikalne odnośniki na karcie |
 | Zdjęcie siedziby | zdjęcie nagłówkowe karty |
 | Galeria | pasek do 4 miniatur z licznikiem „+N" |
-| Lokalizacja na mapie | odnośnik „Zobacz na mapie" |
+| Lokalizacja na mapie | przycisk „Wyznacz trasę” |
 
 Oddział **nie ma własnej podstrony** — istnieje wyłącznie jako karta w siatce na stronie CMS.
 
 ### Trzy rzeczy, o których trzeba pamiętać
 
-**1. Po dodaniu oddziału dopisz go do strony.** Musisz wejść w stronę CMS, znaleźć sekcję
-„Oddziały" i **dopisać nowy oddział do listy**. Sekcja pokazuje
-ręcznie wybrane elementy i nie ma opcji „wszystkie". Nic o tym nie przypomina — strona po
-prostu wygląda jak wcześniej.
+**1. Wybierz, które oddziały widać.** W sekcji „Oddziały” na stronie ustaw „Wszystkie aktywne”, a nowy oddział pojawi się sam. Przy
+„Wybrane ręcznie” dopisz go do listy. Sekcje dodane wcześniej mają ustawione „Wybrane ręcznie”.
 
-**2. Żeby oddział zniknął ze strony, usuń go z sekcji.** Usuwa go z listy do wyboru w panelu, ale
-jeśli był już w sekcji — nadal się renderuje. Żeby zniknął ze strony, usuń go z sekcji.
+**2. Żeby ukryć oddział, odznacz „Aktywna”.** Znika ze strony i z wyboru oddziału, a jego dane zostają w panelu.
 
 **3. Pierwszy oddział zostaje główny automatycznie** i nie da się usunąć ostatniego — system
 pilnuje, żeby firma zawsze miała co najmniej jedną siedzibę.

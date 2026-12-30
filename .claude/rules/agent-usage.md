@@ -1,28 +1,25 @@
 # Agent Usage Rules - CRITICAL (TIER 1)
 
-## ZASADA GŁÓWNA — BEZWZGLĘDNA
+## Kiedy delegować
 
-**NIGDY nie pisz kodu / nie diagnozuj / nie zmieniaj konfiguracji bez agenta.**
-Incident 2026-03-14: onboarding bez agenta → pominięto Spatie roles → crash.
-
-```
-STOP → agent → implementuj
-```
+Deleguj pracę dużą albo niezależną (nowy feature, kilka warstw, równoległe wątki). Małą zmianę,
+diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 pominięto Spatie roles → crash.
 
 ## Który agent do czego
 
 | Zadanie | Agent |
 |---------|-------|
-| Laravel/PHP, Filament (logic) | `laravel-senior-architect` |
+| Laravel/PHP, Filament | `laravel-senior-architect` |
 | Frontend, Blade, Tailwind, UI | `frontend-ui-architect` |
 | Testy, PHPUnit, TDD | `test-engineer` |
-| Skrypty, Docker, nginx, certy, CI, serwer | `registro-devops-engineer` (pisze) |
-| Review infrastruktury | `devops-engineer` (read-only) |
-| Security, OWASP | `agent-security-audit-specialist` |
+| Skrypty, Docker, nginx, certy, CI, serwer | `registro-devops-engineer` |
+| Review infrastruktury | `devops-engineer` |
 | Web research, docs | `web-research-specialist` |
-| Code review (po implementacji) | `code-reviewer` (OBOWIĄZKOWY) |
+| Przegląd kodu i bezpieczeństwa (oba OBOWIĄZKOWE); pytania o security | `code-reviewer`, `agent-security-audit-specialist` |
 | ClickUp | `clickup-task-manager` |
-| Koordynacja wielu agentów | `project-coordinator` |
+| Przegląd UI | `ui-quality-reviewer` |
+| Dowody z raportu (ryzyko wysokie+) | `verifier` |
+| Karta obszaru a kod | `area-steward` |
 
 **Research:** `WebSearch`/`WebFetch`. Loginy, SPA: przeglądarka sesji głównej (Claude in Chrome).
 
@@ -30,15 +27,14 @@ STOP → agent → implementuj
 
 **Claude sam NIE uruchamia `/code-review` ani `/verify`** — wywołuj jawnie (szczegóły: `claude-code-config.md`).
 
-## Minimalny agent per zadanie
+## Typowy podział, gdy delegujesz
 
-| Akcja | Minimum |
+| Akcja | Zwykle |
 |-------|---------|
 | Nowy feature | `Explore` → `laravel-senior-architect` |
 | Bug fix | `Explore` (root cause) → fix |
 | Frontend nowy | `web-research-specialist` → `frontend-ui-architect` |
 | Frontend modyfikacja | `Explore` → `frontend-ui-architect` |
-| Security | `agent-security-audit-specialist` |
 
 ## Weryfikacja NIE dotyka dev-bazy
 

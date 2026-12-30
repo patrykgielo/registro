@@ -12,6 +12,7 @@ use App\Support\ContentGrid\GridDiagnosis;
 use App\Support\ContentGrid\ServiceGridCriteria;
 use App\Support\ContentGridResolver;
 use App\Support\Heroicons;
+use App\Support\Storefront\ContactDetails;
 use App\Support\TenantFeature;
 use Closure;
 use Filament\Actions;
@@ -547,10 +548,24 @@ class BuilderBlocks
                                         ->options(fn () => ContentGridResolver::availableContentTypes(TenantFeature::currentTenant()))
                                         ->required()
                                         ->live()
-                                        ->afterStateUpdated(function ($set) {
+                                        ->afterStateUpdated(function ($state, $set) {
                                             $set('content_items', []);
                                             $set('mode', 'manual');
+                                            $set('locations_scope', $state === 'locations' ? 'all' : 'manual');
                                         }),
+
+                                    // A block saved before this field existed has no key: it was picked by hand.
+                                    Forms\Components\Radio::make('locations_scope')
+                                        ->label('Które oddziały')
+                                        ->options([
+                                            'all' => 'Wszystkie aktywne',
+                                            'manual' => 'Wybrane ręcznie',
+                                        ])
+                                        ->default('manual')
+                                        ->live()
+                                        ->afterStateHydrated(fn (Forms\Components\Radio $component, mixed $state) => $component->state($state === 'all' ? 'all' : 'manual'))
+                                        ->helperText('Wszystkie aktywne: nowy oddział pojawi się na stronie sam, w kolejności z listy oddziałów.')
+                                        ->visible(fn ($get) => $get('content_type') === 'locations'),
 
                                     // Only products can be picked automatically. A block saved before this
                                     // field existed has NO `mode` key: afterStateHydrated turns that into
@@ -652,6 +667,15 @@ class BuilderBlocks
                 ]),
 
             ...CategoryBlocks::make($directory),
+
+            BlockShell::make('inquiry_form', 'Zapytaj o sprzęt', 'heroicon-o-chat-bubble-left-right', $directory, [
+                Forms\Components\Toggle::make('show_contact')
+                    ->label('Pokaż kartę kontaktu')
+                    ->default(true)
+                    ->helperText(fn (): ?string => ContactDetails::current() === null
+                        ? 'Brak telefonu i e-maila: dodaj je przy oddziale albo w Ustawieniach systemu, w zakładce „Contact”.'
+                        : null),
+            ], heading: 'Zapytaj o sprzęt'),
 
             Forms\Components\Builder\Block::make('feature_list')
                 ->label('Atuty firmy')
@@ -902,12 +926,13 @@ class BuilderBlocks
     }
 
     /**
-     * Manual picks are used for every type except a `services` block switched to "Automatycznie".
-     * A missing `mode` means manual (blocks saved before the automatic mode existed).
+     * Manual picks are used except for a `services` block switched to "Automatycznie" and a `locations` block
+     * showing all branches. A missing `mode` or `locations_scope` means manual (blocks saved before they existed).
      */
     private static function gridIsManual(Get $get): bool
     {
-        return ! self::gridIsAutomatic($get);
+        return ! self::gridIsAutomatic($get)
+            && ! ContentGridResolver::showsAllLocations($get('content_type'), ['locations_scope' => $get('locations_scope')]);
     }
 
     private static function gridIsAutomatic(Get $get): bool

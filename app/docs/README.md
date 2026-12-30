@@ -60,8 +60,10 @@ Modules gatują widoczność Resources w Filament, Features gatują pola w formu
 | **Analytics** | `analytics/` | Tech reference + client guide dla systemu analitycznego |
 | **Features** | `features/` | Dokumentacja funkcjonalności |
 | **Guides** | `guides/` | How-to guides i best practices |
+| **Organizacja agentów** | [`organizacja-agentow/`](organizacja-agentow/karta-zlecenia.md) | Wzory pracy z agentami: [karta zlecenia](organizacja-agentow/karta-zlecenia.md), [raport wykonania](organizacja-agentow/raport-wykonania.md), [progi ryzyka](organizacja-agentow/progi-ryzyka.md), [pliki gorące](organizacja-agentow/pliki-gorace.md), [zasady produktu](organizacja-agentow/zasady-produktu.md), [pomiar pracy agentów](organizacja-agentow/pomiar.md), [jak agenci się uczą](organizacja-agentow/uczenie-sie.md) |
+| **Karty obszarów** | [`obszary/`](obszary/README.md) | Mapa obszaru produktu do przeczytania przed pracą: granice, kluczowe pliki, niezmienniki z testami, kto dostarcza treść |
 | **Decisions** | `decisions/` | Architecture Decision Records (ADR) |
-| **Security** | `security/` | Baseline, audits, vulnerabilities |
+| **Security** | `security/` | Review guide, protection patterns, history of fixed issues |
 | **Legal** | `legal/` | GDPR assessments (analytics-gdpr-lia.md) |
 | **Deployment** | `deployment/` | Deploy scripts, pre-deployment checks. **Start here for installing a tenant: [`deployment/instalacja-tenanta-od-zera.md`](deployment/instalacja-tenanta-od-zera.md)** — the operator path from an unprepared server to a working client, in Polish, one line of explanation per command. Every other deployment doc is a deep-dive on one piece of it. |
 | **Dependencies** | `dependencies.md` | External packages i wersje |
@@ -99,7 +101,7 @@ for the conceptual overview these deep-dive.
 | Customer account deletion (specification) | [`features/usuwanie-konta-klienta.md`](features/usuwanie-konta-klienta.md) | What is broken today, what disappears at once, what stays and for how long, delivery in three steps |
 | Post-Login/Registration Return | `features/post-login-return.md` | `IntendedDestination` + `CustomerLandingUrl`, session-only (no `?redirect=`) |
 | Lokalizacje / oddziały (multi-branch) | [`features/lokalizacje/`](features/lokalizacje/README.md) | **Fazy 0-2 zmergowane** (PR #227-#231): oddział jako encja + karta na stronie + stan magazynowy per oddział. **Fazy 3-9 wstrzymane** decyzją właściciela produktu do czasu weryfikacji testów pół-automatycznych |
-| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–5 na UAT.** Faza 6 (zapytania, kontakt, oddziały, pytania i odpowiedzi, opinie) ma specyfikację z podziałem na paczki 6A–6F; fazy 7–9 zaplanowane |
+| Oferta na stronie (sekcje algorytmiczne, linki, kategorie, rekomendacje, promocje) | [`features/oferta-na-stronie/`](features/oferta-na-stronie/README.md) | **Fazy 0–5 na UAT.** Faza 6: zapytania, kontakt i oddziały (6A–6D) zmergowane, opinie (6F) przed specyfikacją, pytania i odpowiedzi (6E) zrezygnowano; fazy 7–9 zaplanowane |
 
 ### Guides
 
@@ -115,6 +117,7 @@ for the conceptual overview these deep-dive.
 | Localisation (pl + en) | `guides/localisation.md` |
 | Druga maszyna i Remote Control | `guides/druga-maszyna-i-remote-control.md` |
 | Lokalny start na Windows/WSL2 (jedna komenda, keepalive, 502 po starcie, autostart) | `guides/lokalny-start-wsl.md` |
+| Praca w kilku katalogach: kontener testowy na worktree, bramka jakości, `SKIPPED` | `guides/praca-w-kilku-katalogach.md` |
 
 ---
 

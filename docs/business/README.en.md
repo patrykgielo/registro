@@ -23,7 +23,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 |------|--------|
 | [Customer Journey — Booking](customer-journey-booking.md) | `ServiceType::TimeSlot` appointment booking wizard (4–5 steps) |
 | [Customer Journey — Rental](customer-journey-rental.md) | `ServiceType::ItemRental` cart → checkout → payment → pickup → return |
-| [Customer Journey — Inquiry](customer-journey-inquiry.md) | `price_on_request` services — no self-serve price, inquiry modal instead |
+| [Customer Journey — Inquiry](customer-journey-inquiry.md) | Asking for a price, asking about a priced product, and the "Zapytaj o sprzęt" block on a page |
 | [Cancellation](customer-journey-cancellation.md) | Customer-initiated and admin-initiated cancellation, for both appointments and orders |
 | [Customer Journey — Choosing a Branch](customer-journey-locations.en.md) | **Partially implemented (phases 0-2).** Branches with address, hours and gallery are live on the website. Branch selection and per-site availability are planned |
 | [Staff Journey — Working at a Branch](staff-journey-locations.en.md) | **Planned (phase 8).** Branch assignment, handover and return, moving equipment between sites |
@@ -32,7 +32,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 | [Onboarding & Registration](onboarding-registration.md) | Business registration wizard (new tenant), customer registration, roles, trial/subscription |
 | [Admin Business Overview](admin-business-overview.md) | What an admin/staff user does day to day: confirm, cancel, refund, deposit management |
 | [Page Sections](page-sections.en.md) | How to add a section from the library, arrange the order and preview the page |
-| [Offer on the Website](oferta-na-stronie.md) | **Partly built (phases 0-5, phase 4 in part).** Product sections chosen by rules, links and menu picked from a list, product tiles, rental page with category tiles and search. Planned (phases 6-8): trust, recommendations, priced promotions |
+| [Offer on the Website](oferta-na-stronie.md) | **Partly built (phases 0-5, phase 4 in part).** Product sections chosen by rules, links and menu picked from a list, product tiles, rental page with category tiles and search, contact bar with its settings, branch cards. Planned: reviews, recommendations, priced promotions |
 
 For the raw state-transition reference tables across all entities (orders,
 appointments, rentals, carts, payments), see

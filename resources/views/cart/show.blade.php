@@ -80,11 +80,9 @@
                                         </dl>
 
                                         {{-- Unit price --}}
-                                        <p class="mt-1.5 text-sm text-text-muted">
-                                            {{ number_format($item->unit_price, 2, ',', ' ') }}&nbsp;{{ __('common.currency_per_day') }}
-                                            @if($item->rental_days > 1)
-                                                <span aria-hidden="true"> × {{ trans_choice('common.days', $item->rental_days) }}</span>
-                                            @endif
+                                        <p class="mt-1.5 text-sm text-text-muted" data-line-price>
+                                            <span aria-hidden="true">{{ \App\Support\Storefront\RentalLinePrice::breakdown($item) }}</span>
+                                            <span class="sr-only">{{ \App\Support\Storefront\RentalLinePrice::spokenBreakdown($item) }}</span>
                                         </p>
                                     </div>
 
@@ -229,7 +227,7 @@
 
             {{-- ── Order summary sidebar ── --}}
             <aside aria-label="{{ __('cart.order_summary') }}">
-                <x-ui.card class="sticky top-6">
+                <x-ui.card class="sticky top-[calc(var(--header-offset)+1rem)]">
                     <h2 class="text-base font-semibold text-text-primary mb-4">
                         {{ __('cart.summary') }}
                     </h2>

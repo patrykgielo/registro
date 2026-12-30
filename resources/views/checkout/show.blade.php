@@ -1152,7 +1152,7 @@
                                             aria-describedby="terms-error"
                                         >
                                     </div>
-                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover">
+                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover [&>p:not(:last-of-type)]:mb-2 [&>p:last-of-type]:inline">
                                         {!! str($checkoutSettings['terms_label'] ?? '')->sanitizeHtml() !!}
                                         <span class="text-error ml-0.5" aria-hidden="true">*</span>
                                     </span>
@@ -1192,7 +1192,7 @@
                                             aria-describedby="rodo-error"
                                         >
                                     </div>
-                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover">
+                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover [&>p:not(:last-of-type)]:mb-2 [&>p:last-of-type]:inline">
                                         {!! str($checkoutSettings['rodo_label'] ?? '')->sanitizeHtml() !!}
                                         <span class="text-error ml-0.5" aria-hidden="true">*</span>
                                     </span>
@@ -1232,7 +1232,7 @@
                                             aria-describedby="withdrawal-error"
                                         >
                                     </div>
-                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover">
+                                    <span class="text-sm text-text-secondary leading-relaxed group-hover:text-text-primary transition-colors duration-150 [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-brand-hover [&>p:not(:last-of-type)]:mb-2 [&>p:last-of-type]:inline">
                                         {!! str($checkoutSettings['withdrawal_label'] ?? '')->sanitizeHtml() !!}
                                         <span class="text-error ml-0.5" aria-hidden="true">*</span>
                                     </span>
@@ -1290,7 +1290,7 @@
 
             {{-- ── Right column: order summary + CTA ── --}}
             <aside aria-label="{{ __('checkout.summary_label') }}">
-                <x-ui.card class="sticky top-6">
+                <x-ui.card class="sticky top-[calc(var(--header-offset)+1rem)]">
 
                     <h2 class="text-base font-semibold text-text-primary mb-4">
                         {{ __('checkout.your_order') }}
@@ -1358,9 +1358,9 @@
                                     {{ number_format($depositTotal, 2, ',', ' ') }}&nbsp;{{ __('common.currency') }}
                                 </span>
                             </div>
-                            <p class="mt-1.5 text-xs text-text-muted leading-relaxed [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2">
+                            <div class="mt-1.5 text-xs text-text-muted leading-relaxed [&_a]:text-brand [&_a]:underline [&_a]:underline-offset-2 [&>p+p]:mt-1.5">
                                 {!! str($checkoutSettings['deposit_policy_note'] ?? '')->sanitizeHtml() !!}
-                            </p>
+                            </div>
                         </div>
                     @endif
 

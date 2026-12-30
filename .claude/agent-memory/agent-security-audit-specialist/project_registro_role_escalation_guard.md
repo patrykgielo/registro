@@ -72,3 +72,5 @@ depend on MySQL's collation as an accidental second line of defense.
 
 See `[[feedback-tinker-dev-db-safety]]` for a methodology note from this
 audit.
+
+**Update 2026-12-30:** the normalisation recommended above is in place: `RoleAssignmentGuard::isProtectedName()` trims and lower-cases before comparing.

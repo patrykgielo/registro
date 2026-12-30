@@ -36,8 +36,11 @@ new_repo "$R" develop
 
 fake_exe docker <<'EOS'
 case "$1" in
-    inspect) printf '%s' "${FAKE_MOUNT:-}" ;;
-    compose)
+    inspect)
+        # No worktree stack exists here; only the main app container answers.
+        case "$2" in gatewt-*) exit 1 ;; esac
+        [ -z "${FAKE_MOUNT:-}" ] || printf 'true|%s|' "$FAKE_MOUNT" ;;
+    exec)
         case "$*" in
             # `exec sleep`: the sleeper must BE this process, or `timeout` kills the
             # shell and an orphaned sleep keeps the capture pipe open until it ends.
@@ -165,8 +168,8 @@ run FAKE_TEST_RC=1 FAKE_TEST_OUT="${PAR_FAIL_HEAD}\\SomethingNewTest > it works$
 assert_eq "2" "$RC" "a new failure in paratest output blocks"
 assert_contains "$(err)" "SomethingNewTest" "...and names it"
 run FAKE_TEST_RC=1 FAKE_TEST_OUT="${PAR_FAIL_HEAD}\\BookingConfirmationTest > it works${NL}  Failed asserting that false is true.${NL}${NL}${PAR_SUM}"
-assert_eq "0" "$RC" "a known pre-existing failure in paratest output (progress line carries a bare ⨯) is excused"
-assert_contains "$(err)" "only known pre-existing failures, fast" "...and it says which scope that was"
+assert_eq "2" "$RC" "a test from the deleted known-failure list blocks in paratest output too"
+assert_contains "$(err)" "BookingConfirmationTest" "...and is named"
 
 # --- 6. scope selection sees what the BRANCH committed, not only the working tree --
 # An agent that commits before it stops leaves a clean tree; the fast scope would

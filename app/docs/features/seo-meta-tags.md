@@ -31,7 +31,7 @@ Fallback chain per model (`meta_title`/`meta_description` win when present and n
 | Model | Title fallback | Description fallback |
 |-------|-----------------|------------------------|
 | `Post` | `title` | `excerpt` |
-| `PortfolioItem` | `title` | `Str::limit(strip_tags($body), 160)` (no `excerpt` field) |
+| `PortfolioItem` | `title` | `PlainText::fromHtml($body, 160)` (no `excerpt` field) |
 | `Page` | `title` | `null` (no body-derived fallback) |
 | `Service` | `name` | `excerpt` |
 
@@ -143,6 +143,10 @@ The CMS card markup previously duplicated inline in `content-grid.blade.php` (po
 
 Image fallback inside the component: `$item->featured_image ?? $item->before_image ?? null` — `Post` has `featured_image`, `PortfolioItem` doesn't (uses `before_image` instead, same fallback OG tags already use in `portfolio/show.blade.php`).
 
+Text of the card: `excerpt` when it is filled in, otherwise the beginning of `body` as plain text through
+`App\Support\Cms\PlainText::fromHtml()`. `Promotion` and `PortfolioItem` have no `excerpt`, so their cards
+always take the second path.
+
 ### Deliberate MVP scope limits
 
 - Archive shows only exact `category_id` matches — no descendant-category inclusion (`Category.parent_id` hierarchy is not walked).
@@ -229,46 +233,40 @@ One shared observer instead of three near-identical `booted()` hooks (the patter
 
 ## JSON-LD z komponentu Blade — `LocalBusiness` dla oddziałów (2026-08-30)
 
-Dotąd dane strukturalne budował **kontroler** (`ServiceController::buildSchema()`) i wstrzykiwał
-je do widoku. Karta oddziału (`components/ios/location-card.blade.php`) emituje własny
-`LocalBusiness` **bezpośrednio z komponentu** — świadome odstępstwo, bo karta nie ma własnego
-kontrolera: jest osadzana przez blok CMS „Siatka treści"
-(`content-blocks/content-grid.blade.php:108`) i na jednej stronie może ich być wiele. Komponent
-to jedyne miejsce, które w chwili renderowania zna dokładnie jeden `$location`.
+Dane strukturalne produktu buduje kontroler (`ServiceController::buildSchema()`), a oddziału `App\Support\Seo\LocalBusinessSchema`,
+wołane z karty (`components/ios/location-card.blade.php`). Karta nie ma własnego kontrolera: osadza ją blok „Siatka treści”
+i na jednej stronie może ich być wiele. Wiele bloków `<script type="application/ld+json">` na stronie jest zgodne ze schema.org i Google.
 
-Wiele bloków `<script type="application/ld+json">` na stronie jest zgodne ze schema.org i Google.
-
-### Escapowanie — inny mechanizm niż w kontrolerze
-
-`ServiceController` używa `JSON_HEX_TAG|JSON_HEX_AMP`. Karta używa
-`JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES` (czytelne polskie znaki i URL-e), co **nie**
-ucieka `</` automatycznie — dlatego robi to jawnie przez `str_replace('</', '<\/', $json)`.
-Oba warianty są bezpieczne, ale to **dwa różne mechanizmy** i nie wolno ich pomylić:
-skopiowanie flag bez `str_replace` otwiera wstrzyknięcie `</script>` przez nazwę oddziału.
-Pinowane testem wstrzykującym `</script><script>alert(1)</script>` w nazwę.
+Obie ścieżki kodują `<` i `&` flagami `JSON_HEX_TAG | JSON_HEX_AMP`, więc nazwa oddziału nie zamknie znacznika `<script>`.
+Pinuje to test wstrzykujący `</script><script>alert(1)</script>` w nazwę.
 
 ### Godziny otwarcia — parser celowo odmawia zgadywania
 
-`app/Support/Seo/OpeningHoursParser.php` zamienia wolny tekst z panelu na
-`openingHoursSpecification`. Pole `opening_hours` to dwa `TextInput`
-(`LocationForm.php:108-118`), więc tenant może wpisać cokolwiek.
+`app/Support/Seo/OpeningHoursParser.php` zamienia wiersze `{label, hours}` z `opening_hours` na
+`openingHoursSpecification`. Od paczki 6C edytor w panelu zapisuje zawsze siedem wierszy w jednej
+postaci („Poniedziałek” / „7:00–17:00” albo „Zamknięte”), więc nowe wpisy są jednoznaczne. Parser
+czyta jednak nadal wolny tekst: starych wpisów nie przepisuje żadna migracja.
 
-**Rozpoznaje:** polskie nazwy dni z odmianami i skrótami (`poniedziałek`/`pon`, `środa`/`sr`,
-`niedziela`/`ndz`…), zakresy w kolejności tygodnia (`Pon-Pt`, `Pon – Sob`, `Pon do Pt`),
-godziny `H[:MM]-H[:MM]` z separatorem `-`, `–` lub `—`.
+**Rozpoznaje:** polskie nazwy dni ze skrótami (`poniedziałek`/`pon`/`pn`, `sobota`/`sob`/`so`,
+`niedziela`/`nd`…), zakresy w kolejności tygodnia (`Pon-Pt`, `Pn.–Pt.`, `Pon do Pt`), listy
+(`Wt, Czw`, `Wtorek i czwartek`, `Niedziela i święta` jako niedziela), godziny `H[:MM]-H[:MM]`
+z kropką lub dwukropkiem i separatorem `-`, `–`, `—`.
 
-**Odrzuca:** `Dni robocze`, `Cały tydzień`, `Weekend`, `na telefon`, `Zamknięte`,
-`Poniedziałek do piątku` (odmiana, nie token — bez stemmingu), zakresy zawijające (`Pt-Pon`),
-godziny spoza zakresu (`25:00`).
+**Odrzuca:** `Dni robocze`, `Cały tydzień`, `Weekend`, same święta, `na telefon`,
+`Poniedziałek do piątku` (odmiana, nie token), zakresy zawijające (`Pt-Pon`), godziny spoza
+zakresu (`25:00`). `Zamknięte` nie daje specyfikacji: dzień jest pomijany.
 
 Odrzucony wiersz jest **pomijany** w danych strukturalnych, a reszta pewnych pól (adres,
-telefon, e-mail, współrzędne) emitowana normalnie. Jedna niejednoznaczna pozycja nie blokuje
-jednoznacznych sąsiadów.
+telefon, e-mail, współrzędne) emitowana normalnie.
 
-**Dlaczego tak:** błędne godziny w Google są **gorsze niż ich brak** — klient przyjeżdża po
-sprzęt pod zamknięty oddział. Jeśli kiedyś potrzebne będą pełne, niezawodne dane, właściwą
-drogą nie jest sprytniejszy parser, tylko **zmiana modelu danych** na wybór dni z listy
-i godziny jako pola czasu.
+**Wyjątki** (`opening_exceptions`, od dziś w przód) to dodatkowe wpisy `openingHoursSpecification` z `validFrom` = `validThrough`
+i bez `dayOfWeek`; zamknięte cały dzień to `opens` i `closes` równe `00:00`. Tak opisuje to dokumentacja Google dla firm lokalnych.
+`specialOpeningHoursSpecification` istnieje w schema.org, ale Google go tam nie wymienia, więc go nie używamy. Wyjątek z godzinami,
+których nie da się odczytać, jest pomijany.
+
+Pasek i karty czytają te same wiersze surowiej (`WeeklyHours`, `BranchHours`): tydzień, którego
+nie da się w całości zrozumieć, pokazują tak, jak go wpisano, bez „Otwarte/Zamknięte”.
+Błędne godziny są **gorsze niż ich brak** — klient przyjeżdża pod zamknięty oddział.
 
 ### Dostępność
 

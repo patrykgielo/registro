@@ -73,6 +73,9 @@ final class SectionLibrary
             new SectionPreset('frame', 'cta', SectionGroup::Contact, 'Ramka z przyciskiem',
                 'Mniejsza zachęta z jednym przyciskiem między innymi sekcjami.', 'frame',
                 ['wezwanie', 'przycisk', 'kontakt']),
+            new SectionPreset('inquiry', 'inquiry_form', SectionGroup::Contact, 'Zapytaj o sprzęt',
+                'Formularz z pytaniem od klienta, obok niego telefon i adres.', 'inquiry',
+                ['formularz', 'kontakt', 'zapytanie', 'wiadomość', 'pytanie'], requiresModule: ['rentals', 'services']),
 
             new SectionPreset('features', 'feature_list', SectionGroup::Company, 'Atuty firmy',
                 'Kilka krótkich powodów, dla których warto wypożyczyć u Ciebie.', 'features',
@@ -80,7 +83,8 @@ final class SectionLibrary
             self::contentList('portfolio', 'portfolio', 'Realizacje',
                 'Gdy chcesz pokazać zdjęcia z wykonanych prac.', 'portfolio', ['portfolio', 'zdjęcie', 'zdjęcia', 'prace']),
             self::contentList('branches', 'locations', 'Oddziały',
-                'Gdy klient ma znaleźć najbliższy punkt odbioru.', 'branches', ['lokalizacje', 'adres', 'mapa', 'punkty odbioru']),
+                'Gdy klient ma znaleźć najbliższy punkt odbioru.', 'branches', ['lokalizacje', 'adres', 'mapa', 'punkty odbioru'],
+                ['locations_scope' => 'all']),
             self::contentList('news', 'posts', 'Aktualności',
                 'Gdy piszesz o tym, co nowego w firmie, i chcesz pokazać wpisy.', 'news', ['wpisy', 'blog', 'posty']),
             self::contentList('promos', 'promotions', 'Promocje',
@@ -129,7 +133,8 @@ final class SectionLibrary
                 return false;
             }
 
-            if ($card->requiresModule !== null && $tenant !== null && ! $tenant->hasModule($card->requiresModule)) {
+            if ($card->requiresModule !== null && $tenant !== null
+                && ! collect($card->requiresModule)->contains(fn (string $module): bool => $tenant->hasModule($module))) {
                 return false;
             }
 
@@ -203,12 +208,16 @@ final class SectionLibrary
         ], requiresModule: $requiresModule, matcher: self::automaticList($rule));
     }
 
-    /** @param  array<int, string>  $synonyms */
-    private static function contentList(string $key, string $contentType, string $label, string $description, string $picture, array $synonyms): SectionPreset
+    /**
+     * @param  array<int, string>  $synonyms
+     * @param  array<string, mixed>  $state
+     */
+    private static function contentList(string $key, string $contentType, string $label, string $description, string $picture, array $synonyms, array $state = []): SectionPreset
     {
         return new SectionPreset($key, 'content_grid', SectionGroup::Company, $label, $description, $picture, $synonyms, [
             'content_type' => $contentType,
             'heading' => $label,
+            ...$state,
         ], matcher: fn (array $data): bool => ($data['content_type'] ?? null) === $contentType);
     }
 }

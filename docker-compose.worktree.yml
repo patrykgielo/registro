@@ -1,0 +1,49 @@
+# Test container for ONE git worktree. Do not run it by hand:
+#   bash scripts/local/worktree-stack.sh up <dir>
+# The script sets every variable below and the project name.
+# Guide: app/docs/guides/praca-w-kilku-katalogach.md
+services:
+  app:
+    # The image the main stack already built. Never pulled, never built here.
+    image: ${REGISTRO_WT_IMAGE:?set by scripts/local/worktree-stack.sh}
+    pull_policy: never
+    container_name: ${REGISTRO_WT_NAME:?set by scripts/local/worktree-stack.sh}
+    user: "${REGISTRO_WT_UID:?}:${REGISTRO_WT_GID:?}"
+    working_dir: /var/www
+    # The image's own entrypoint waits for a database; this container has none
+    # and only serves `docker exec`.
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    # Docker's default bridge: outbound DNS works (some tests validate e-mail
+    # domains), the main stack's services are not reachable by name, no port is
+    # published, and no network is created per worktree.
+    network_mode: bridge
+    environment:
+      # An OS variable outranks every .env file, so no file in the mounted tree
+      # can point a test run at a real database.
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+    labels:
+      pl.registro.worktree-stack: "${REGISTRO_WT_DIR:?}"
+    volumes:
+      - type: bind
+        source: ${REGISTRO_WT_DIR:?}
+        target: /var/www
+      - type: bind
+        source: ${REGISTRO_WT_VENDOR:?}
+        target: /var/www/vendor
+        read_only: ${REGISTRO_WT_VENDOR_RO:-true}
+      # Pest and its browser plugin write INSIDE vendor/. On a read-only vendor/
+      # without these two the parallel run passes every test and then exits 255.
+      - type: tmpfs
+        target: /var/www/vendor/pestphp/pest/.temp
+        tmpfs:
+          mode: 01777
+      - type: tmpfs
+        target: /var/www/vendor/pestphp/pest-plugin-browser/.temp
+        tmpfs:
+          mode: 01777
+      - type: bind
+        source: ${REGISTRO_WT_BUILD:?}
+        target: /var/www/public/build
+        read_only: ${REGISTRO_WT_BUILD_RO:-true}

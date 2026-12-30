@@ -61,12 +61,8 @@ doctor
 assert_not_contains "$OUT" "allowed-tools" "shipped agents: no allowed-tools finding"
 assert_eq "0" "$RC" "shipped agents: exit 0"
 assert_contains "$OUT" "cc-doctor: clean" "shipped agents: reported clean"
-# content-strategist is the agent that had it: it must now carry a real allowlist, and no Bash/Agent.
-CS="$(grep -E '^tools:' "$REPO_ROOT/.claude/agents/content-strategist.md")"
-assert_contains "$CS" "Read" "content-strategist has a tools: allowlist"
-assert_not_contains "$CS" "Bash" "...without Bash"
-assert_not_contains "$CS" "Agent" "...without Agent"
-assert_not_contains "$CS" "mcp__" "...without any MCP tool"
+# content-strategist, the agent that had it, was retired on 2026-12-30. The same mistake is
+# replayed below on an agent that still ships.
 
 # --- 1. the mistake, re-introduced, is flagged --------------------------------------------
 build
@@ -78,12 +74,12 @@ assert_contains "$OUT" "ignored for subagents" "...and the finding says why"
 assert_contains "$OUT" "inherits EVERY session tool" "...and what it costs"
 assert_contains "$OUT" "'tools:' (allowlist) / 'disallowedTools:'" "...and what to write instead"
 
-# the exact original line, put back on the real agent
+# the original mistake, made on a real agent file
 build
-sed -i 's/^tools: /allowed-tools: /' "$AG/content-strategist.md"
+sed -i 's/^tools: /allowed-tools: /' "$AG/code-reviewer.md"
 doctor
-assert_eq "1" "$RC" "the original content-strategist line back: findings"
-assert_contains "$OUT" "agent content-strategist $MARK" "...flagged on the real agent file"
+assert_eq "1" "$RC" "allowed-tools on a shipped agent: findings"
+assert_contains "$OUT" "agent code-reviewer $MARK" "...flagged on the real agent file"
 
 # --- 2. `tools:` is the right field and is not flagged --------------------------------------
 build

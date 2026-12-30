@@ -1,6 +1,6 @@
 # Usuwanie konta klienta
 
-**Status:** 🟡 U1 w trakcie (2026-12-28), U2 i U3 przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
+**Status:** 🟡 U1 gotowe (PR #355, na UAT od v0.13.0-rc46), U2 i U3 przed kodem. Okresy przechowywania potwierdza właściciel z księgową lub prawnikiem.
 
 Dotyczy `/moje-konto/bezpieczenstwo` → „Usuń moje konto” i usuwania klienta w panelu.
 
@@ -30,7 +30,7 @@ Registro wykonuje jej decyzję, więc okresy są ustawieniem z rozsądną warto�
 | Dane | Kiedy znikają | Podstawa zachowania |
 |---|---|---|
 | Konto: imię, e-mail, telefon, adresy, dane firmy, PESEL, tokeny, zgody marketingowe na koncie | od razu | — |
-| Zapisane adresy, pojazdy, porzucone koszyki, lista oczekujących | od razu | — |
+| Zapisane adresy, pojazdy, porzucone koszyki, lista oczekujących, zapytania ze strony | od razu | — |
 | Historia wysłanych e-maili i SMS-ów | od razu treść i adres; reszta po 90 dniach jak dziś | — |
 | PESEL i numer dokumentu w zamówieniu | po rozliczeniu zamówienia (zwrot sprzętu i kaucji, brak sporu) | roszczenia o zwrot lub szkodę |
 | Imię, adres, telefon w zamówieniu, wypożyczeniu i wizycie | po okresie roszczeń; propozycja 3 lata od końca roku | przedawnienie roszczeń |
@@ -95,7 +95,8 @@ zamknąć, i dane kontaktowe wypożyczalni. Sprawa w innej firmie jest opisana o
 ### Co znika przy potwierdzeniu
 
 Jedna transakcja z blokadą wiersza użytkownika: konto (wszystkie kolumny z danymi osobowymi i tokenami, nowe losowe hasło),
-adresy i pojazdy, koszyki niezamienione w zamówienie, zgłoszenia do listy oczekujących na ten e-mail, adres i treść wysłanych
+adresy i pojazdy, koszyki niezamienione w zamówienie, zgłoszenia do listy oczekujących na ten e-mail, zapytania ze strony (wysłane z konta oraz jako gość z tego adresu),
+adres i treść wysłanych
 wiadomości, adres IP i przeglądarka przy historii zgód, wartości w dzienniku audytu dotyczące konta, token resetu hasła, sesje.
 Zostaje jeden wpis `account_anonymized` bez wartości.
 

@@ -2,6 +2,7 @@
 ###############################################################################
 # Pins: subagent-quality-gate.sh runs Pint + tests only when the container
 # actually mounts the tree that changed -- and says SKIPPED, loudly, otherwise.
+# (Which container per worktree, and whose tree it is: cases 64 and 65.)
 #
 # THE BUG: the gate ran `docker compose exec app pint/tests` from its own cwd.
 # From the Windows app there is no docker at all, so it would never have run.
@@ -28,8 +29,11 @@ git -C "$R" worktree add -q -b feature/w "$W" >/dev/null 2>&1
 
 fake_exe docker <<'EOS'
 case "$1" in
-    inspect) printf '%s' "${FAKE_MOUNT:-}" ;;
-    compose)
+    inspect)
+        # No worktree stack exists here; only the main app container answers.
+        case "$2" in gatewt-*) exit 1 ;; esac
+        [ -z "${FAKE_MOUNT:-}" ] || printf 'true|%s|' "$FAKE_MOUNT" ;;
+    exec)
         case "$*" in
             *pint*) exit "${FAKE_PINT_RC:-0}" ;;
             *"artisan test"*) printf '%s\n' "${FAKE_TEST_OUT-  Tests:    3 passed (5 assertions)}"; exit "${FAKE_TEST_RC:-0}" ;;
@@ -45,7 +49,7 @@ run() { # TREE(env + native) [extra env assignments...]
         CLAUDE_PROJECT_DIR="$tree" "$@" bash "$HOOK" >"$SANDBOX/stdout" 2>"$SANDBOX/stderr"
     RC=$?
 }
-compose_calls() { grep -c '^docker compose ' "$CALL_LOG" || true; }
+exec_calls() { grep -c '^docker exec ' "$CALL_LOG" || true; }
 
 echo "<?php // new" >"$R/a.php"
 
@@ -53,24 +57,24 @@ echo "<?php // new" >"$R/a.php"
 : >"$CALL_LOG"
 run "$R" FAKE_MOUNT="$R"
 assert_eq "0" "$RC" "mounted tree, pint+tests pass: exit 0"
-assert_eq "2" "$(compose_calls)" "pint AND tests ran"
-assert_contains "$(grep '^docker compose ' "$CALL_LOG" | head -1)" "pint" "pint runs first"
+assert_eq "2" "$(exec_calls)" "pint AND tests ran"
+assert_contains "$(grep '^docker exec ' "$CALL_LOG" | head -1)" "registro-app ./vendor/bin/pint" "pint runs first, in the container that mounts the tree"
 assert_contains "$(cat "$SANDBOX/stderr")" "Quality gate passed" "success message only after both ran"
 
 # --- 2. pint failing blocks (exit 2) and tests do not run -----------------------
 : >"$CALL_LOG"
 run "$R" FAKE_MOUNT="$R" FAKE_PINT_RC=1
 assert_eq "2" "$RC" "pint failure blocks with exit 2"
-assert_eq "1" "$(compose_calls)" "tests are not run after a pint failure"
+assert_eq "1" "$(exec_calls)" "tests are not run after a pint failure"
 
-# --- 3. new test failures block; known pre-existing ones do not -----------------
+# --- 3. every test failure blocks; no name is excused -----------------
 NL=$'\n'
 SUM1="  Tests:    1 failed, 9 passed (20 assertions)"
 run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 FAKE_TEST_OUT="  FAILED  Tests\\Feature\\SomethingNew${NL}${SUM1}"
 assert_eq "2" "$RC" "a new failing test blocks"
 run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 FAKE_TEST_OUT="  FAILED  Tests\\Feature\\BookingConfirmationTest${NL}${SUM1}"
-assert_eq "0" "$RC" "a known pre-existing failure does not"
-assert_contains "$(cat "$SANDBOX/stderr")" "only known pre-existing failures" "...and says that is what it let through"
+assert_eq "2" "$RC" "a test from the deleted 2026-03 known-failure list blocks too"
+assert_contains "$(cat "$SANDBOX/stderr")" "BookingConfirmationTest" "...and is named"
 
 # --- 3b. "Tests: OK" needs POSITIVE evidence the suite ran (code review W10) -----
 # A suite that never started prints no FAILED line, so counting FAILED lines let a
@@ -94,7 +98,7 @@ run "$R" FAKE_MOUNT="$R" FAKE_TEST_RC=1 \
     FAKE_TEST_OUT="  FAILED  Tests\\Feature\\TenantFeatureTest${NL}  FAILED  Tests\\Feature\\RealRegression${NL}${SUM1}"
 assert_eq "2" "$RC" "a known failure beside a real one still blocks"
 assert_contains "$(cat "$SANDBOX/stderr")" "RealRegression" "...and names the real one"
-assert_not_contains "$(cat "$SANDBOX/stderr")" "TenantFeatureTest" "...and not the excused one"
+assert_contains "$(cat "$SANDBOX/stderr")" "TenantFeatureTest" "...and every other failing test, none excused"
 
 # --- 4. THE TRAP: changes live in a worktree the container does not mount -------
 rm -f "$R/a.php"
@@ -104,7 +108,7 @@ printf '%s' '{}' | env -u REGISTRO_HOOK_ASSUME_WINDOWS REGISTRO_HOOK_ORIGIN=wind
     CLAUDE_PROJECT_DIR="$R" FAKE_MOUNT="$R" bash "$HOOK" >"$SANDBOX/stdout" 2>"$SANDBOX/stderr"
 RC=$?
 assert_eq "0" "$RC" "unmounted worktree: do not block on a check that cannot see the change"
-assert_eq "0" "$(compose_calls)" "...and do NOT run Pint/tests against the wrong files"
+assert_eq "0" "$(exec_calls)" "...and do NOT run Pint/tests against the wrong files"
 assert_contains "$(cat "$SANDBOX/stdout")" "SKIPPED" "the user is told (systemMessage), not left to assume it passed"
 assert_contains "$(cat "$SANDBOX/stdout")" "did NOT run" "...in so many words"
 assert_not_contains "$(cat "$SANDBOX/stderr")" "Quality gate passed" "no success message for a gate that did not run"
@@ -114,14 +118,14 @@ assert_not_contains "$(cat "$SANDBOX/stderr")" "Quality gate passed" "no success
 printf '%s' '{}' | env -u REGISTRO_HOOK_ASSUME_WINDOWS REGISTRO_HOOK_ORIGIN=windows REGISTRO_WSL_TREE="$R" \
     CLAUDE_PROJECT_DIR="$R" FAKE_MOUNT="" bash "$HOOK" >"$SANDBOX/stdout" 2>"$SANDBOX/stderr"
 assert_contains "$(cat "$SANDBOX/stdout")" "SKIPPED" "no mount (container down) is SKIPPED"
-assert_eq "0" "$(compose_calls)" "nothing was run"
+assert_eq "0" "$(exec_calls)" "nothing was run"
 
 # --- 6. no php change: nothing to gate; stop_hook_active never blocks --------------
 rm -f "$W/b.php"
 : >"$CALL_LOG"
 run "$R" FAKE_MOUNT="$R"
 assert_eq "0" "$RC" "no php changes: exit 0"
-assert_eq "0" "$(compose_calls)" "no docker compose call"
+assert_eq "0" "$(exec_calls)" "nothing executed in any container"
 echo "<?php // x" >"$R/a.php"
 printf '%s' '{"stop_hook_active": true}' | env -u REGISTRO_HOOK_ORIGIN -u REGISTRO_HOOK_ASSUME_WINDOWS \
     CLAUDE_PROJECT_DIR="$R" FAKE_MOUNT="$R" FAKE_PINT_RC=1 bash "$HOOK" >/dev/null 2>&1

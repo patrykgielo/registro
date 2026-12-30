@@ -21,12 +21,12 @@ use Illuminate\Database\Eloquent\Collection;
  * the *selected location*, and even that is re-validated against the CURRENT
  * request's tenant on every read (see selected()), not trusted blindly.
  *
- * Every Location lookup filters by `organization_id` explicitly (see
- * find()/activeLocations()) rather than trusting Location::BelongsToOrganization's
- * ambient global scope — that scope is fail-closed for HTTP but does ZERO
- * filtering in a real console/queue context (code review, 2026-09-09; see
- * models.md). Do not "simplify" these two methods back to a bare
- * `Location::active()->...` call.
+ * The one Location lookup, activeLocations(), filters by `organization_id` explicitly
+ * rather than trusting Location::BelongsToOrganization's ambient global scope — that
+ * scope is fail-closed for HTTP but does ZERO filtering in a real console/queue
+ * context (code review, 2026-09-09; see models.md). Do not "simplify" it back to a
+ * bare `Location::active()->...` call. selected() and pruneStaleSelection() read the
+ * session id against that list, so they cost no query of their own.
  *
  * NEVER bind this class as a `singleton()`. Since Faza 5.5 it IS bound as
  * `scoped()` (AppServiceProvider), so the header switcher and the product
@@ -34,7 +34,7 @@ use Illuminate\Database\Eloquent\Collection;
  * instead of issuing the same `locations` query twice per request.
  *
  * The difference is the whole point, not a nuance. `$activeLocationsCache` is
- * per-instance TENANT state; a `singleton()` outlives the process and would
+ * per-instance TENANT state (kept per tenant id); a `singleton()` outlives the process and would
  * leak tenant A's locations into tenant B's request — the same shape of bug
  * PR #251 fixed for the navigation cache. `scoped()` is reset by the framework
  * before every queue job (Worker::daemon() calls forgetScopedInstances()),
@@ -55,7 +55,8 @@ class LocationContext
 {
     private const SESSION_KEY = 'selected_location_id';
 
-    private ?Collection $activeLocationsCache = null;
+    /** @var array<int, Collection<int, Location>> by organization id */
+    private array $activeLocationsCache = [];
 
     /**
      * The effective location for the current tenant.
@@ -70,35 +71,29 @@ class LocationContext
      * - Otherwise null (no tenant, zero locations, or 2+ with nothing
      *   selected yet — Faza 5.2's switcher is what sets one).
      *
-     * Always re-validates from the database rather than trusting the raw
-     * session value — safe to call even when ShareSelectedLocation never ran
-     * for this request (console, a bare Unit test, a future Livewire
-     * component off the 'web' middleware group), AND safe in a genuine
-     * console/queue context specifically because find()/activeLocations()
-     * filter by tenant themselves (see their docblocks) rather than trusting
-     * BelongsToOrganization's ambient scope, which does not filter at all
-     * there.
+     * Never trusts the raw session value: it has to be in the CURRENT tenant's
+     * active list. Safe to call even when ShareSelectedLocation never ran for
+     * this request (console, a bare Unit test, a future Livewire component off
+     * the 'web' middleware group).
      */
     public function selected(): ?Location
     {
+        $active = $this->activeLocations();
         $id = $this->rawSelectedId();
 
-        if ($id !== null) {
-            $location = $this->find($id);
-
-            if ($location) {
-                return $location;
-            }
-        }
-
-        $active = $this->activeLocations();
-
-        return $active->count() === 1 ? $active->first() : null;
+        return ($id === null ? null : $active->firstWhere('id', $id))
+            ?? ($active->count() === 1 ? $active->first() : null);
     }
 
     public function selectedId(): ?int
     {
         return $this->selected()?->id;
+    }
+
+    /** The branch to mark as the customer's own: only where there was something to choose. */
+    public function highlightedId(): ?int
+    {
+        return $this->selectionRequired() ? $this->selectedId() : null;
     }
 
     /**
@@ -183,9 +178,15 @@ class LocationContext
     {
         $id = $this->rawSelectedId();
 
-        if ($id !== null && $this->find($id) === null) {
+        if ($id !== null && ! $this->activeLocations()->contains('id', $id)) {
             $this->clear();
         }
+    }
+
+    /** For a decision that has to see the rows as they are now, e.g. under a lock at checkout. */
+    public function refresh(): void
+    {
+        $this->activeLocationsCache = [];
     }
 
     private function rawSelectedId(): ?int
@@ -193,39 +194,6 @@ class LocationContext
         $id = session(self::SESSION_KEY);
 
         return is_numeric($id) ? (int) $id : null;
-    }
-
-    /**
-     * Explicit tenant guard — does NOT rely on Location::BelongsToOrganization's
-     * global scope for isolation (code review, 2026-09-09). That scope is
-     * fail-closed for a real HTTP request (VULN-003 Layer 2) but is NOT
-     * fail-closed for a real console/queue context: `BelongsToOrganization`'s
-     * `app()->runningInConsole() && ! app()->runningUnitTests()` branch
-     * (app/Traits/BelongsToOrganization.php:36-38) returns with ZERO
-     * filtering — not "no tenant found", but "scope never ran at all". A
-     * future queue job or artisan command touching this class, with exactly
-     * ONE active location existing anywhere across ALL tenants, would
-     * otherwise auto-select a DIFFERENT tenant's location.
-     *
-     * Mirrors the precedent already in this codebase: Location's own
-     * `isOnlyLocationForOrganization()`/`promoteToPrimary()` (same file)
-     * deliberately do not trust the ambient scope either, for the identical
-     * reason — both use `withoutGlobalScope('organization')` plus an
-     * explicit `where('organization_id', ...)` so the answer is correct
-     * regardless of which context (HTTP, console, queue) called them.
-     */
-    private function find(int $id): ?Location
-    {
-        $tenant = TenantFeature::currentTenant();
-
-        if (! $tenant) {
-            return null;
-        }
-
-        return Location::withoutGlobalScope('organization')
-            ->where('organization_id', $tenant->id)
-            ->active()
-            ->find($id);
     }
 
     /**
@@ -239,21 +207,20 @@ class LocationContext
      * applies (see property docblock) — safe under the current per-request
      * `app(LocationContext::class)` resolution, never a singleton.
      *
-     * @see find() for why this does not rely on the ambient global scope.
+     * Explicit tenant guard, not the ambient global scope: that scope does not
+     * filter in console/queue context, where one active location anywhere
+     * would be auto-selected for a different tenant. Same precedent as
+     * Location::isOnlyLocationForOrganization().
      */
     public function activeLocations(): Collection
     {
-        if ($this->activeLocationsCache !== null) {
-            return $this->activeLocationsCache;
-        }
-
         $tenant = TenantFeature::currentTenant();
 
         if (! $tenant) {
-            return $this->activeLocationsCache = new Collection;
+            return new Collection;
         }
 
-        return $this->activeLocationsCache = Location::withoutGlobalScope('organization')
+        return $this->activeLocationsCache[$tenant->id] ??= Location::withoutGlobalScope('organization')
             ->where('organization_id', $tenant->id)
             ->active()
             ->ordered()

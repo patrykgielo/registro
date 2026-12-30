@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Notifications\Concerns\BuildsOrderRentalEmailVariables;
 use App\Services\Email\EmailService;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -92,7 +93,7 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                             'payment_note' => $language === 'en' ? 'Paid online' : 'Zapłacono online',
-                            'admin_url' => url('/admin/orders'),
+                            'admin_url' => TenantUrl::admin($order->organization, '/orders'),
                             'app_name' => $appName,
                         ],
                         $this->buildRentalVariables($order)
@@ -114,7 +115,7 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
                             'customer_name' => $customerName,
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
-                            'orders_url' => route('orders.index'),
+                            'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
                             'app_name' => $appName,
                         ],
                         $this->buildRentalVariables($order)

@@ -18,6 +18,12 @@
 /* Block "Produkty w zakładkach" (tabs over x-product-grid) */
 @import './product-tabs.css';
 
+/* Contact bar and its hours panel (x-nav.contact-bar, x-nav.contact-panel) */
+@import './contact-bar.css';
+
+/* Branch cards of the content grid and the list of date exceptions */
+@import './branch-card.css';
+
 /* Source scanning for Tailwind class detection */
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.php';
 @source '../**/*.blade.php';
@@ -41,10 +47,61 @@
     display: none !important;
 }
 
-/* Smooth scroll with header offset */
+/*
+ * Storefront chrome: the one source of its heights. The layout puts has-contact-bar(-phone) / has-contact-dock on <html>.
+ * --header-offset = what stays covered at the top while scrolling: the header alone on phones (the contact bar
+ * scrolls away), header and bar from md.
+ */
+:root {
+    --header-height: 4rem;
+    --contact-bar-height: 0px;
+    --header-offset: var(--header-height);
+    --dock-height: 0px;
+}
+
+@media (width < 48rem) {
+    :root.has-contact-bar-phone {
+        --contact-bar-height: 2.75rem;
+    }
+
+    :root.has-contact-dock {
+        --dock-height: calc(4.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Free space at the end of the page: the dock must not cover the footer */
+    :root.has-contact-dock body {
+        padding-bottom: var(--dock-height);
+    }
+}
+
+@media (width >= 48rem) {
+    :root {
+        --header-offset: calc(var(--header-height) + var(--contact-bar-height));
+    }
+
+    :root.has-contact-bar {
+        --contact-bar-height: 2.75rem;
+    }
+}
+
+/* Contact bar + header. The negative top lets the bar leave the screen on phones while the header stays; no script. */
+.site-top {
+    position: sticky;
+    top: calc(-1 * var(--contact-bar-height));
+    z-index: var(--z-sticky);
+}
+
+@media (width >= 48rem) {
+    .site-top {
+        top: 0;
+    }
+}
+
+/* Smooth scroll, clear of the header above and the dock below */
 html {
     scroll-behavior: smooth;
-    scroll-padding-top: 5rem;
+    scroll-padding-top: calc(var(--header-offset) + 1rem);
+    scroll-padding-bottom: var(--dock-height);
 }
 
 /* View Transitions API — SPA-feel for MPA navigation */

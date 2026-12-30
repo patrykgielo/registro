@@ -1,135 +1,183 @@
 ---
 name: implement
-description: Implement a feature/fix following mandatory Registro process with agent-first, docs-after gates.
+description: Take one change through the full Registro process - scope and risk, branch, code, tests, reviews, one fix round, browser check, docs, lessons. Use for every code change, large or small.
 argument-hint: <task description>
 allowed-tools: Agent, Read, Grep, Glob, Edit, Write, Bash
 effort: high
 ---
 
-# /implement — Gated Workflow
+# /implement - the full process
 
-You have been invoked via `/implement`. This is a **MANDATORY GATED WORKFLOW**.
-Follow every step in sequence. Do not skip any step. Do not combine steps.
+Every code change goes through all gates, whatever its size. The size of a diff is not the size
+of its consequence. The risk level only ADDS requirements.
 
 **Task:** $ARGUMENTS
 
----
-
-## Current Context
+## Current context
 - Branch: !`git branch --show-current`
 - Status: !`git status --short | head -5`
 
 ## Gotchas
-- **FILESYSTEM_DISK**: must be `public`, never `local` — breaks file uploads
-- **User model**: `first_name`/`last_name` — no `name` column, never `$user->name = "x"`
-- **Filament v4**: `Schema $schema` not `Form $form`, `Filament\Actions` not `Tables\Actions`
-- **Tests**: run in Docker only (PHP 8.3), `.env.testing` must exist or tests wipe dev MySQL
-- **Spatie roles**: always `Role::firstOrCreate()` before `assignRole()` — fresh DB has no roles
-- **Pre-existing failures**: 5 tests fail (BookingServiceArea + TenantFeature) — don't try to fix
-
-## GATE 1: Rules Check
-
-Read `.claude/rules/_INDEX.md`. Identify which TIER 1 and TIER 2 rules apply.
-
-State: **"Rules loaded: [list applicable rules]"**
-
-Do NOT proceed until you have stated this.
+- **FILESYSTEM_DISK** is `public`, never `local`.
+- **User model**: `first_name` / `last_name`; there is no `name` column.
+- **Filament v4**: `Schema $schema`, `Filament\Actions`; authorization in the resource's `can*()` methods.
+- **Tests** run in Docker only, and `.env.testing` must exist or they hit the developers' MySQL.
+- **Pre-existing test failures: none.** Every failure is a regression.
 
 ---
 
-## GATE 2: Agent Analysis (MANDATORY)
+## GATE 1: Scope and risk
 
-Launch the appropriate agent to analyze the task:
+Write the order before anything else, by `app/docs/organizacja-agentow/karta-zlecenia.md`. You
+need it even when you do the work yourself.
 
-| Task type | Agent |
-|-----------|-------|
-| Laravel/PHP, models, services | `laravel-senior-architect` |
-| Frontend, Blade, CSS, UI | `frontend-ui-architect` |
-| Security concern | `agent-security-audit-specialist` |
-| Unknown scope | `Explore` first, then specialist |
+1. Goal in one sentence, from the user's point of view.
+2. Who supplies the content the change needs (`zasady-produktu.md`). No answer: stop and ask the user.
+3. Acceptance criteria as checkable sentences. If you cannot write them, the task needs
+   exploration first (`Explore`), not implementation.
+4. Files the change will touch, their areas and the risk level (`progi-ryzyka.md`); which hot
+   files (`pliki-gorace.md`) it may change. If the area has a card (`app/docs/obszary/`), read
+   it now and put its path in the order: it names the invariants, the tests to run and the
+   documents to update.
+5. The ticket. Every change to product code has one (`zasady-produktu.md`, rule 11): find it or
+   create it before the code. A change to agent configuration, rules or tooling has none.
 
-Wait for the agent's report. Do NOT write code until you have it.
+The level ADDS these, and each one is part of this task (`progi-ryzyka.md`, "Co obowiązuje dziś"):
 
-State: **"Agent report received. Key findings: [summary]"**
+| Level | Added |
+|---|---|
+| high | the full test suite; the report's evidence repeated by `verifier` before the pull request (give it the order and the report, not your opinion) |
+| critical | the above, and: a test that reproduces the problem BEFORE the change; the MySQL concurrency test when reservations, cart or stock are touched; a list of abuses in the order (who could exploit this, and how) |
 
----
+State: **"Area: [n]. Risk: [level]. Criteria: [count]. Ticket: [id / none: tooling]."**
 
-## GATE 3: Branch Verification
+## GATE 2: Rules
 
-Run `git branch --show-current`. If on `develop` or `main`, create a feature branch first.
+`_INDEX.md` is loaded. Open the rule files whose `paths` match the files from Gate 1.
 
-State: **"Branch: [branch name]"**
+## GATE 3: Branch and directory
 
----
+- On `develop`, `staging` or `main`, or on a feature branch whose pull request is already merged:
+  `git fetch origin`, then `git checkout -b feature/<name> origin/develop`.
+- If another change is in progress in this checkout, this one gets its own directory and its own
+  test container: `app/docs/guides/praca-w-kilku-katalogach.md`. One writer per directory.
+
+State: **"Branch: [name]. Directory: [path]."**
 
 ## GATE 4: Implementation
 
-Now implement based on the agent's analysis. Follow all rules from Gate 1.
+Do a contained change yourself. Delegate work that is large, spans layers or can run in parallel:
 
----
+| Work | Agent |
+|---|---|
+| PHP, models, services, Filament logic | `laravel-senior-architect` |
+| Blade, CSS, Alpine, panel layout | `frontend-ui-architect` |
+| Tests as the main deliverable | `test-engineer` |
+| Scripts, Docker, CI | `registro-devops-engineer` |
 
-## GATE 5: Test Gate
+The agent gets the order from Gate 1 in full, and answers with the seven-point report
+(`raport-wykonania.md`). Do not edit the same files while it works.
 
-Run:
+A report is not proof. Before going on: read the diff yourself, repeat one of the report's
+evidence commands, read point 4 (not verified) and point 6 (questions), and turn point 5
+(findings outside scope) into tickets in this same turn.
+
+For a bug: write the test that reproduces it first, and see it fail.
+
+## GATE 5: Tests
+
 ```bash
 docker compose exec -T app ./vendor/bin/pint --test
-docker compose exec -T app php artisan test
+docker compose exec -T app php artisan test --parallel --exclude-group=slow
 ```
 
-Fix any failures before proceeding.
+`-T app` tests the main checkout only. In a separate directory use that directory's own container
+(the guide from Gate 3 gives the two commands).
 
-State: **"Pint: [pass/fail]. Tests: [X passed, Y failed]"**
+Run the full suite (`php artisan test --parallel`) when the risk is high or critical, or when a
+changed path matches `SLOW_TRIGGERS_RE` in `.claude/hooks/subagent-quality-gate.sh` (models,
+Filament, migrations, factories, catalogue and onboarding actions, and more: read the list, do not
+guess).
 
----
+MySQL:
+- Queries, migrations, JSON columns: CI runs the whole suite on MySQL on the pull request. Say in
+  the summary that this result is pending until that run is green.
+- Locking, reservations, cart, stock: CI does NOT run the concurrency tests. Run
+  `bash scripts/test-concurrency.sh` yourself (`.claude/rules/tests.md`) and report its result.
 
-## GATE 5b: Bounded Retry Gate
+State: **"Pint: [pass/fail]. Tests: [suite, X passed, Y failed]."**
 
-If Gate 5 failed: do NOT fix inline and do NOT call `code-reviewer` on broken code.
-Re-invoke the SAME building agent from Gate 2/4 with the exact Pint/test failure
-output. Repeat Gate 5 → Gate 5b up to 3 cycles total on the same failure.
+### Bounded retry
 
-- If the failure changes each cycle (real progress) → keep going, up to the cap.
-- If cycle 3 still fails on the SAME error with no diff change → STOP. Do not
-  attempt a 4th cycle automatically. Report the failure to the user and wait —
-  see the bounded-retry rule in `.claude/rules/agent-usage.md`.
-- NEVER weaken, skip, or delete a test to force green (`.claude/rules/tests.md`).
+Tests red: no review yet. Fix it yourself, or send the SAME agent the exact output. Up to 3
+cycles on the same failure. The same error a third time with no change in the diff: stop and
+report to the user (`.claude/rules/agent-usage.md`). Never weaken, skip or delete a test to get
+green; changing an existing assertion needs the user's approval.
 
-State: **"Retry cycles used: [N/3]. Final: [ALL GREEN / escalated to user]"**
+## GATE 6: Reviews
 
----
+Run them in parallel. Nothing is committed yet, so the scope each reviewer gets is: the directory,
+"the working tree against `origin/develop`", and the untracked files by name (from
+`git status --short`). Add the acceptance criteria and the risk level; never your own verdict.
 
-## GATE 6: Documentation Gate (MANDATORY)
+| Review | When |
+|---|---|
+| `code-reviewer` | always |
+| `agent-security-audit-specialist` | always |
+| `ui-quality-reviewer` | any change to views, components, CSS, Alpine or panel layout |
+| `devops-engineer` | any change to scripts, Docker, CI or hooks |
 
-Answer EACH question explicitly:
+Then ONE fix round: apply blockers and should-fix items, rerun Gate 5, and run `code-reviewer`
+once more on the fix. Anything still open after that goes to the user, with your recommendation;
+do not start a second round on your own.
 
-1. **app/docs/features/** — Did you add a feature or change architecture? → Update relevant doc
-2. **app/docs/business/** — **Did anything a CUSTOMER or TENANT experiences change?** A message
-   they receive (or stop receiving), a page they land on, a step that appears or disappears. If yes,
-   the customer-journey page for that flow must say so — **and both language variants** (`.md` and
-   `.en.md`) or they drift.
-3. **.claude/rules/** — Did you discover a pattern, fix an error, or change a convention? → Update relevant rule
-4. **memory/MEMORY.md** — Is this significant for future conversations? → Update memory
+State: **"Reviews: [which]. Blockers: [n fixed]. Left open: [list or none]."**
 
-**Also check what the doc ALREADY claims, not only what you added.** A page describing a flow you
-touched may be describing it wrongly, or may be silent about a whole path — that silence reads as
-"this path does not exist". Found 2026-08-23: `customer-journey-cancellation.md` covered
-appointment and order cancellation and never mentioned rental cancellation, whose e-mail had been
-throwing on every environment since it was written. Nobody had removed it from the doc; it was
-never in it.
+## GATE 7: Browser check (when anything visible changed)
 
-**A hand-maintained list in a doc rots and then lies.** If you are about to add one row to a table
-enumerating something the code also enumerates (template keys, statuses, roles), consider pointing
-at the authoritative source plus its guard test instead — `templates.md` listed 9 of 32 keys while
-reading as complete.
+Tests do not see the page. After `docker compose exec -T app npm run build` (the main checkout;
+a separate directory is previewed as its guide says), open the changed screens in the browser: the full flow, phone and desktop width, both languages if text changed,
+light and dark in the panel. Take screenshots for the user.
 
-State: **"Docs updated: [list files] OR No docs needed because: [specific reason]"**
+State: **"Checked in browser: [screens] OR nothing visible changed."**
 
----
+## GATE 8: Documentation
 
-## GATE 7: Summary
+Answer each one:
 
-State:
-- **Branch:** feature/...
-- **Tests:** passing
-- **Docs:** [updated files or "not needed + reason"]
-- **Ready for commit:** yes/no
+1. **`app/docs/`**: feature or architecture changed? Update the page.
+2. **`docs/business/`**: did anything a CUSTOMER, OWNER or EMPLOYEE experiences change (a message,
+   a page, a step)? Update the journey page, both `.md` and `.en.md`. Describe a limit as a step
+   to take, never as a defect.
+3. **`.claude/rules/`**: a trap in the code, a convention, a fixed error? Update the rule.
+
+Check what the page ALREADY claims, not only what you add: silence about a path reads as "this
+path does not exist". Before adding a row to a hand-kept list that the code also enumerates,
+point at the source and its guard test instead.
+
+State: **"Docs: [files] OR none needed because [reason]."**
+
+## GATE 9: Lessons
+
+`app/docs/organizacja-agentow/uczenie-sie.md`. Answer in writing, and record the answers now:
+
+1. What did the reviews find that the author should have known beforehand? -> the area's rule; the
+   third time for one role -> that agent's definition.
+2. What did the user decide or correct? -> `zasady-produktu.md` or the feature's page, with the date.
+3. What in this area now works differently from what the documentation says? -> fix the page now.
+4. What did we learn about how rental companies work? -> `zasady-produktu.md` or the feature's page.
+5. Would a future session work differently for knowing this? -> your memory, one fact per note.
+
+State: **"Lessons: [where recorded] OR none."**
+
+## GATE 10: Summary
+
+- **Branch / directory**
+- **Tests**: suite and result; MySQL: green in CI / pending
+- **Reviews**: findings fixed, findings left open
+- **Browser**: screens checked
+- **Docs and lessons**: files
+- **Not done / not verified**
+- **Ready for commit**: yes / no
+
+Commit and pull request only when the user asks (`/commit`, `/pr`).

@@ -7,6 +7,7 @@ namespace App\Support\Storefront;
 use App\Enums\ProductCardStyle;
 use App\Enums\ServiceType;
 use App\Models\Service;
+use App\Support\Cms\PlainText;
 use Illuminate\Support\Str;
 
 /**
@@ -224,11 +225,7 @@ final readonly class ProductCardData
             return $excerpt;
         }
 
-        // The space keeps the words of neighbouring blocks apart once the tags are gone.
-        $text = strip_tags(str_replace('<', ' <', (string) $service->description));
-        $text = Str::squish(html_entity_decode($text, ENT_QUOTES | ENT_HTML5));
-
-        return $text === '' ? null : Str::limit($text, self::DESCRIPTION_LIMIT);
+        return PlainText::fromHtml($service->description, self::DESCRIPTION_LIMIT);
     }
 
     /**

@@ -124,7 +124,7 @@ Artykuły blogowe i aktualności. Idealne dla:
 |------|-----|----------|------|
 | `title` | `varchar(255)` | Tak | Tytuł artykułu |
 | `slug` | `varchar(255)` | Auto | URL-friendly identyfikator |
-| `excerpt` | `text` | Nie | Krótki opis/zajawka (wyświetlany na listach) |
+| `excerpt` | `text` | Nie | Krótki opis/zajawka (wyświetlany na listach). Gdy pusty, karta pokazuje początek treści jako zwykły tekst |
 | `body` | `text` | Nie | Główna treść artykułu (RichEditor) |
 | `content` | `json` | Nie | Zaawansowane bloki treści (Builder) |
 | `category_id` | `bigint` | Nie | Powiązanie z kategorią |
@@ -203,7 +203,7 @@ Oferty specjalne i kampanie marketingowe. Idealne dla:
 |------|-----|----------|------|
 | `title` | `varchar(255)` | Tak | Nazwa promocji |
 | `slug` | `varchar(255)` | Auto | URL-friendly identyfikator |
-| `body` | `text` | Nie | Opis promocji (RichEditor) |
+| `body` | `text` | Nie | Opis promocji (RichEditor). Pierwsze 120 znaków, bez formatowania, trafia na kartę promocji |
 | `content` | `json` | Nie | Zaawansowane bloki (Builder) |
 | `valid_from` | `datetime` | Nie | Początek ważności (null = od zaraz) |
 | `valid_until` | `datetime` | Nie | Koniec ważności (null = bezterminowo) |

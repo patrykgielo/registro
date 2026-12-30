@@ -54,6 +54,16 @@ final class LegalLinks
             ->exists() ? $id : null;
     }
 
+    /** The privacy policy page, when one is chosen and publicly reachable. */
+    public function privacyPath(Organization $organization): ?string
+    {
+        $id = $this->chosenPageId(self::PRIVACY, $organization);
+
+        return $id === null
+            ? null
+            : $this->resolver->resolve(new LinkRef(LinkRef::PAGE, $id), $organization)->renderablePath();
+    }
+
     /**
      * No page query when nothing is chosen, one for both otherwise.
      *

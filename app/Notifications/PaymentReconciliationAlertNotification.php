@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Models\Order;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -54,7 +55,7 @@ class PaymentReconciliationAlertNotification extends Notification implements Sho
     public function toMail(object $notifiable): MailMessage
     {
         $order = $this->order;
-        $adminUrl = url("/admin/orders/{$order->id}/edit");
+        $adminUrl = TenantUrl::admin($order->organization, "/orders/{$order->id}/edit");
 
         if ($this->type === 'blocked') {
             $mail = (new MailMessage)

@@ -186,6 +186,9 @@ return [
     */
 
     'custom' => [
+        'new_end_date' => [
+            'date_format' => 'Podaj datę zakończenia w formacie RRRR-MM-DD.',
+        ],
         'customer_type' => [
             'required' => 'Proszę wybrać typ klienta.',
             'in' => 'Nieprawidłowy typ klienta.',
@@ -386,6 +389,8 @@ return [
         // Service inquiry and contact forms
         'name' => 'imię i nazwisko',
         'message' => 'wiadomość',
+        'date_from' => 'data od',
+        'date_to' => 'data do',
 
         // Appointment booking (legacy appointment flow)
         'appointment_date' => 'data wizyty',

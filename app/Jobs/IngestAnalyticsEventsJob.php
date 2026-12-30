@@ -11,6 +11,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 class IngestAnalyticsEventsJob implements ShouldQueue
@@ -43,6 +44,9 @@ class IngestAnalyticsEventsJob implements ShouldQueue
     public int $tries = 3;
 
     public int $backoff = 5;
+
+    /** @var list<string>|null */
+    private ?array $tokenAddresses = null;
 
     /**
      * @param  array<int, array<string, mixed>>  $events
@@ -92,7 +96,7 @@ class IngestAnalyticsEventsJob implements ShouldQueue
             }
 
             $props = ! empty($event['properties']) && is_array($event['properties'])
-                ? $event['properties']
+                ? array_map(fn (mixed $value): mixed => is_string($value) ? $this->hideTokens($value) : $value, $event['properties'])
                 : [];
 
             $properties = empty($props) ? null : json_encode($props);
@@ -148,7 +152,40 @@ class IngestAnalyticsEventsJob implements ShouldQueue
 
         $result = ($parsed['scheme'] ?? '').'://'.($parsed['host'] ?? '').(isset($parsed['port']) ? ':'.$parsed['port'] : '').($parsed['path'] ?? '');
 
-        return Str::substr($result, 0, 2048) ?: null;
+        return Str::substr($this->hideTokens($result), 0, 2048) ?: null;
+    }
+
+    /**
+     * `/password/reset/abc123` → `/password/reset/{token}`.
+     *
+     * The company's staff read these addresses in the panel, and a one-time token in one of them is
+     * enough to take over the account. Covers every route with a `{token}` in its path.
+     */
+    private function hideTokens(string $text): string
+    {
+        $this->tokenAddresses ??= $this->tokenAddresses();
+
+        return $this->tokenAddresses === [] ? $text : (string) preg_replace($this->tokenAddresses, '$1{token}', $text);
+    }
+
+    /**
+     * Read once per job: with cached routes every pass over the collection rebuilds all of them.
+     *
+     * @return list<string>
+     */
+    private function tokenAddresses(): array
+    {
+        $patterns = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $prefix = Str::before($route->uri(), '{token}');
+
+            if ($prefix !== $route->uri()) {
+                $patterns[] = '~(/'.preg_quote($prefix, '~').')[^/?#\s]+~i';
+            }
+        }
+
+        return array_values(array_unique($patterns));
     }
 
     private function extractDomain(string $url): ?string

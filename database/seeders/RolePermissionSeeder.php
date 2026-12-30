@@ -30,6 +30,9 @@ class RolePermissionSeeder extends Seeder
             // Settings (core — always available)
             'settings.manage',
 
+            // Customer inquiries
+            'inquiries.manage',
+
             // Services module
             'services.view',
             'services.create',
@@ -100,6 +103,7 @@ class RolePermissionSeeder extends Seeder
         $admin = Role::firstOrCreate(['name' => 'admin']);
         $admin->syncPermissions([
             'settings.manage',
+            'inquiries.manage',
             'services.view', 'services.create', 'services.edit', 'services.delete',
             'bookings.view', 'bookings.create', 'bookings.edit', 'bookings.delete',
             'rentals.view', 'rentals.create', 'rentals.edit', 'rentals.delete',

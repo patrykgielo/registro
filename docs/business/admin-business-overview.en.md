@@ -151,8 +151,7 @@ above), not the `Rental` record itself.
 **Settings → Locations.** Describes the company's physical sites — address, hours, contact
 details and photos — and shows them to customers on the website.
 
-**Note:** this is **not** per-branch stock yet. Equipment is not assigned to a site, customers
-do not choose a branch, and availability is still computed company-wide. That is phases 4-6, planned for later stages. Today Locations is a presentation-and-address layer.
+Each branch has its own stock, and customers choose a branch in the [contact bar](oferta-na-stronie.md#contact-bar).
 
 ### What you fill in, and what the customer sees
 
@@ -162,23 +161,20 @@ do not choose a branch, and availability is still computed company-wide. That is
 | Code (e.g. `MMZ`) | badge next to the name |
 | Street, building, postcode, city | address line on the card |
 | Description | paragraph on the card, truncated to 120 characters |
-| Opening hours | list on the card |
+| Opening hours, other hours on selected days | list on the card, "Open until…" and the whole week in the [contact bar](oferta-na-stronie.md#contact-bar) |
 | Phone, e-mail | clickable links on the card |
 | Premises photo | card header image |
 | Gallery | strip of up to 4 thumbnails with a "+N" counter |
-| Map location | "See on map" link |
+| Map location | "Wyznacz trasę" (get directions) button |
 
 A branch has **no page of its own** — it exists only as a card in a grid on a CMS page.
 
 ### Three things to remember
 
-**1. After adding a branch, add it to the page.** You must open the CMS page, find the
-"Oddziały" (branches) section and **add the new branch to its list**. The section shows
-a manually picked set and has no "all of them" option. Nothing reminds you — the page simply
-looks unchanged.
+**1. Choose which branches the page shows.** In the "Oddziały" section set "Wszystkie aktywne" (all active) and a new branch appears
+by itself. With "Wybrane ręcznie" (picked by hand) add it to the list. Sections added earlier are set to "Wybrane ręcznie".
 
-**2. To take a branch off the website, remove it from the section.** It disappears from the picker in the panel,
-but if it was already in a section it keeps rendering. To hide it, remove it from the section.
+**2. To hide a branch, untick "Aktywna" (active).** It leaves the page and the branch list, and its data stays in the panel.
 
 **3. The first branch automatically becomes the primary one**, and the last one cannot be
 deleted — the system makes sure a company always has at least one site.

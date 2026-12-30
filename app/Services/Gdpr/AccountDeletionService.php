@@ -9,6 +9,7 @@ use App\Enums\TemplateKey;
 use App\Models\Appointment;
 use App\Models\Cart;
 use App\Models\EmailSuppression;
+use App\Models\Inquiry;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Organization;
@@ -327,6 +328,7 @@ class AccountDeletionService
             Cart::class => 'user_id',
             UserAddress::class => 'user_id',
             UserVehicle::class => 'user_id',
+            Inquiry::class => 'user_id',
         ];
 
         foreach ($owned as $model => $column) {

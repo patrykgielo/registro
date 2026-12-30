@@ -1,0 +1,414 @@
+/*
+ * Branch cards (x-ios.location-card) and the list of date exceptions (x-storefront.opening-exceptions), which the
+ * inquiry form's contact card prints too. Component rules sit in a layer, so utilities still override them; the grid
+ * and focus rules below the layer are unlayered on purpose.
+ */
+
+@layer components {
+    /* The card carries its own colours, so it reads on any section background. */
+    .branch-card {
+        --bc-muted: var(--color-text-secondary);
+        --bc-line: var(--color-border);
+        --bc-line-strong: var(--color-border-strong);
+        --bc-ink: var(--brand-ink, var(--color-brand));
+        --bc-tint: var(--brand-tint, var(--color-brand-subtle));
+        --bc-hover: var(--color-surface-sunken);
+        --bc-exception: color-mix(in oklab, var(--color-warning) 55%, black);
+        --dot-open: color-mix(in oklab, var(--color-success) 75%, black);
+        --dot-closed: color-mix(in oklab, var(--color-warning) 70%, black);
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding-bottom: 1rem;
+        color: var(--color-text-primary);
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .branch-card--dark {
+        --bc-muted: color-mix(in oklab, var(--color-dark-text) 75%, transparent);
+        --bc-line: color-mix(in oklab, var(--color-dark-text) 14%, transparent);
+        --bc-line-strong: color-mix(in oklab, var(--color-dark-text) 35%, transparent);
+        --bc-ink: var(--brand-ink-dark, var(--color-dark-text));
+        --bc-tint: var(--brand-tint-dark, color-mix(in oklab, var(--color-dark-text) 10%, transparent));
+        --bc-hover: color-mix(in oklab, var(--color-dark-text) 10%, transparent);
+        --bc-exception: color-mix(in oklab, var(--color-warning) 80%, white);
+        --dot-open: var(--color-success);
+        --dot-closed: var(--color-warning);
+        color: var(--color-dark-text);
+    }
+
+    .branch-card--no-photo {
+        padding-top: 1rem;
+    }
+
+    /* Wrappers exist only for the wide card's columns; elsewhere their rows belong to the card itself */
+    .branch-card__group {
+        display: contents;
+    }
+
+    .branch-card__slot {
+        min-width: 0;
+        padding-inline: 1rem;
+    }
+
+    .branch-card__photo {
+        position: relative;
+        flex: none;
+        height: 8.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .branch-card__actions {
+        margin-top: auto;
+        container-type: inline-size;
+    }
+
+    .branch-card__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 1.125rem;
+    }
+
+    .branch-button {
+        display: inline-flex;
+        flex: 1 1 auto;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        max-width: 100%;
+        min-width: 0;
+        /* The border keeps both buttons the same height, 45px; app.css holds the 44px floor */
+        border: 1px solid transparent;
+        padding: 12px;
+        border-radius: 11px;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.25;
+        text-align: center;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+
+    /* Narrow card: the labels need the room the icons take */
+    @container (width < 10.5rem) {
+        .branch-button {
+            gap: 6px;
+            padding-inline: 8px;
+        }
+
+        .branch-button > svg {
+            display: none;
+        }
+    }
+
+    /*
+     * ── Weekly hours and exceptions ──
+     * Each row is a wrapping line: the value stands right of its label and drops under it when the card is too narrow
+     * for both, so a time is never cut. display: flex drops table semantics in some browsers, hence the roles in Blade.
+     */
+
+    .branch-hours,
+    .branch-exceptions {
+        display: block;
+        width: 100%;
+        margin-top: 0.875rem;
+        border-top: 1px solid var(--bc-line, var(--color-border));
+        font-size: 15px;
+        line-height: 1.4;
+        text-align: left;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .branch-hours tbody,
+    .branch-exceptions tbody {
+        display: block;
+    }
+
+    .branch-hours tr,
+    .branch-exceptions tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.75rem;
+        padding-block: 3px;
+    }
+
+    .branch-hours tr:first-child,
+    .branch-exceptions tr:first-child {
+        padding-top: 0.75rem;
+    }
+
+    .branch-hours th,
+    .branch-hours td,
+    .branch-exceptions th,
+    .branch-exceptions td {
+        padding: 0;
+        font-weight: 400;
+        overflow-wrap: anywhere;
+    }
+
+    .branch-hours th,
+    .branch-exceptions th {
+        flex: 1 1 auto;
+        text-align: left;
+    }
+
+    .branch-hours td,
+    .branch-exceptions td {
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .branch-hours time,
+    .branch-exceptions time,
+    .branch-hours td.is-closed,
+    .branch-exceptions td.is-closed {
+        white-space: nowrap;
+    }
+
+    /* Day names of a week read as a whole never wrap; labels as typed give way before the hours drop */
+    .branch-hours--readable th {
+        white-space: nowrap;
+    }
+
+    .branch-hours:not(.branch-hours--readable) th {
+        flex-basis: 6rem;
+    }
+
+    .branch-hours td.is-closed,
+    .branch-exceptions td.is-closed {
+        color: var(--bc-muted, var(--color-text-secondary));
+    }
+
+    /* Under the week the exceptions continue the same list: no second rule */
+    .branch-card__slot:has(> .branch-hours) + .branch-card__slot > .branch-exceptions {
+        margin-top: 0;
+        border-top: 0;
+    }
+
+    .branch-card__slot:has(> .branch-hours) + .branch-card__slot > .branch-exceptions tr:first-child {
+        padding-top: 0.625rem;
+    }
+
+    /* A reason or a date may wrap; below 6rem of room for it the hours go under it instead */
+    .branch-exceptions th {
+        flex-basis: 6rem;
+        color: var(--bc-exception, color-mix(in oklab, var(--color-warning) 55%, black));
+        font-weight: 500;
+    }
+
+    .branch-exceptions__date {
+        display: block;
+        font-size: 13.5px;
+        font-weight: 400;
+        line-height: 1.3;
+    }
+
+    @media (width >= 48rem) {
+        .branch-card {
+            padding-bottom: 1.25rem;
+        }
+
+        .branch-card--no-photo {
+            padding-top: 1.25rem;
+        }
+
+        .branch-card__slot {
+            padding-inline: 1.25rem;
+        }
+
+        .branch-card__photo {
+            height: 10rem;
+            margin-bottom: 1.125rem;
+        }
+
+        .branch-grid--two .branch-card__photo {
+            height: 12rem;
+        }
+    }
+
+    /* ── One branch: the card takes the block's width. Columns follow that width, not the screen's ── */
+
+    .branch-wide {
+        container: branch-wide / inline-size;
+    }
+
+    @container branch-wide (width >= 36rem) {
+        .branch-card--wide {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-rows: auto auto 1fr;
+            grid-template-areas: 'photo photo' 'details hours' 'foot hours';
+            padding: 0;
+        }
+
+        .branch-card--wide.branch-card--no-photo {
+            grid-template-rows: auto 1fr;
+            grid-template-areas: 'details hours' 'foot hours';
+        }
+
+        .branch-card--wide.branch-card--no-hours {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: 'photo' 'details' 'foot';
+        }
+
+        .branch-card--wide.branch-card--no-photo.branch-card--no-hours {
+            grid-template-areas: 'details' 'foot';
+        }
+
+        .branch-card--wide > .branch-card__photo {
+            grid-area: photo;
+            height: 13rem;
+            margin: 0;
+        }
+
+        .branch-card--wide > .branch-card__group {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .branch-card--wide > .branch-card__details {
+            grid-area: details;
+            padding-top: 1.75rem;
+        }
+
+        .branch-card--wide > .branch-card__hours {
+            grid-area: hours;
+            padding-block: 1.75rem;
+        }
+
+        .branch-card--wide > .branch-card__foot {
+            grid-area: foot;
+            justify-content: flex-end;
+            padding-bottom: 1.75rem;
+        }
+
+        .branch-card--wide .branch-card__slot {
+            padding-inline: 1.75rem;
+        }
+
+        .branch-card--wide .branch-card__actions {
+            margin-top: 0;
+        }
+
+        /* The hours column starts level with the name: no rule above its first row */
+        .branch-card--wide .branch-card__hours .branch-card__slot:first-child > .branch-hours,
+        .branch-card--wide .branch-card__slot:first-child:not(:has(> .branch-hours)) + .branch-card__slot > .branch-exceptions {
+            margin-top: 0;
+            border-top: 0;
+        }
+
+        .branch-card--wide .branch-card__hours .branch-card__slot:first-child > .branch-hours tr:first-child {
+            padding-top: 0.25rem;
+        }
+
+        .branch-card--wide.branch-card--no-photo .branch-button,
+        .branch-card--wide.branch-card--no-hours .branch-button {
+            flex: 0 1 auto;
+            padding-inline: 1.125rem;
+        }
+    }
+
+    @container branch-wide (width >= 52rem) {
+        .branch-card--wide {
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr);
+            grid-template-rows: auto 1fr;
+            grid-template-areas: 'photo details hours' 'photo foot hours';
+        }
+
+        .branch-card--wide.branch-card--no-photo {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-areas: 'details hours' 'foot hours';
+        }
+
+        .branch-card--wide.branch-card--no-hours {
+            grid-template-columns: minmax(0, 1.05fr) minmax(0, 2fr);
+            grid-template-areas: 'photo details' 'photo foot';
+        }
+
+        .branch-card--wide.branch-card--no-photo.branch-card--no-hours {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-areas: 'details' 'foot';
+        }
+
+        .branch-card--wide > .branch-card__photo {
+            height: auto;
+            min-height: 19rem;
+        }
+    }
+}
+
+/*
+ * The block's column count is the most there may be: a grid drops columns when its own width cannot give every card
+ * 13rem (the content column of a product page is far narrower than the screen). Each rule sits under the breakpoint
+ * that turns those columns on, so it can only take columns away.
+ */
+.branch-list {
+    container-type: inline-size;
+}
+
+@media (width >= 64rem) {
+    @container (width < 56.5rem) {
+        .branch-grid--four {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @container (width < 42rem) {
+        .branch-grid--three,
+        .branch-grid--four {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+}
+
+@media (width >= 48rem) {
+    @container (width < 27.5rem) {
+        .branch-grid--two,
+        .branch-grid--three,
+        .branch-grid--four {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+}
+
+/*
+ * Equal cards in a row share their rows, so names, states, hours and buttons line up across neighbours.
+ * Unlayered: the column grid's gap utility has to lose here, a shared row gap would also open between the card rows.
+ */
+.branch-grid--aligned {
+    row-gap: 0;
+    margin-bottom: -1.5rem;
+}
+
+.branch-grid--aligned > .branch-card {
+    display: grid;
+    grid-row: span 12;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    margin-bottom: 1.5rem;
+}
+
+.branch-grid--aligned .branch-card__actions {
+    align-self: end;
+}
+
+/* Text colour, not brand: a light brand colour would not reach 3:1 on the card */
+.branch-card :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* The filled button's text colour is its own, not the card's */
+.branch-card .branch-button:focus-visible {
+    outline-color: var(--color-text-primary);
+}
+
+.branch-card--dark .branch-button:focus-visible {
+    outline-color: var(--color-dark-text);
+}

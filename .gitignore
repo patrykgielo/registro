@@ -194,3 +194,6 @@ docker-compose.tenant-network.override.yml
 REMOTE_ACCESS_SETUP.md
 setup-remote-access.sh
 backup-cc-vps.txt
+
+# Python bytecode left by tooling scripts
+__pycache__/

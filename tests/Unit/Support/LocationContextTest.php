@@ -43,6 +43,32 @@ class LocationContextTest extends TestCase
         $this->assertNull($this->context->selectedId());
     }
 
+    public function test_no_branch_is_highlighted_without_a_tenant_or_with_one_branch(): void
+    {
+        $this->assertNull($this->context->highlightedId());
+
+        $org = Organization::factory()->equipmentRental()->create();
+        $location = Location::factory()->for($org, 'organization')->create(['is_active' => true]);
+        $this->actingAsTenant($org);
+        session(['selected_location_id' => $location->id]);
+
+        $this->assertNull($this->context->highlightedId());
+    }
+
+    public function test_the_chosen_branch_is_highlighted_among_several(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create();
+        $first = Location::factory()->for($org, 'organization')->create(['is_active' => true]);
+        $second = Location::factory()->for($org, 'organization')->create(['is_active' => true]);
+        $this->actingAsTenant($org);
+
+        $this->assertNull($this->context->highlightedId());
+
+        session(['selected_location_id' => $second->id]);
+
+        $this->assertSame($second->id, $this->context->highlightedId());
+    }
+
     public function test_selection_required_is_false_with_zero_active_locations(): void
     {
         $org = Organization::factory()->equipmentRental()->create();

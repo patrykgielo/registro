@@ -66,4 +66,44 @@ class ProductPageLayoutTest extends TestCase
         $this->assertLessThan($specs, $price, 'the price is above the specs');
         $this->assertLessThan($related, $specs, 'the related products close the page');
     }
+
+    /**
+     * The sticky pricing card travels only inside a column as tall as the grid; resources/js/sticky-follow.js finds it
+     * by the attribute and reads its CSS `top`. Without JavaScript the class alone keeps it under the header.
+     */
+    public function test_the_pricing_card_is_sticky_inside_a_stretched_column(): void
+    {
+        $org = Organization::factory()->equipmentRental()->create(['slug' => 'lepka', 'owner_id' => User::factory()]);
+        $category = RentalCategory::create(['organization_id' => $org->id, 'name' => 'Sprzęt', 'slug' => 'sprzet', 'is_active' => true]);
+        $product = Service::factory()->itemRental()->create([
+            'organization_id' => $org->id,
+            'rental_category_id' => $category->id,
+            'price_per_day' => 120,
+            'name' => 'Osuszacz',
+            'slug' => 'osuszacz',
+        ]);
+
+        $html = $this->get('http://lepka.registro.local'.$product->publicUrl(false))->assertOk()->getContent();
+
+        $document = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8">'.$html);
+        libxml_clear_errors();
+
+        $cards = (new \DOMXPath($document))->query('//*[@data-sticky-follow]');
+        $this->assertSame(1, $cards->length);
+
+        $card = $cards->item(0);
+        $classes = explode(' ', $card->getAttribute('class'));
+        $this->assertContains('sticky', $classes);
+        $this->assertContains('top-[calc(var(--header-offset)+1rem)]', $classes);
+        // Printed, the card ignores the inline `top` the script leaves on it
+        $this->assertContains('print:static', $classes);
+        $this->assertStringContainsString(__('services.show.pricing'), $card->textContent);
+
+        $column = explode(' ', $card->parentNode->getAttribute('class'));
+        foreach (['lg:col-start-3', 'lg:row-start-1', 'lg:row-span-2', 'lg:self-stretch'] as $class) {
+            $this->assertContains($class, $column);
+        }
+    }
 }

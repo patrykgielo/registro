@@ -8,6 +8,7 @@ use App\Support\Settings\SettingsManager;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -36,9 +37,40 @@ trait HasGroupedSettings
      * Rules use simple key names without the group prefix.
      * Example: 'business_hours_start' NOT 'booking.business_hours_start'
      *
+     * Return only the groups this user may see: the list decides what is sent to the browser
+     * (groupedSettingsData()) and what may be saved.
+     *
      * @return array<string, array{label: string, rules: array<string, string|array>}>
      */
     abstract protected function getSettingsGroups(): array;
+
+    /**
+     * What to fill the form with. Livewire sends the whole form state to the browser, so it holds
+     * only the listed groups and only their keys that have a rule.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function groupedSettingsData(): array
+    {
+        $settings = app(SettingsManager::class)->allWithDefaults();
+
+        return Arr::map(
+            $this->getSettingsGroups(),
+            fn (array $config, string $group): array => array_intersect_key($settings[$group] ?? [], $config['rules']),
+        );
+    }
+
+    /**
+     * Last look at a validated group, inside the transaction that stores it: drop a key to leave its
+     * stored value alone, or call rejectSettingsGroup().
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function beforeSettingsSaved(string $group, array $data): array
+    {
+        return $data;
+    }
 
     /**
      * Validate and save a specific settings group.
@@ -54,15 +86,12 @@ trait HasGroupedSettings
      *
      * @throws ValidationException If validation fails
      */
-    public function saveSettingsGroup(string $group): void
+    protected function saveSettingsGroup(string $group): void
     {
         $groups = $this->getSettingsGroups();
 
         if (! isset($groups[$group])) {
-            Notification::make()
-                ->title("Nieznana grupa ustawień: {$group}")
-                ->danger()
-                ->send();
+            $this->refuseUnavailableSettings();
 
             return;
         }
@@ -91,35 +120,56 @@ trait HasGroupedSettings
         $validator = Validator::make($groupData, $config['rules']);
 
         if ($validator->fails()) {
-            // Show each error as notification
-            foreach ($validator->errors()->all() as $error) {
-                Notification::make()
-                    ->title('Błąd walidacji')
-                    ->body($error)
-                    ->danger()
-                    ->send();
-            }
-
-            // Throw for Filament to highlight fields
-            $prefixedErrors = [];
-            foreach ($validator->errors()->toArray() as $field => $messages) {
-                $prefixedErrors["data.{$group}.{$field}"] = $messages;
-            }
-
-            throw ValidationException::withMessages($prefixedErrors);
+            $this->rejectSettingsGroup($group, $validator->errors()->toArray());
         }
 
         // Persist validated data. persistSettingsGroup() calls SettingsManager::set() per
         // key, which already clears that key's real cache entry
         // (settings:tenant:{id}:{group}:{key} / settings:tenant:{id}:{group}) — a bare
         // "settings:{group}" forget here never matched that format and never cleared anything.
-        $this->persistSettingsGroup($group, $groupData);
+        //
+        // All keys or none: a half-saved group could pair a new server with an old password.
+        DB::transaction(fn () => $this->persistSettingsGroup($group, $this->beforeSettingsSaved($group, $groupData)));
+
+        // Livewire keeps the errors of an earlier refused save, which would now contradict the notification.
+        $this->resetErrorBag(array_map(fn (string $key): string => "data.{$group}.{$key}", array_keys($config['rules'])));
 
         // Success notification
         Notification::make()
             ->title($config['label'])
             ->success()
             ->send();
+    }
+
+    protected function refuseUnavailableSettings(): void
+    {
+        Notification::make()
+            ->title('Te ustawienia nie są dostępne')
+            ->body('Odśwież stronę i spróbuj ponownie.')
+            ->danger()
+            ->send();
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $errors  Messages keyed by field, without the group prefix
+     *
+     * @throws ValidationException
+     */
+    protected function rejectSettingsGroup(string $group, array $errors): never
+    {
+        // Show each error as notification
+        foreach (Arr::flatten($errors) as $error) {
+            Notification::make()
+                ->title('Błąd walidacji')
+                ->body($error)
+                ->danger()
+                ->send();
+        }
+
+        // Throw for Filament to highlight fields
+        throw ValidationException::withMessages(
+            Arr::mapWithKeys($errors, fn (array $messages, string $field): array => ["data.{$group}.{$field}" => $messages]),
+        );
     }
 
     /**
