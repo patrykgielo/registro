@@ -45,8 +45,8 @@ git clone git@github.com:patrykgielo/registro.git && cd registro/app
 composer install        # instaluje też `git config core.hooksPath .githooks`
 ```
 `composer install` kopiuje `.env.example` do `.env`, jeśli `.env` nie istnieje, i podpina
-`.githooks` (`post-merge`/`post-checkout` uruchamiają migracje, `pre-commit` blokuje puste
-`down()`). **Bez `composer install` te zabezpieczenia nie działają.**
+`.githooks` (`post-merge`/`post-checkout` uruchamiają migracje, tylko w głównym katalogu;
+`pre-commit` blokuje puste `down()`). **Bez `composer install` te zabezpieczenia nie działają.**
 
 ### 2. Środowisko
 Stack to 8 usług: `app`, `nginx`, `mysql`, `redis`, `node`, `horizon`, `scheduler`, `mailpit`.

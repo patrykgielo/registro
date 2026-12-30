@@ -238,6 +238,6 @@ Hooks live in `.githooks/` (committed to repo). They are activated automatically
 git config core.hooksPath .githooks
 ```
 
-- `pre-commit` — rejects new migrations with empty `down()` (strips comments before checking)
-- `post-merge` — auto-runs `php artisan migrate` if migration files changed
+- `pre-commit` — rejects new migrations with empty `down()` (strips comments before checking), in the container that mounts the commit's directory
+- `post-merge` — auto-runs `php artisan migrate` if migration files changed (main checkout only; never from a linked worktree, which shares the dev database)
 - `post-checkout` — same but on branch switches only
