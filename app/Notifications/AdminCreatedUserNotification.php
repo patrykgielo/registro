@@ -7,6 +7,7 @@ use App\Enums\TemplateKey;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Email\EmailService;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -47,7 +48,7 @@ class AdminCreatedUserNotification extends Notification implements ShouldBeUniqu
         $language = $notifiable->preferred_language ?? 'pl';
 
         try {
-            $setupUrl = url(route('password.setup', ['token' => $notifiable->password_setup_token]));
+            $setupUrl = TenantUrl::route($this->organization, 'password.setup', ['token' => $notifiable->password_setup_token]);
 
             $emailService->sendFromTemplate(
                 TemplateKey::ADMIN_USER_CREATED->value,

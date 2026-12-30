@@ -7,54 +7,49 @@ namespace App\Support;
 use App\Models\Organization;
 
 /**
- * Helper for generating tenant-aware URLs with correct subdomain.
+ * Absolute addresses on a company's own site, independent of the current request.
  *
- * Used in notifications, emails, and any context where URLs must point
- * to the correct tenant subdomain.
+ * Use it for every link that leaves the request: a queued notification has no request host, so
+ * `route()` and `url()` there fall back to APP_URL. The two deployment models disagree on what that is:
+ *  - shared stack: APP_URL is the platform's domain and the company lives on `{slug}.{app.domain}`;
+ *  - dedicated stack (`TENANT_SLUG` set): APP_URL already IS the company's host, and `app.domain` holds
+ *    the same host, so adding the slug would double it.
+ *
+ * Without a company the platform's address is used.
  */
 class TenantUrl
 {
     /**
-     * Generate a URL for a specific tenant's subdomain.
+     * Example: TenantUrl::route($org, 'orders.index') → https://demo.registro.app/moje-zamowienia
      *
-     * Example: TenantUrl::route($org, 'appointments.index')
-     * → https://demo.registro.app/my-appointments
+     * @param  array<string, mixed>  $parameters
      */
-    public static function route(Organization $tenant, string $routeName, array $parameters = []): string
+    public static function route(?Organization $tenant, string $routeName, array $parameters = []): string
     {
-        $path = route($routeName, $parameters, false); // relative path
-
-        return static::url($tenant, $path);
+        return static::url($tenant, route($routeName, $parameters, false));
     }
 
-    /**
-     * Generate a base URL for a tenant's subdomain with an optional path.
-     *
-     * Example: TenantUrl::url($org, '/my-appointments')
-     * → https://demo.registro.app/my-appointments
-     */
-    public static function url(Organization $tenant, string $path = ''): string
+    public static function url(?Organization $tenant, string $path = ''): string
     {
-        $scheme = config('app.env') === 'local' ? 'https' : 'https';
-        $baseDomain = config('app.domain', 'registro.local');
-        $port = parse_url(config('app.url'), PHP_URL_PORT);
+        $appUrl = rtrim((string) config('app.url'), '/');
 
-        $portSuffix = '';
-        if ($port && $port !== 443 && $port !== 80) {
-            $portSuffix = ':'.$port;
+        if ($tenant === null || filled(config('app.tenant_slug'))) {
+            return $appUrl.$path;
         }
 
-        return "{$scheme}://{$tenant->slug}.{$baseDomain}{$portSuffix}{$path}";
+        $port = parse_url($appUrl, PHP_URL_PORT);
+        $portSuffix = $port && ! in_array($port, [80, 443], true) ? ':'.$port : '';
+
+        return 'https://'.$tenant->slug.'.'.config('app.domain', 'registro.local').$portSuffix.$path;
     }
 
     /**
-     * Generate the Filament admin panel URL for a tenant.
+     * The company's admin panel. The panel has no tenant segment in its path.
      *
-     * Example: TenantUrl::admin($org)
-     * → https://demo.registro.app/admin/demo
+     * Example: TenantUrl::admin($org, '/orders') → https://demo.registro.app/admin/orders
      */
-    public static function admin(Organization $tenant): string
+    public static function admin(?Organization $tenant, string $path = ''): string
     {
-        return static::url($tenant, "/admin/{$tenant->slug}");
+        return static::url($tenant, '/admin'.$path);
     }
 }

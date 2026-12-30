@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Notifications\Concerns\BuildsOrderRentalEmailVariables;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -80,7 +81,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                             'payment_note' => $language === 'en'
                                 ? 'Pay at pickup (cash or bank transfer)'
                                 : 'Płatność przy odbiorze (gotówka lub przelew)',
-                            'admin_url' => url('/admin/orders'),
+                            'admin_url' => TenantUrl::admin($order->organization, '/orders'),
                             'app_name' => $settings->appName(),
                         ],
                         $this->buildRentalVariables($order)
@@ -106,7 +107,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                         'order_number' => $order->order_number,
                         'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                         'hold_until' => $order->expires_at?->format('d.m.Y H:i') ?? '',
-                        'orders_url' => route('orders.index'),
+                        'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
                         'app_name' => $settings->appName(),
                     ],
                     $this->buildRentalVariables($order)
