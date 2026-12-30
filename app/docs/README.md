@@ -60,7 +60,7 @@ Modules gatują widoczność Resources w Filament, Features gatują pola w formu
 | **Analytics** | `analytics/` | Tech reference + client guide dla systemu analitycznego |
 | **Features** | `features/` | Dokumentacja funkcjonalności |
 | **Guides** | `guides/` | How-to guides i best practices |
-| **Organizacja agentów** | [`organizacja-agentow/`](organizacja-agentow/karta-zlecenia.md) | Wzory pracy z agentami: [karta zlecenia](organizacja-agentow/karta-zlecenia.md), [raport wykonania](organizacja-agentow/raport-wykonania.md), [progi ryzyka](organizacja-agentow/progi-ryzyka.md), [pliki gorące](organizacja-agentow/pliki-gorace.md), [zasady produktu](organizacja-agentow/zasady-produktu.md), [pomiar pracy agentów](organizacja-agentow/pomiar.md) |
+| **Organizacja agentów** | [`organizacja-agentow/`](organizacja-agentow/karta-zlecenia.md) | Wzory pracy z agentami: [karta zlecenia](organizacja-agentow/karta-zlecenia.md), [raport wykonania](organizacja-agentow/raport-wykonania.md), [progi ryzyka](organizacja-agentow/progi-ryzyka.md), [pliki gorące](organizacja-agentow/pliki-gorace.md), [zasady produktu](organizacja-agentow/zasady-produktu.md), [pomiar pracy agentów](organizacja-agentow/pomiar.md), [jak agenci się uczą](organizacja-agentow/uczenie-sie.md) |
 | **Decisions** | `decisions/` | Architecture Decision Records (ADR) |
 | **Security** | `security/` | Review guide, protection patterns, history of fixed issues |
 | **Legal** | `legal/` | GDPR assessments (analytics-gdpr-lia.md) |

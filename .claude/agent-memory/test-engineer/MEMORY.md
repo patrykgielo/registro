@@ -5,7 +5,7 @@
 - [MySQL JSON key order](project_mysql_json_key_order_pr316_2026-11-24.md) — MySQL re-orders JSON keys; use `assertSameJson()`, never `assertEquals`
 - [Slow tier + parallel](project_slow_group_and_parallel_findings_2026-11-23.md) — `#[Group('slow')]` pinned by `SlowGroupIsDeclaredTest`; parallel scratch-dir race; `public/build` needed
 - [Product form stage 0](project_service_form_stage0_safety_net_2026-11-21.md) — ServiceForm characterization tests; Filament/Livewire facts that contradicted the analysis
-- [Storefront walkthrough leak](project_storefront_walkthrough_substitute_bindings_leak_2026-08-29.md) — SubstituteBindings runs before ResolveTenant: real cross-tenant leak, not fixed
+- [Storefront walkthrough leak](project_storefront_walkthrough_substitute_bindings_leak_2026-08-29.md) — walkthrough with the real ResolveTenant found a binding-order defect, since fixed in `bootstrap/app.php`; how the test is built
 - [Concurrency harness](project_concurrency_harness_cart_checkout_race_2026-08-27.md) — `scripts/test-concurrency.sh`; `forUpdate: true` is what closes the oversell race; proc_open technique
 - [Seed once per process](project_seed_once_per_process_2026-08-16.md) — `TestCase::$seeder` replaces per-test db:seed (214s to 80s on MySQL)
 - [Stale seeder comments](project_stale_seeder_comments_2026-08-16.md) — 11 stale comments fixed after the seed-once change
