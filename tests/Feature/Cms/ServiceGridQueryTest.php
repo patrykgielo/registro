@@ -288,6 +288,52 @@ class ServiceGridQueryTest extends TestCase
         $this->assertSame(['Pierwszy', 'Drugi', 'Trzeci'], $this->names(['sort' => 'price_desc']));
     }
 
+    /** A hidden price must not be readable from the position of the tile. */
+    public function test_a_hidden_price_never_changes_the_order_of_price_on_request_products(): void
+    {
+        $this->rental($this->org, ['name' => 'Z ceną', 'price_per_day' => 150]);
+        $first = $this->rental($this->org, ['name' => 'Koparka', 'sort_order' => 1, 'price_per_day' => 100, 'price_on_request' => true]);
+        $second = $this->rental($this->org, ['name' => 'Ładowarka', 'sort_order' => 2, 'price_per_day' => 900, 'price_on_request' => true]);
+
+        foreach ([[100, 900], [900, 100]] as [$firstPrice, $secondPrice]) {
+            $first->update(['price_per_day' => $firstPrice]);
+            $second->update(['price_per_day' => $secondPrice]);
+
+            foreach (['price_asc', 'price_desc'] as $sort) {
+                $this->assertSame(
+                    ['Z ceną', 'Koparka', 'Ładowarka'],
+                    $this->names(['sort' => $sort]),
+                    "{$sort}, hidden prices {$firstPrice} / {$secondPrice}"
+                );
+            }
+        }
+    }
+
+    public function test_price_sorts_order_the_no_price_group_by_the_panel_order_then_id(): void
+    {
+        $this->rental($this->org, ['name' => 'Tani', 'sort_order' => 90, 'price_per_day' => 20]);
+        $this->rental($this->org, ['name' => 'Na zapytanie 30', 'sort_order' => 30, 'price_per_day' => 10, 'price_on_request' => true]);
+        $this->rental($this->org, ['name' => 'Brak 10', 'sort_order' => 10, 'price_per_day' => null, 'price' => 0]);
+        $this->rental($this->org, ['name' => 'Na zapytanie 20', 'sort_order' => 20, 'price_per_day' => 900, 'price_on_request' => true]);
+        $this->slot($this->org, ['name' => 'Usługa bez ceny 20', 'sort_order' => 20, 'price' => 0, 'price_from' => null]);
+        $this->rental($this->org, ['name' => 'Zero 5', 'sort_order' => 5, 'price_per_day' => 0, 'price' => 0]);
+        $this->rental($this->org, ['name' => 'Drogi', 'sort_order' => 1, 'price_per_day' => 300]);
+
+        $unpriced = ['Zero 5', 'Brak 10', 'Na zapytanie 20', 'Usługa bez ceny 20', 'Na zapytanie 30'];
+
+        $this->assertSame(['Tani', 'Drogi', ...$unpriced], $this->names(['sort' => 'price_asc', 'limit' => 24]));
+        $this->assertSame(['Drogi', 'Tani', ...$unpriced], $this->names(['sort' => 'price_desc', 'limit' => 24]));
+    }
+
+    public function test_the_panel_order_does_not_break_ties_between_equal_prices(): void
+    {
+        $this->rental($this->org, ['name' => 'Pierwszy', 'sort_order' => 2, 'price_per_day' => 100]);
+        $this->rental($this->org, ['name' => 'Drugi', 'sort_order' => 1, 'price_per_day' => 100]);
+
+        $this->assertSame(['Pierwszy', 'Drugi'], $this->names(['sort' => 'price_asc']));
+        $this->assertSame(['Pierwszy', 'Drugi'], $this->names(['sort' => 'price_desc']));
+    }
+
     // ---- limit and combinations ---------------------------------------
 
     public function test_limit_is_applied_and_capped_at_24(): void

@@ -41,7 +41,8 @@ Plan i uzasadnienia: [faza-1-sekcje-algorytmiczne.md](faza-1-sekcje-algorytmiczn
   `promotions.organization_id`. Pivot `promotion_service` nie ma `organization_id` — cross-tenant wiersz
   wstawiony surowym SQL nie zmienia wyniku żadnego tenanta (test).
 - **Sortowania** kończą się zawsze unikalnym kluczem (`services.id`) — MySQL i SQLite różnie rozstrzygają remisy.
-  Ceny: produkty bez ceny (też `price_on_request`) zawsze na końcu, w obu kierunkach (brak `NULLS LAST` w MySQL).
+  Ceny: produkty bez ceny (też `price_on_request`) zawsze na końcu, w obu kierunkach (brak `NULLS LAST` w MySQL),
+  a między sobą w kolejności z panelu (`sort_order`, `id`) — ukryta cena nie bierze udziału w sortowaniu.
 - **Popularność**: liczba **różnych zamówień** (`COUNT(DISTINCT orders.id)`, nie sztuk) ze statusami
   `paid|confirmed|in_progress|completed` z 90 dni + potwierdzone/zakończone rezerwacje (`appointments`).
   Dwa `LEFT JOIN` na podzapytania zagregowane, **każde z własnym `organization_id`** (surowe `DB::table()` nie

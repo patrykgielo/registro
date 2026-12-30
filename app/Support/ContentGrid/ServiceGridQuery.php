@@ -190,28 +190,38 @@ final class ServiceGridQuery
      */
     private static function applySort(Builder $query, ServiceGridCriteria $criteria, Organization $organization): void
     {
-        $noPrice = '('.self::EFFECTIVE_PRICE_SQL.' IS NULL OR services.price_on_request = 1)';
-
         match ($criteria->sort) {
             ServiceGridCriteria::SORT_NEWEST => $query
                 ->orderByRaw(self::NEWNESS_SQL.' DESC')
                 ->orderByDesc('services.id'),
 
-            // Products without a price go LAST in both directions: no NULLS LAST in MySQL.
-            ServiceGridCriteria::SORT_PRICE_ASC => $query
-                ->orderByRaw($noPrice.' ASC')
-                ->orderByRaw(self::EFFECTIVE_PRICE_SQL.' ASC')
-                ->orderBy('services.id'),
+            ServiceGridCriteria::SORT_PRICE_ASC => self::applyPriceOrder($query, 'ASC'),
 
-            ServiceGridCriteria::SORT_PRICE_DESC => $query
-                ->orderByRaw($noPrice.' ASC')
-                ->orderByRaw(self::EFFECTIVE_PRICE_SQL.' DESC')
-                ->orderBy('services.id'),
+            ServiceGridCriteria::SORT_PRICE_DESC => self::applyPriceOrder($query, 'DESC'),
 
             ServiceGridCriteria::SORT_POPULAR => self::applyPopularity($query, $organization),
 
             default => $query->orderBy('services.sort_order')->orderBy('services.id'),
         };
+    }
+
+    /**
+     * Products without a shown price ("cena na zapytanie", NULL, 0) go LAST in both directions (no
+     * NULLS LAST in MySQL) and keep the panel order among themselves. A price on request product may
+     * have a stored price: it must not take part in the ordering, or the position would reveal it.
+     *
+     * @param  Builder<Service>  $query
+     * @param  'ASC'|'DESC'  $direction
+     */
+    private static function applyPriceOrder(Builder $query, string $direction): void
+    {
+        $noPrice = '('.self::EFFECTIVE_PRICE_SQL.' IS NULL OR services.price_on_request = 1)';
+
+        $query
+            ->orderByRaw($noPrice.' ASC')
+            ->orderByRaw('CASE WHEN '.$noPrice.' THEN NULL ELSE '.self::EFFECTIVE_PRICE_SQL.' END '.$direction)
+            ->orderByRaw('CASE WHEN '.$noPrice.' THEN services.sort_order ELSE 0 END ASC')
+            ->orderBy('services.id');
     }
 
     /**

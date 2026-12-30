@@ -53,7 +53,8 @@ o wartościach innych niż domyślne.
 - **Jedno źródło reguł:** widoczność, cena efektywna i sortowanie pochodzą z `ServiceGridQuery` /
   `ServiceGridCriteria` (Faza 1). Warunek kategorii jest dodatkowo jawny w kontrolerze: krok `categories`
   jest pomijany dla firmy bez wypożyczalni, więc sam nie może decydować o tym, co widać.
-- **Produkty bez ceny i „na zapytanie"** są na końcu przy obu sortowaniach po cenie.
+- **Produkty bez ceny i „na zapytanie"** są na końcu przy obu sortowaniach po cenie, między sobą w kolejności
+  z panelu (`sort_order`, `id`).
 - **„Dostępne dziś"** — liczba wolnych sztuk na dziś w wybranym oddziale, a bez wyboru łącznie; ta sama
   liczba, którą pokazuje kafelek (`TileAvailability`, jedno zapytanie zbiorcze). Nazwa mówi „dziś", bo
   klient nie podał jeszcze terminu. Bez filtra dostępność liczy się tylko dla produktów z bieżącej strony.
