@@ -160,7 +160,7 @@ Sprawdzenie MCP kosztuje ~3,5 s, więc biegnie najwyżej raz na tydzień (znaczn
 | web-research-specialist | sonnet | medium |
 | frontend-quality-auditor | sonnet | medium |
 | content-strategist | sonnet | medium |
-| agent-security-audit-specialist | sonnet | — |
+| agent-security-audit-specialist | sonnet | high |
 | devops-engineer (review) | sonnet | medium |
 
 **Podział pisze/recenzuje.** `registro-devops-engineer` ma `Write`/`Edit` i jest jedynym agentem,

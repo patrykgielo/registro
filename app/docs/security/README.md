@@ -7,7 +7,7 @@ Complete security documentation for the Registro application.
 ## Quick Links
 
 ### Baseline & Compliance
-- [Security Baseline](baseline.md) - Current security posture (Risk Score: 72/100)
+- [Security Baseline](baseline.md) - Snapshot from the audit of 2025-12-10 (historical, not updated)
 - [Audit Reports](audit-reports/) - Historical security audits
 
 ### Known Issues
@@ -22,23 +22,17 @@ Complete security documentation for the Registro application.
 - [VULN-009: Low-Severity Cleanup Batch](vulnerabilities/VULN-009-low-severity-cleanup.md) (LOW — FIXED)
 - [VULN-010: Throttle Bucket Over-Sharing (Auth + Checkout)](vulnerabilities/VULN-010-throttle-bucket-over-sharing.md) (MEDIUM — FIXED)
 
-### Fix Guides
-- [Rate Limiting Guide](remediation-guides/rate-limiting.md)
-- [Audit Logging Guide](remediation-guides/audit-logging.md)
-- [SQL Injection Prevention](remediation-guides/sql-injection-prevention.md)
-- [XSS Prevention](remediation-guides/xss-prevention.md)
-- [Authorization Policies](remediation-guides/authorization-policies.md)
+### Review guide
+- [Security review guide](review-guide.md) - when a review is required, the project checklist, where findings go
 
 ### Project Patterns
-- [Booking Wizard Security](patterns/booking-wizard-security.md)
-- [Calendar Generation Security](patterns/calendar-generation-security.md)
-- [Service Layer Security](patterns/service-layer-security.md)
+- [Livewire Tenant Isolation](patterns/livewire-tenant-isolation.md)
 - [Role Escalation Guard (UserResource/RoleResource)](patterns/role-escalation-guard.md)
 - [Resource Authorization Layer (BaseResource)](patterns/resource-authorization.md)
 
 ---
 
-## Security Status
+## Security Status (snapshot of 2025-12-10)
 
 **Last Audit**: 2025-12-10
 **Risk Score**: 72/100 (MODERATE-LOW)
@@ -57,38 +51,16 @@ Complete security documentation for the Registro application.
 
 ## Quick Start
 
-### For Security Questions
+A security review is a read-only step of the normal process. The reviewer is the
+`agent-security-audit-specialist` agent; it reads the change and its callers and reports
+findings with a scenario. It does not fix code and does not write files here.
 
-Ask the security-audit-specialist agent:
-- "Is my booking endpoint secure?"
-- "How do I prevent SQL injection?"
-- "Check Docker security"
-
-### Generate Initial Baseline
-
-```bash
-# First time only (5-7 minutes)
-Ask agent: "Generate security baseline"
-```
-
-### Pre-Deployment Audit
-
-```bash
-# Before each deployment (1-2 minutes)
-Ask agent: "Run pre-deployment security audit"
-```
-
-### Fix Vulnerability
-
-```bash
-# When vulnerability found
-Ask agent: "Fix VULN-001"
-# Agent will provide code examples and collaborate with laravel-senior-architect
-```
+When a review is required, what the reviewer checks and what happens to a finding:
+[review-guide.md](review-guide.md).
 
 ---
 
-## Recent Changes (v0.6.2 - Booking Wizard)
+## Recent Changes (v0.6.2 - Booking Wizard, snapshot of 2025-12-10)
 
 ### New Endpoints
 - POST `/booking/step/{step}` - Store wizard step data
@@ -118,24 +90,16 @@ Ask agent: "Fix VULN-001"
 
 ```
 app/docs/security/
-├── README.md                          # This file (security hub)
-├── baseline.md                        # Current security state
-├── vulnerabilities/                   # Known issues
-│   ├── README.md                      # Vulnerability index
-│   ├── VULN-001-missing-rate-limiting.md
-│   └── VULN-002-no-audit-logging.md
-├── remediation-guides/                # Step-by-step fix guides
-│   ├── rate-limiting.md
-│   ├── audit-logging.md
-│   ├── sql-injection-prevention.md
-│   ├── xss-prevention.md
-│   └── authorization-policies.md
+├── README.md                          # This file
+├── review-guide.md                    # Checklist for a review, where findings go
+├── lifecycle-security-decisions.md    # Decisions about the account and data lifecycle
+├── baseline.md                        # Snapshot of 2025-12-10 (historical)
+├── vulnerabilities/                   # Issue write-ups (VULN-001 ... VULN-010), status in each file
 ├── audit-reports/                     # Historical audits
-│   └── 2025-12-10-pre-deployment-booking-wizard.md
-└── patterns/                          # Project-specific security
-    ├── booking-wizard-security.md
-    ├── calendar-generation-security.md
-    └── service-layer-security.md
+└── patterns/                          # How a protection works and how to keep it
+    ├── livewire-tenant-isolation.md
+    ├── resource-authorization.md
+    └── role-escalation-guard.md
 ```
 
 ---
@@ -144,41 +108,22 @@ app/docs/security/
 
 ### Severity Levels
 
-**CRITICAL** (Blocks Deployment)
-- Remote code execution
-- SQL injection with data exposure
-- Authentication bypass
-- Plaintext password storage
-
-**HIGH** (Urgent Fix Required)
-- Privilege escalation
-- Sensitive data exposure
-- CSRF on critical actions
-- Authorization bypass
-
-**MEDIUM** (Fix Within 30 Days)
-- Missing rate limiting
-- No audit logging
-- Session fixation
-- Information disclosure
-
-**LOW** (Nice to Have)
-- Performance issues
-- Best practice violations
-- Code quality improvements
+See [review-guide.md](review-guide.md#what-a-finding-is).
 
 ### Workflow
 
-1. **Detection**: Security agent scans code or user reports issue
-2. **Documentation**: Create VULN-XXX file with details
-3. **Prioritization**: Assign severity (CRITICAL/HIGH/MEDIUM/LOW)
-4. **Remediation**: Implement fix (with laravel-senior-architect if needed)
-5. **Verification**: Re-scan to confirm fix
-6. **Update Baseline**: Update risk score and status
+1. **Detection**: a review or a report names the issue, with a scenario
+2. **Check**: the finding is confirmed in the code before it is registered
+3. **Registration**: in the private issue tracker, with a severity. Not in this repository:
+   it is public, and an open issue is never described here
+4. **Fix**: through the normal process, with a test that fails on the old code
+5. **Second review** of the fix
+6. **Description**: after the fix is merged, the defence may be documented in `patterns/`
+   or the history of the issue in `vulnerabilities/`
 
 ---
 
-## OWASP Top 10 2021 Coverage
+## OWASP Top 10 2021 Coverage (snapshot of 2025-12-10)
 
 | Category | Status | Notes |
 |----------|--------|-------|
@@ -197,7 +142,7 @@ app/docs/security/
 
 ---
 
-## Laravel-Specific Security
+## Laravel-Specific Security (snapshot of 2025-12-10)
 
 ### Patterns Used
 
@@ -287,8 +232,8 @@ app/docs/security/
 
 **Added 2026-08-16, report-only:** `composer audit --locked` runs as a step in the `lint` job of
 `.github/workflows/test.yml` and the `test` job of `deploy-production.yml`, and a Trivy OS-package scan of the built
-image runs as a step in `deploy-production.yml`'s `build` job. Neither is scheduled — both are
-`workflow_dispatch`-only, same as every other workflow in this repo (see the top of
+image runs as a step in `deploy-production.yml`'s `build` job. Neither is scheduled: `test.yml` runs on every
+pull request into `develop` and by hand, `deploy-production.yml` only by hand (see the top of
 `.github/workflows/RELEASE_PROCESS.md`), and neither fails the pipeline yet. Findings go to the
 run's job summary; see the 2026-08-16 entry in `.claude/rules/ci-cd-troubleshooting.md` for the
 counts measured on this repo and how to make either check blocking.
@@ -297,17 +242,17 @@ counts measured on this repo and how to make either check blocking.
 
 ```bash
 # Composer dependency audit (same command CI runs)
-cd app && composer audit --locked
+composer audit --locked
 
 # npm dependency audit
-cd app && npm audit --audit-level=moderate
+npm audit --audit-level=moderate
 
 # Docker image CVE scan (same tool CI runs, against a locally built image)
 docker build --build-arg OPCACHE_MODE=production -t registro:local . && \
   trivy image --vuln-type os registro:local
 
 # Laravel security check
-cd app && php artisan security:check  # If package installed
+php artisan security:check  # If package installed
 ```
 
 ### Scheduled Scans (Future)

@@ -62,7 +62,7 @@ Modules gatują widoczność Resources w Filament, Features gatują pola w formu
 | **Guides** | `guides/` | How-to guides i best practices |
 | **Organizacja agentów** | [`organizacja-agentow/`](organizacja-agentow/karta-zlecenia.md) | Wzory pracy z agentami: [karta zlecenia](organizacja-agentow/karta-zlecenia.md), [raport wykonania](organizacja-agentow/raport-wykonania.md), [progi ryzyka](organizacja-agentow/progi-ryzyka.md), [pliki gorące](organizacja-agentow/pliki-gorace.md), [zasady produktu](organizacja-agentow/zasady-produktu.md) |
 | **Decisions** | `decisions/` | Architecture Decision Records (ADR) |
-| **Security** | `security/` | Baseline, audits, vulnerabilities |
+| **Security** | `security/` | Review guide, protection patterns, history of fixed issues |
 | **Legal** | `legal/` | GDPR assessments (analytics-gdpr-lia.md) |
 | **Deployment** | `deployment/` | Deploy scripts, pre-deployment checks. **Start here for installing a tenant: [`deployment/instalacja-tenanta-od-zera.md`](deployment/instalacja-tenanta-od-zera.md)** — the operator path from an unprepared server to a working client, in Polish, one line of explanation per command. Every other deployment doc is a deep-dive on one piece of it. |
 | **Dependencies** | `dependencies.md` | External packages i wersje |

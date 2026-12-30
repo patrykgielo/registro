@@ -3,7 +3,7 @@
 ## Incidents
 - 2026-03-14: RoleDoesNotExist — assignRole('admin') crash on fresh DB, fix: Role::firstOrCreate()
 - 2026-03-17: RefreshDatabase wiped dev MySQL — fix: .env.testing, deny permissions, hook
-- 2026-08-07: tinker test harness mutated real dev super-admin account's roles (reverted) — see [feedback_tinker_dev_db_safety.md](feedback_tinker_dev_db_safety.md)
+- 2026-08-07: a tinker check wrote to the developers' database (reverted). Verification never writes there; a real value is read in a test on SQLite
 
 ## Audits
 - [project_registro_role_escalation_guard.md](project_registro_role_escalation_guard.md) — feature/user-role-escalation-guard audit (2026-08-07): guard is sound, one hygiene gap (case-sensitivity) confirmed non-exploitable
@@ -16,11 +16,11 @@
 - CSRF protection on all booking endpoints
 
 ## Architecture Security
-- Multi-tenant: BelongsToOrganization trait scopes all queries
+- Multi-tenant: `BelongsToOrganization` scopes queries in HTTP requests; it does not filter in console commands and queued jobs
 - Module gating: TenantFeature::active() checks
 - Panels: /platform (super-admin) vs /admin (tenant-scoped)
 - No direct main/develop commits (hook enforced)
 
-## Known Vulnerabilities (pre-existing)
+## Process
 - No excused test failures (2026-12-29): every failure is a regression
-- CI/CD workflows disabled (workflow_dispatch only)
+- Deploy workflows run only by hand; `test.yml` runs on every pull request into `develop`

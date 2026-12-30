@@ -1,5 +1,8 @@
 # Security Baseline - Registro Application
 
+> **Historical snapshot of 2025-12-10 (v0.6.2). Not updated.** The application has changed
+> since. For how reviews work today see [review-guide.md](review-guide.md).
+
 **Last Updated**: 2025-12-10 18:45 UTC
 **Application Version**: v0.6.2
 **Laravel Version**: 12.32.5

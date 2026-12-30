@@ -1,7 +1,7 @@
 # Raport wykonania
 
 Agent kończy pracę raportem o tych samych siedmiu punktach, w tej kolejności. Docelowo każdy;
-dziś mają to w definicji agenci backendu, interfejsu i testów, pozostałym trzeba to wpisać w zleceniu. Raport czyta
+dziś mają to w definicji agenci backendu, interfejsu, testów i bezpieczeństwa, pozostałym trzeba to wpisać w zleceniu. Raport czyta
 koordynator, który nie widział pracy agenta. Nagłówki są po angielsku, bo takie są w definicjach
 agentów (`.claude/agents/`); treść może być po polsku.
 
