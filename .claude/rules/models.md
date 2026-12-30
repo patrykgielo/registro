@@ -155,6 +155,17 @@ Kryterium pustego HTML-a (`isEmptyHtmlValue()`) NIE jest gołym `trim(strip_tags
 — to uznałoby `<p><img src="..."></p>` (obraz bez tekstu) za puste i wycięłoby realną treść.
 `img`/`iframe`/`video`/`audio`/`source`/`embed` są na białej liście `strip_tags()` i przeżywają.
 
+**Kolejność: najpierw znaczniki, potem encje.** Edytor zapisuje „<100 kg” jako `&lt;100 kg`.
+Zamiana encji przed `strip_tags()` robi z tego początek znacznika: `strip_tags()` wycina wszystko
+do najbliższego `>`, a bez niego do końca, więc pełne pole uchodzi za puste i zapisuje się jako
+`NULL` (2026-12-30, treść znikała przy komunikacie „Zapisano zmiany”). Tę samą kolejność mają
+`RentalController::readableHtml()` i `SettingsManager::isBlankText()`; trzymaj ją w każdym nowym
+„czy w tym HTML-u jest coś do przeczytania”.
+
+Gołe `<100` (bez encji, np. z zapisu w kodzie) to dla przeglądarki tekst, a dla `strip_tags()`
+początek znacznika. Trait koduje więc `<`, po którym nie ma litery, `/`, `!` ani `?`, zanim
+wytnie znaczniki. Edytor i import katalogu zawsze zapisują encję.
+
 Dodając kolumnę `json NULL`, dopisz ją do `normalizeEmptyJsonToNullFields()` albo świadomie
 zapisz, dlaczego `[]` i `NULL` mają w niej znaczyć co innego. Dodając `RichEditor` na kolumnie
 `text NULL`, to samo dla `normalizeEmptyHtmlToNullFields()`.
