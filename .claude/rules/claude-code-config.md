@@ -184,6 +184,36 @@ Dla operatora: `app/docs/guides/praca-w-kilku-katalogach.md`. Testy: `tests/shel
   Stąd dwa `tmpfs` w `docker-compose.worktree.yml`. Ujawnia tylko pełny przebieg na realnym kontenerze.
 - **Haki gita:** `post-checkout`/`post-merge` migrują wyłącznie z głównego katalogu; `pre-commit` używa
   kontenera katalogu commita.
+- **Wynik bramki w pliku:** bramka dopisuje linie do
+  `<główny katalog>/storage/logs/subagent-quality-gate.log` (`PASSED`, `SKIPPED`, `NOT VERIFIED`,
+  `BLOCKED`, „nothing to check”). Przy exit 0 stderr hooka nie trafia do nikogo, a `systemMessage`
+  tylko na ekran, więc sesja zlecająca nie odróżniała „przeszło” od „nie uruchomiło się”. **Brak
+  linii też jest wynikiem** (hook nie wystartował albo zabił go limit 600 s), a drugie zatrzymanie
+  po blokadzie (`stop_hook_active`) dostaje `NOT VERIFIED`, bo nie jest sprawdzane: czytający
+  porównuje czas linii z czasem startu agenta. Nic nie powstaje, gdy `storage/logs/` nie istnieje;
+  nieudany zapis nie zmienia wyniku. Test: `73`.
+- **Czerwony przebieg i podgląd:** `scripts/local/red-run.sh` (nowe testy na starym kodzie, w kopii
+  wewnątrz kontenera, z przebiegiem kontrolnym na obecnym kodzie; test `72`)
+  i `scripts/local/worktree-preview.sh` (strona katalogu na kopii bazy, na sieci wewnętrznej;
+  test `74`). Oba sprzątają także po przerwaniu i przy zerwanym potoku wyjścia: bash uruchamia
+  `trap EXIT` także po SIGPIPE, ale sprzątanie musi ten sygnał ignorować (`trap '' PIPE`), bo
+  inaczej zabija je jego własny pierwszy komunikat do martwego potoku (zmierzone). Podgląd rozpoznaje
+  swoje obiekty po etykiecie przebiegu, nie po nazwie.
+- **Pułapka (zmierzone): `rmdir` punktu montowania na hoście odmontowuje go w działającym
+  kontenerze.** Kontener testowy i podgląd montują te same `vendor/` i `public/build/` katalogu,
+  więc `down` jednego zostawia je, dopóki istnieje drugi.
+- **Pułapka: `MAIL_MAILER` nie rządzi pocztą aplikacji.** `SmtpMailer` sam wybiera `smtp`
+  i bierze serwer z ustawień w bazie; poza `testing` jest zawsze podpięty. Każde środowisko na
+  kopii bazy musi więc odciąć wyjście na zewnątrz, nie ustawić zmienną.
+- **Pułapka (zmierzone): sieć `--internal` nadal sięga komputera.** Docker daje hostowi adres
+  bramy na takiej sieci, więc kontener łączy się z każdą usługą nasłuchującą tu na `0.0.0.0`
+  (porty publikowane przez inne kontenery odpadają, usługa uruchomiona wprost: nie). Zamyka to
+  `-o com.docker.network.bridge.gateway_mode_ipv4=isolated`; Docker, który opcji
+  nie obsługuje, może ją pominąć, więc sprawdź, że `docker network inspect` nie pokazuje bramy.
+- **Pułapka: plik zapisany przez powłokę z kopii traci bit wykonywalności** (`100755 → 100644`),
+  a hook bez niego w sesji natywnej po cichu się nie uruchamia (`settings.json` woła go po
+  ścieżce). Testy powłoki wołają `bash plik`, więc tego nie widzą; `cc-doctor` dopiero po `git add`.
+  Przed commitem: `git diff --summary HEAD` ma być puste.
 
 ---
 
