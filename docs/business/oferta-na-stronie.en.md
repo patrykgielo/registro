@@ -131,7 +131,8 @@ typed by hand has to be corrected or replaced with a pick from the list.
 - tick **"Available today"** to see only equipment that is free right now in the chosen branch.
 
 These options appear once a category has at least 9 products. The list is split into pages of 24 products.
-When sorting by price, products with a "price on request" always come last.
+When sorting by price, products with a "price on request" and products without a price always come last,
+in your own order.
 
 **Content and Google.** In the panel open **Kategorie wypożyczeń → the category** and fill in:
 

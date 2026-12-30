@@ -128,7 +128,8 @@ poprawić albo zamienić na wybór z listy.
 - zaznaczyć **„Dostępne dziś"** i zobaczyć tylko sprzęt, który jest teraz wolny w wybranym oddziale.
 
 Pasek z tymi opcjami pojawia się, gdy kategoria ma co najmniej 9 produktów. Lista dzieli się na strony po
-24 produkty. Produkty z „ceną do potwierdzenia" przy sortowaniu po cenie są zawsze na końcu.
+24 produkty. Produkty z „ceną do potwierdzenia" i produkty bez ceny przy sortowaniu po cenie są zawsze na końcu,
+w Twojej kolejności.
 
 **Treść i Google.** W panelu wybierz **Kategorie wypożyczeń → kategoria** i uzupełnij:
 
