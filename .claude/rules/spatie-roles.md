@@ -89,6 +89,10 @@ błędu + brak zmiany stanu, nie „sukces". Bramka zależna od stacku czyta `co
 |------|------|--------|
 | `app/Actions/Onboarding/ProvisionTenantOrganization.php` | admin | ✅ Zabezpieczone |
 | `app/Listeners/AssignCustomerRole.php` | customer | ✅ Zabezpieczone |
+| `app/Http/Controllers/Auth/RegisterController.php` (`registered()`) | customer | bez własnego `firstOrCreate` |
+| `app/Filament/Resources/CustomerResource/Pages/CreateCustomer.php` | customer | bez własnego `firstOrCreate` |
+| `app/Filament/Resources/EmployeeResource/Pages/CreateEmployee.php` | staff | bez własnego `firstOrCreate` |
+| `app/Console/Commands/CreateOwnerCommand.php` | super-admin | ✅ gdy brak roli `super-admin`, przed przypisaniem uruchamia `RolePermissionSeeder` |
 | `database/seeders/RolePermissionSeeder.php` | all | ✅ Seeder (firstOrCreate) |
 
 ## Permissions — module-namespaced (Phase 6)

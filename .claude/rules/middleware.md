@@ -76,7 +76,7 @@ public function handle(Request $request, Closure $next): Response
 
 ```php
 // routes/web.php
-Route::middleware(['auth', 'verified', 'check-maintenance'])
+Route::middleware(['auth', 'verified', \App\Http\Middleware\CheckRentalEnabled::class])
     ->group(function () {
         // Protected routes
     });
@@ -106,7 +106,7 @@ public function terminate(Request $request, Response $response): void
 - `Authenticate` - Laravel default
 - `VerifyCsrfToken` - Laravel default
 - `AuthenticateSession` (`App\Http\Middleware`, grupa `web`, zaraz po `ResolveTenant`) - kończy sesję, gdy hash hasła konta zmienił się od jej otwarcia (zmiana, reset, ustawienie hasła, usunięcie konta). **Nie kasuj wierszy z `sessions`, żeby kogoś wylogować: produkcja trzyma sesje w Redis** i nic się nie stanie. Używa tego samego klucza sesji `password_hash_web` co klasa Filamenta w panelach; nie zmieniaj go w jednym miejscu. Celowo NIE rozszerza klasy Laravela: jej kontrakt `AuthenticatesSessions` jest na liście priorytetów i wciąga `auth` przed nią, a na stronie publicznej odsyłałaby do logowania zamiast zrobić z klienta gościa. Kto zmienia hasło przez INNĄ instancję modelu niż `Auth::user()` (formularz w panelu), tego pilnuje `UserObserver::updated()`.
-- `CheckBookingEnabled` (`check-booking-enabled`) - przekierowuje na home gdy `isBookingEnabled() === false` dla tenanta
+- `CheckBookingEnabled` (bez aliasu, trasy podają klasę) - przekierowuje na home gdy `isBookingEnabled() === false` dla tenanta
 - `CheckRentalEnabled` (`check-rental-enabled`) - przekierowuje na home gdy `isRentalEnabled() === false` dla tenanta
 - `ShareSelectedLocation` (Faza 5.1, `bootstrap/app.php` — globalna grupa `web`, zaraz po `CheckMaintenanceMode`) - czyści `session('selected_location_id')`, gdy nie rozwiązuje się do aktywnej lokalizacji BIEŻĄCEGO tenanta (obcy tenant, usunięta, nieaktywna). Nigdy nie rzuca, nigdy nie resolvuje tenanta z sesji — tylko z `TenantFeature::currentTenant()` (request attribute). Logika w `App\Support\LocationContext`, samodzielnie bezpiecznej nawet bez tego middleware (rewalidacja przy każdym odczycie). Szczegóły: `app/docs/features/lokalizacje/README.md`.
 - `RequireTenant` (`require.tenant`) - `abort(404)` gdy `$request->attributes->get('tenant') === null`. **KRYTYCZNE (VULN-003)**: `ResolveTenant` na root domain celowo NIE ustawia `tenant` — `BelongsToOrganization` scope wtedy no-opuje. KAŻDA trasa query-ująca `BelongsToOrganization` (w tym `routes/api.php` — `api` group NIE ma `ResolveTenant` domyślnie!) MUSI mieć `RequireTenant::class` zaraz PO `ResolveTenant::class`. Szczegóły + 2 gap-fixy: `app/docs/security/vulnerabilities/VULN-003-root-domain-tenant-bypass.md`.
@@ -128,27 +128,30 @@ public function terminate(Request $request, Response $response): void
 
 ```php
 $middleware->alias([
-    'check-booking-enabled' => \App\Http\Middleware\CheckBookingEnabled::class,
+    // ... trzy aliasy Spatie: role, permission, role_or_permission
     'check-rental-enabled'  => \App\Http\Middleware\CheckRentalEnabled::class,
     'require.tenant'        => \App\Http\Middleware\RequireTenant::class,
 ]);
+// Aliasów `tenant` ani `check-booking-enabled` nie ma: trasy podają klasy.
+// `ResolveTenant` jest w całej grupie `web`.
 ```
 
 ### Zastosowanie w `routes/web.php`
 
 ```php
 // Trasy koszyka/wynajmu — dostępne tylko gdy rental jest aktywny
-Route::middleware(['auth', 'tenant', \App\Http\Middleware\CheckRentalEnabled::class])
+Route::middleware([ResolveTenant::class, RequireTenant::class, 'auth', CheckRentalEnabled::class])
     ->group(function () {
         Route::get('/koszyk', [CartController::class, 'show'])->name('cart.show');
         // ...
     });
 
 // Trasy rezerwacji — dostępne tylko gdy booking jest aktywny
-Route::middleware(['auth', 'tenant', 'check-booking-enabled'])
-    ->group(function () {
+Route::middleware(['auth', ResolveTenant::class, RequireTenant::class])->group(function () {
+    Route::middleware([CheckBookingEnabled::class])->group(function () {
         Route::get('/rezerwacja', ...)->name('booking.step');
     });
+});
 
 // Publiczna trasa query-ująca model BelongsToOrganization — MUSI mieć RequireTenant
 // zaraz po ResolveTenant, inaczej root domain widzi dane WSZYSTKICH tenantów (VULN-003)

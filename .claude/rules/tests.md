@@ -475,8 +475,9 @@ something to work with; the blocker class this layer targets is entirely an edit
 `kontrakt-dostepnosci.md` Zasada 6 ("dowód, nie deklaracja"): every other oversell test in this repo
 (`tests/Unit`, `tests/Feature`) is sequential and runs on SQLite — it would still pass with the lock
 discipline in `CartService::convertToOrder()` completely removed, because SQLite has no InnoDB-style
-row locking to defeat. `tests/Concurrency/CartCheckoutRaceTest.php` is the one test in the repo that
-actually proves the locks do something, using two real OS processes (two real InnoDB sessions) against
+row locking to defeat. The three files under `tests/Concurrency/` (`CartCheckoutRaceTest`, `CartLocationChangeRaceTest`,
+`ServiceUnitFirstUnitRaceTest`; seven tests) are the only tests in the repo that
+actually prove the locks do something, using two real OS processes (two real InnoDB sessions) against
 a throwaway `mysql:8.0` container — never `registro-mysql`, the dev database.
 
 **Run it:**
@@ -489,7 +490,7 @@ Provisions a uniquely-named `mysql:8.0` container on `app_registro`, points `php
 --testsuite=Concurrency` at it via explicit `-e DB_*` overrides, and destroys the container
 afterward (`trap cleanup EXIT`, survives a failing run). Excluded from `phpunit.xml`'s
 `defaultTestSuite` (same precedent as `tests/Browser`) — a plain `php artisan test` or a manual
-`--testsuite=Concurrency` without the script skips both tests immediately, with a message pointing
+`--testsuite=Concurrency` without the script skips every test immediately, with a message pointing
 back here, rather than silently passing on SQLite or (worse) resolving to the dev connection.
 
 **Mechanism:** `tests/Concurrency/Support/probe.php` is a standalone bootstrap script (same two
