@@ -4,6 +4,11 @@
     use Illuminate\Support\Facades\Storage;
 
     $image = $item->featured_image ?? $item->before_image ?? null;
+
+    // The short description is plain text, the body is the editor's HTML. Promotions and portfolio items have only the body.
+    $text = filled($item->excerpt ?? null)
+        ? Str::limit($item->excerpt, 120)
+        : \App\Support\Cms\PlainText::fromHtml($item->body ?? null, 120);
 @endphp
 
 <article class="cms-content-card {{ $dark
@@ -25,7 +30,7 @@
         </h3>
 
         <p class="text-sm mb-4 flex-1 {{ $dark ? 'text-white/70' : 'text-gray-600' }}">
-            {{ Str::limit($item->excerpt ?? $item->body ?? '', 120) }}
+            {{ $text }}
         </p>
 
         @if($item->slug ?? false)
