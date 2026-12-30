@@ -101,6 +101,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The Platform's Mail Server
+    |--------------------------------------------------------------------------
+    |
+    | Used for every `email.smtp_*` setting the platform has not stored. Kept
+    | apart from "mailers.smtp", which is overwritten at runtime with the server
+    | in use. Read it through App\Support\Settings\MailServer only.
+    |
+    */
+
+    'platform' => [
+        'smtp_host' => env('MAIL_HOST', 'smtp.mailgun.org'),
+        'smtp_port' => env('MAIL_PORT', 587),
+        'smtp_encryption' => env('MAIL_ENCRYPTION', 'tls'),
+        'smtp_username' => env('MAIL_USERNAME'),
+        'smtp_password' => env('MAIL_PASSWORD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Global "From" Address
     |--------------------------------------------------------------------------
     |

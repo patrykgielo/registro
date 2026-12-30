@@ -7,7 +7,6 @@ namespace App\Filament\Pages;
 use App\Filament\Traits\HasGroupedSettings;
 use App\Filament\Traits\ValidatesLogoUploads;
 use App\Support\Media\LogoUploadStorer;
-use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
 use Filament\Forms\Components\ColorPicker;
@@ -79,23 +78,20 @@ class DesignHub extends Page implements HasForms
     public ?array $data = [];
 
     /**
-     * Only register navigation for tenants with the `design` module.
+     * The link follows access to the page.
      */
     public static function shouldRegisterNavigation(): bool
     {
-        $tenant = TenantFeature::currentTenant();
-
-        return $tenant?->hasModule('design') ?? false;
+        return static::canAccess();
     }
 
     /**
-     * Gate direct URL access — deny if module not active.
+     * The `design` module and an administrator role, as on the other settings pages.
      */
     public static function canAccess(): bool
     {
-        $tenant = TenantFeature::currentTenant();
-
-        return $tenant?->hasModule('design') ?? false;
+        return (TenantFeature::currentTenant()?->hasModule('design') ?? false)
+            && (auth()->user()?->hasAnyRole(['admin', 'super-admin']) ?? false);
     }
 
     /**
@@ -103,10 +99,7 @@ class DesignHub extends Page implements HasForms
      */
     public function mount(): void
     {
-        $settingsManager = app(SettingsManager::class);
-        $allSettings = $settingsManager->allWithDefaults();
-
-        $this->form->fill($allSettings);
+        $this->form->fill($this->groupedSettingsData());
     }
 
     /**
@@ -264,7 +257,7 @@ class DesignHub extends Page implements HasForms
 
                 Placeholder::make('email_info')
                     ->label('')
-                    ->content('Zmiany w branding emailach zobaczysz w kolejnym wysłanym emailu. Konfiguracja serwera SMTP → System Settings → Email.')
+                    ->content('Zmiany w branding emailach zobaczysz w kolejnym wysłanym emailu.')
                     ->columnSpanFull(),
 
                 \Filament\Schemas\Components\Actions::make([

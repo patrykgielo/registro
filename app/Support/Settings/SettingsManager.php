@@ -13,6 +13,7 @@ use App\Services\Payment\Przelewy24Service;
 use App\Support\Storefront\ContactBarColours;
 use App\Support\TenantFeature;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -125,10 +126,38 @@ class SettingsManager
             ['value' => $jsonValue]
         );
 
-        // Clear cache for this setting
-        $this->clearCache($group, $key);
+        $this->clearCacheAfterWrite($group, $key);
 
         return true;
+    }
+
+    /** Remove the current company's own value, so that it follows the platform's again. */
+    public function resetToPlatform(string $path): void
+    {
+        [$group, $key] = $this->parsePath($path);
+        $tenantId = $this->getCurrentTenantId();
+
+        if ($tenantId === null) {
+            return;
+        }
+
+        Setting::withoutGlobalScope('organization')
+            ->where('organization_id', $tenantId)
+            ->group($group)
+            ->key($key)
+            ->delete();
+
+        $this->clearCacheAfterWrite($group, $key);
+    }
+
+    /** Again after the commit: until then another request can still read, and cache, the old row. */
+    private function clearCacheAfterWrite(string $group, string $key): void
+    {
+        $this->clearCache($group, $key);
+
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->clearCache($group, $key));
+        }
     }
 
     /**
@@ -312,7 +341,7 @@ class SettingsManager
             $groupKey = $setting->group.'.'.$setting->key;
 
             // Tenant setting overrides global
-            if ($setting->organization_id !== null || ! isset($grouped[$setting->group][$setting->key])) {
+            if ($setting->organization_id !== null || ! array_key_exists($setting->key, $grouped[$setting->group] ?? [])) {
                 $grouped[$setting->group][$setting->key] = $value;
             }
         }
@@ -390,7 +419,7 @@ class SettingsManager
                 $value = $this->unwrapValue($setting->value);
 
                 // Tenant setting overrides global
-                if ($setting->organization_id !== null || ! isset($result[$setting->key])) {
+                if ($setting->organization_id !== null || ! array_key_exists($setting->key, $result)) {
                     $result[$setting->key] = $value;
                 }
             }

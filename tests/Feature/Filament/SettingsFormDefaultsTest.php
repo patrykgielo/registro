@@ -76,6 +76,9 @@ class SettingsFormDefaultsTest extends TestCase
         // 'both', so that the booking switch is not forced off by the company type.
         $this->org = Organization::factory()->equipmentRental()->create(['booking_type' => 'both']);
         $this->org->enableModule('design');
+        // Only the settings of visible tabs are filled and saved.
+        $this->org->enableModule('bookings');
+        $this->org->enableModule('communication');
 
         $this->admin = User::factory()->create();
         $this->admin->assignRole('admin');

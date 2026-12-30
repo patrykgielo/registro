@@ -58,6 +58,21 @@ class MySettings extends Page implements HasForms
 4. **Cache:** `Cache::forget("settings:{$group}")` - czyści cache grupy
 5. **Notyfikacja:** Success/error z labela grupy
 
+### CRITICAL: formularz ustawień wypełniaj tylko przez `groupedSettingsData()`
+
+Cały stan Livewire trafia do przeglądarki, także pola ukryte, a `allWithDefaults()` zawiera też wiersze platformy
+z każdej grupy. Dlatego:
+
+- `getSettingsGroups()` zwraca tylko grupy, które użytkownik widzi. Z tej listy bierze się wypełnienie i zgoda na zapis.
+- Ukrytej zakładki nie buduj wcale (`visibleTabs()`); `->visible()` zostawia nazwy jej pól w stanie.
+- Każda publiczna metoda strony jest wywoływalna z przeglądarki. Akcja ukrytej zakładki musi sama sprawdzić `isTabVisible()`.
+- Sekret nie wraca do pola: puste pole, podpowiedź „zapisane”, puste przy zapisie = bez zmian (`beforeSettingsSaved()`).
+  Zmiana adresu, pod który sekret jest wysyłany, wymaga wpisania go ponownie. Serwer i login poczty czyta tylko `MailServer`.
+- Odziedziczonej wartości platformy nie zapisuj firmie jako jej własnej, jeśli platforma może ją zmienić (`resetToPlatform()`).
+- Pole bez reguły w `getSettingsGroups()` nie zostanie wypełnione, a zapis wpisze mu pustkę.
+
+Test: `SettingsHiddenGroupsTest`. Opis: `app/docs/features/system-settings.md`.
+
 ### CRITICAL: `->default()` na polu tej strony NIE DZIAŁA — default dopisz w `SettingsManager`
 
 `mount()` wypełnia formularz tablicą, więc Filament nie czyta `->default()` (robi to tylko przy
@@ -66,7 +81,7 @@ zakładki utrwala WSZYSTKIE jej pola, więc puste pole staje się złą wartośc
 
 **Reguła:** ustawienie, którego brak wiersza nie znaczy „wyłączone/puste", dostaje wpis w
 `SettingsManager::DEFAULTS`. Czytelnicy biorą default z tej stałej, a `SystemSettings` i `DesignHub`
-wypełniają formularz przez `allWithDefaults()`. Nie dodawaj `->default()` ani `afterStateHydrated`
+wypełniają formularz przez `groupedSettingsData()`, które ją uwzględnia. Nie dodawaj `->default()` ani `afterStateHydrated`
 dla takiego klucza. Gdy zapisana pustka też ma znaczyć default: `BLANK_MEANS_DEFAULT`.
 `SettingsFormDefaultsTest` wymaga, żeby każdy klucz z `DEFAULTS` miał sprawdzone pole.
 
