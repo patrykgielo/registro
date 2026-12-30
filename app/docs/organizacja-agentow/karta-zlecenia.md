@@ -36,6 +36,10 @@ Kartę wypełnia koordynator (sesja, która zleca pracę). Wykonawca odpowiada
 - **Decyzje właściciela** cytuj z datą. Wykonawca nie ma jak zapytać.
 - **Zakaz nie może odbierać dowodu.** Jeśli zabraniasz wykonawcy jakiegoś narzędzia, daj mu inny
   sposób policzenia tego, co ma posprzątać, albo policz to sam.
+- **Polecenia w WSL tylko z pliku skryptu.** W punkcie 8 podaj ścieżki dosłownie i każ
+  uruchamiać polecenia z pliku (`set -u` na początku). Zmienna `$` wpisana w polecenie
+  przekazane przez `wsl.exe -- bash -c` dociera pusta i polecenie wykonuje się w innym katalogu,
+  niż miało. Zdarzyło się to dwóm recenzentom tego samego dnia.
 - **Zlecenie bez punktu 6 nie jest gotowe.** Jeśli nie umiesz napisać kryteriów, zadanie wymaga
   jeszcze rozpoznania, a nie wykonawcy.
 

@@ -95,6 +95,12 @@ PY
 
 ONE=(--transcripts "$T" --exclude-session bbbbbbbb)
 
+# every read-only review role counts as review, the current ones and the retired ones
+for role in code-reviewer ui-quality-reviewer agent-security-audit-specialist devops-engineer frontend-quality-auditor; do
+    got="$(METRICS_DIR="$METRICS" ROLE="$role" python3 -c 'import os, sys; sys.path.insert(0, os.environ["METRICS_DIR"]); import sessions; print(sessions.subagent_category(os.environ["ROLE"], "", ""))' 2>&1)"
+    assert_eq "review" "$got" "category of $role"
+done
+
 out="$(python3 "$METRICS/agent_time.py" "${ONE[@]}" --until 2026-01-11 2>/dev/null)" || fail "agent_time.py failed"
 assert_contains "$out" "subagent runs: 2 busy sum h: 1.2" "subagent runs and busy time"
 assert_contains "$out" "implementation   n=  1 busy=   0.9h  75.0%" "implementation share"

@@ -88,13 +88,11 @@ Nie wstawiaj tam **identyfikatorów ani linków do ClickUpa** — to tracker wew
 
 ---
 
-## Kiedy Workflow / Agent Team / `/ship` / `/implement`
+## Którą drogą: `/implement`, strumienie równoległe, Workflow
 
-- **Mały fix, jeden-kilka plików** (typo, drobna poprawka, jeden bug) → `/ship` — builder → bounded retry (max 3 cykle) → code-reviewer, bez pełnego 7-gate procesu.
-- **Nowy feature / zmiana architektury / 5+ plików** → `/implement` — pełny gated proces, dokumentacja obowiązkowa (Stop hook i tak to wymusi).
-- **Duże, wieloobszarowe zadanie** (audyt bezpieczeństwa całego API, redesign wielu ekranów) → Agent Team, max 3 teammates — patrz `docs/guides/agent-teams.md`.
-- **Dziesiątki niezależnych, równoległych sprawdzeń** (audyt N endpointów, deep research, przegląd wielu plików tym samym wzorcem) → Workflow tool.
-- Nie odpalaj Workflow ani Agent Team na drobną poprawkę — to overkill i marnowanie tokenów na coś, co `/ship` załatwia w minutę.
+- **Każda zmiana kodu** → `/implement` — pełny proces niezależnie od rozmiaru: zakres i ryzyko, testy, przeglądy (kod, bezpieczeństwo, UI), jedna runda poprawek, przeglądarka, dokumentacja, lekcje. Krótszej ścieżki nie ma: rozmiar diffa to nie rozmiar skutku.
+- **Dwie niezależne zmiany naraz** → osobny katalog i gałąź na każdą, jeden piszący na katalog — `app/docs/guides/praca-w-kilku-katalogach.md`; wzory zleceń i raportów: `app/docs/organizacja-agentow/`.
+- **Dziesiątki niezależnych, równoległych sprawdzeń** (audyt N endpointów, przegląd wielu plików tym samym wzorcem) → Workflow tool. Nie odpalaj go na pojedynczą zmianę.
 
 ## Quick Commands
 

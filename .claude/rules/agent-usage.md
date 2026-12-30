@@ -14,9 +14,8 @@ diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 p
 | Testy, PHPUnit, TDD | `test-engineer` |
 | Skrypty, Docker, nginx, certy, CI, serwer | `registro-devops-engineer` (pisze) |
 | Review infrastruktury | `devops-engineer` (read-only) |
-| Security, OWASP | `agent-security-audit-specialist` |
 | Web research, docs | `web-research-specialist` |
-| Code review (po implementacji) | `code-reviewer` (OBOWIĄZKOWY) |
+| Przegląd kodu i bezpieczeństwa (po implementacji, oba OBOWIĄZKOWE); pytania o security | `code-reviewer`, `agent-security-audit-specialist` |
 | ClickUp | `clickup-task-manager` |
 | Przegląd UI po zmianie widoków | `ui-quality-reviewer` (read-only) |
 
@@ -34,7 +33,6 @@ diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 p
 | Bug fix | `Explore` (root cause) → fix |
 | Frontend nowy | `web-research-specialist` → `frontend-ui-architect` |
 | Frontend modyfikacja | `Explore` → `frontend-ui-architect` |
-| Security | `agent-security-audit-specialist` |
 
 ## Weryfikacja NIE dotyka dev-bazy
 

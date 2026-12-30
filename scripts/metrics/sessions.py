@@ -42,6 +42,8 @@ AUTO = (
 )
 REVIEW = {
     "code-reviewer", "devops-engineer", "agent-security-audit-specialist",
+    "ui-quality-reviewer",
+    # retired 2026-12-30; kept so that older sessions are still categorised
     "frontend-quality-auditor", "design-system-guardian",
 }
 RESEARCH = {

@@ -9,7 +9,7 @@ Budżet **12 000 znaków łącznie**, mierzy `cc-doctor`. Ponad nim reguły konk
 niżej są stosowane rzadziej, **bez żadnego sygnału**. Nowa reguła zawsze-ładowana = wytnij tyle
 samo gdzie indziej albo zawęź `paths`.
 
-## TIER 2 — ładowane automatycznie po `paths` (28 plików, `ls .claude/rules/` dla pełnej listy)
+## TIER 2 — ładowane automatycznie po `paths` (28 plików)
 
 Format: `plik.md → paths`. Szukaj po pliku, który edytujesz — to jest trigger.
 
@@ -29,7 +29,7 @@ Format: `plik.md → paths`. Szukaj po pliku, który edytujesz — to jest trigg
 - `rental-availability.md` → `RentalAvailabilityService.php`, `RentalExtensionService.php`, `app/Services/Cart/**`, `Service.php`, `OrderItem.php` — **oversell**: jedno wejście, 9 wywołań, lock + `forUpdate`, filtr w outer WHERE
 - `services.md` → `app/Services/**`
 - `controllers.md` → `app/Http/Controllers/**`
-- `frontend-quality.md`, `animations.md`, `blade-components.md`, `dark-theme.md` → `resources/**`
+- `frontend-quality.md`, `animations.md`, `dark-theme.md` → `resources/**`; `blade-components.md` → `resources/views/{components,livewire}/**`
 - `middleware.md` → `app/Http/Middleware/**`
 - `api-endpoints.md` → `routes/api.php`
 - `events-listeners.md` → `app/Events/**`
