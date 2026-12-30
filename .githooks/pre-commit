@@ -7,8 +7,23 @@ STAGED_MIGRATIONS=$(git diff --cached --name-only --diff-filter=AM | grep '^data
 
 [ -z "$STAGED_MIGRATIONS" ] && exit 0
 
-echo "Checking migration rollback safety..."
-if ! docker compose exec -T app php artisan migrations:check-rollback; then
+# The check reads the migration files the container sees, so it must be a
+# container that mounts the directory this commit is made in.
+TOP="$(git rev-parse --show-toplevel)"
+# shellcheck source=../.claude/hooks/lib/worktree-stack.sh
+source "$(dirname "$0")/../.claude/hooks/lib/worktree-stack.sh"
+if ! registro_container_for "$TOP"; then
+    echo "Commit refused: a migration is staged and it cannot be checked for $TOP ($REGISTRO_CONTAINER_WHY)."
+    if [ "$REGISTRO_DOCKER_DOWN" -eq 1 ]; then
+        echo "Start Docker, then commit again."
+    else
+        echo "Start one with: $(registro_stack_command "$TOP" "$(dirname "$0")/..")"
+    fi
+    exit 1
+fi
+
+echo "Checking migration rollback safety in container '$REGISTRO_CONTAINER'..."
+if ! docker exec -w /var/www "$REGISTRO_CONTAINER" php artisan migrations:check-rollback; then
     echo ""
     echo "Fix the violations above before committing."
     echo "Every down() needs rollback logic or: throw new \\RuntimeException('Irreversible migration');"

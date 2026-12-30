@@ -5,10 +5,20 @@ BRANCH_SWITCH="$3"
 
 [ "$BRANCH_SWITCH" != "1" ] && exit 0  # Only on branch switches
 
+# A linked worktree has its own branch but shares the developers' database:
+# migrating from it would put that branch's schema under the main checkout.
+linked_worktree() {
+    [ "$(cd "$(git rev-parse --git-dir)" && pwd -P)" != "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ]
+}
+
 CHANGED=$(git diff --name-only "$PREV_HEAD" "$NEW_HEAD" 2>/dev/null)
 
 if echo "$CHANGED" | grep -qE '^database/migrations/.*\.php$'; then
     echo ""
+    if linked_worktree; then
+        echo "Migrations differ between branches. NOT migrating: this is a linked worktree, and the database belongs to the main checkout."
+        exit 0
+    fi
     echo "Migrations differ between branches. Running php artisan migrate..."
     if docker compose exec -T app php artisan migrate; then
         echo "Migrations complete."

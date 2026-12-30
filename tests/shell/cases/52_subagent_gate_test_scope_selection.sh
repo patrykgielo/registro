@@ -36,8 +36,11 @@ new_repo "$R" develop
 
 fake_exe docker <<'EOS'
 case "$1" in
-    inspect) printf '%s' "${FAKE_MOUNT:-}" ;;
-    compose)
+    inspect)
+        # No worktree stack exists here; only the main app container answers.
+        case "$2" in gatewt-*) exit 1 ;; esac
+        [ -z "${FAKE_MOUNT:-}" ] || printf 'true|%s|' "$FAKE_MOUNT" ;;
+    exec)
         case "$*" in
             # `exec sleep`: the sleeper must BE this process, or `timeout` kills the
             # shell and an orphaned sleep keeps the capture pipe open until it ends.

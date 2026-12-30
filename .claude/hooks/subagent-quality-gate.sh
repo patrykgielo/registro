@@ -4,14 +4,26 @@
 # Exit 0 = OK, Exit 2 = block (agent must fix issues)
 #
 # Runs inside WSL even when Claude Code runs from Windows (lib/wsl-forward.sh):
-# `docker` does not exist on the Windows side. It inspects the WSL tree that was
-# actually changed (lib/tree.sh), not the Windows mirror clone.
+# `docker` does not exist on the Windows side.
 #
-# The Docker `app` container bind-mounts ONE tree at /var/www. Pint and the
-# tests inside it run against THAT tree's files. A change made in any other
-# worktree is invisible to them, so running the gate there would "pass" without
-# having looked at the change -- exactly the success this project refuses to
-# report. In that case the gate says SKIPPED, loudly, instead.
+# WHICH directory: the one the stopping agent wrote to, read from its own
+# transcript (lib/agent_tree.py). Several subagents of one session work in
+# several git worktrees at once; "the newest change anywhere" hands one agent
+# another agent's code. That rule remains only as the fallback for a transcript
+# that does not say, and the gate then says it is falling back.
+#
+# HOW SURE: only an Edit/Write call of the agent into a tree is strong evidence.
+# Everything else (a shell command, a mention, the fallback) is indirect: its
+# failures still block, but the agent is told not to repair files it did not
+# write. A block is exit 2, where Claude Code reads stderr only; the
+# systemMessage carries the same on every other outcome.
+#
+# WHERE: a running container whose /var/www IS that directory (its worktree
+# stack, scripts/local/worktree-stack.sh, or the main stack's app container).
+# Pint and tests in any other container would check different files and "pass"
+# without having looked at the change -- exactly the success this project
+# refuses to report. With no such container the gate says SKIPPED, loudly,
+# and prints the command that starts one.
 
 set -euo pipefail
 
@@ -21,6 +33,8 @@ source "$_HOOKS/lib/wsl-forward.sh"
 registro_wsl_forward "${BASH_SOURCE[0]}" "$@"
 # shellcheck source=lib/tree.sh
 source "$_HOOKS/lib/tree.sh"
+# shellcheck source=lib/worktree-stack.sh
+source "$_HOOKS/lib/worktree-stack.sh"
 
 hook_read_input
 
@@ -73,10 +87,19 @@ esac
 # Override per run: REGISTRO_TESTS=full | fast (anything else is ignored, loudly).
 SLOW_TRIGGERS_RE='^(app/Filament/|app/Models/|app/Policies/|app/Providers/Filament/|app/Support/Catalog/|app/Actions/(Catalog|Inventory|Onboarding)/|resources/views/(components/ios|filament)/|database/(migrations|factories)/|tests/Feature/(Filament|Catalog)/)'
 
+# A hook's stdout is ONE JSON object, so everything the user must see is
+# collected and printed once, by finish().
+NOTES=()
+BLOCKED=0
+
+# note TEXT -- for the user (systemMessage) and for stderr.
+note() {
+    NOTES+=("$1")
+    echo "subagent-quality-gate: $1" >&2
+}
+
 skipped() {
-    printf '{"systemMessage":"subagent-quality-gate: SKIPPED -- %s. Pint and tests did NOT run for this change."}\n' "$(hook_json_escape "$1")"
-    echo "subagent-quality-gate: SKIPPED -- $1" >&2
-    exit 0
+    note "SKIPPED -- $1. Pint and tests did NOT run for this change."
 }
 
 # not_verified MESSAGE -- the check could not reach a verdict. Same exit as
@@ -86,9 +109,17 @@ skipped() {
 # anyway (stop_hook_active), and blocking would only buy another full run. What
 # matters is that it can never read as a pass.
 not_verified() {
-    local msg="NOT VERIFIED -- $1. This is NOT a pass: the change was not checked."
-    printf '{"systemMessage":"subagent-quality-gate: %s"}\n' "$(hook_json_escape "$msg")"
-    echo "subagent-quality-gate: $msg" >&2
+    note "NOT VERIFIED -- $1. This is NOT a pass: the change was not checked."
+}
+
+finish() {
+    local text="" n
+    [ "$BLOCKED" -eq 0 ] || exit 2
+    for n in ${NOTES[@]+"${NOTES[@]}"}; do
+        text="${text:+$text
+}subagent-quality-gate: $n"
+    done
+    [ -z "$text" ] || printf '{"systemMessage":"%s"}\n' "$(hook_json_escape "$text")"
     exit 0
 }
 
@@ -111,46 +142,170 @@ run_limited() {
     fi
 }
 
-# Check if there are any changed PHP files (no point running Pint/tests if no PHP changes)
-if ! registro_active_tree; then
-    if [ -z "$(registro_candidate_trees)" ]; then
-        skipped "no git work tree found to inspect (REGISTRO_WSL_TREE=${REGISTRO_WSL_TREE:-unset})"
-    fi
+# --- Which directory -----------------------------------------------------------
+# every_tree -- all worktrees of the repository, native sessions included.
+every_tree() {
+    local from="${CLAUDE_PROJECT_DIR:-.}"
+    [ "${REGISTRO_HOOK_ORIGIN:-}" = windows ] && from="$REGISTRO_WSL_TREE"
+    registro_git "$from" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p'
+}
+
+# attribution_input -- lib/agent_tree.py's stdin; also fills CHANGED_TREES.
+CHANGED_TREES=()
+ALL_TREES=()
+attribution_input=""
+while IFS= read -r tree; do
+    [ -n "$tree" ] && [ -d "$tree" ] || continue
+    ALL_TREES+=("$tree")
+    attribution_input+="T	$tree
+"
+    changes="$(registro_tree_changes "$tree")" || changes=""
+    [ -n "$changes" ] || continue
+    CHANGED_TREES+=("$tree")
+    while IFS= read -r f; do
+        attribution_input+="C	$tree	$f
+"
+    done <<<"$changes"
+done < <(every_tree)
+
+if [ "${#ALL_TREES[@]}" -eq 0 ]; then
+    skipped "no git work tree found to inspect (REGISTRO_WSL_TREE=${REGISTRO_WSL_TREE:-unset})"
+    finish
+fi
+if [ "${#CHANGED_TREES[@]}" -eq 0 ]; then
     echo "No changes in any tree — skipping quality gate." >&2
     exit 0
 fi
-CHANGED_PHP=$(echo "$REGISTRO_ACTIVE_CHANGES" | grep -c '\.php$' || true)
 
-if [ "$CHANGED_PHP" -eq 0 ]; then
-    echo "No PHP files changed in $REGISTRO_ACTIVE_TREE — skipping quality gate." >&2
-    exit 0
+# attribute -- sets METHOD, TARGETS and EVIDENCE (one per target) from the
+# agent's transcript; non-zero with FALLBACK_WHY when the transcript cannot say.
+METHOD=""
+TARGETS=()
+EVIDENCE=()
+FALLBACK_WHY=""
+attribute() {
+    local AGENT_TRANSCRIPT="" out evidence tree
+    hook_parse AGENT_TRANSCRIPT:agent_transcript_path || {
+        FALLBACK_WHY="the hook input could not be parsed"
+        return 1
+    }
+    [ -n "$AGENT_TRANSCRIPT" ] || {
+        FALLBACK_WHY="the hook input names no agent transcript"
+        return 1
+    }
+    case "$AGENT_TRANSCRIPT" in \~/*) AGENT_TRANSCRIPT="$HOME/${AGENT_TRANSCRIPT#\~/}" ;; esac
+    hook_to_wsl_path "$AGENT_TRANSCRIPT"
+    out="$(printf '%s' "$attribution_input" | "$HOOK_PYTHON" -X utf8 "$_HOOKS/lib/agent_tree.py" "$HOOK_WSL_PATH")" || {
+        FALLBACK_WHY="the agent's transcript could not be read ($HOOK_WSL_PATH)"
+        return 1
+    }
+    METHOD="${out%%$'\n'*}"
+    while IFS=$'\t' read -r evidence tree; do
+        [ -n "$tree" ] || continue
+        EVIDENCE+=("$evidence")
+        TARGETS+=("$tree")
+    done <<<"${out#"$METHOD"}"
+    if [ "$METHOD" = none ]; then
+        FALLBACK_WHY="the agent's transcript names no working tree"
+        return 1
+    fi
+    [ "${#TARGETS[@]}" -gt 0 ] || {
+        FALLBACK_WHY="the transcript gave no directory"
+        return 1
+    }
+}
+
+if attribute; then
+    if [ "$METHOD" = clean ]; then
+        others=""
+        for tree in "${CHANGED_TREES[@]}"; do others="${others:+$others, }$tree"; done
+        skipped "the agent's transcript points at $(printf '%s, ' "${TARGETS[@]}" | sed 's/, $//'), which has no uncommitted change. Changes elsewhere are not attributed to this agent and were not checked: $others"
+        finish
+    fi
+else
+    # The behaviour from before the transcript was read: the newest change.
+    if ! registro_active_tree; then
+        skipped "$FALLBACK_WHY, and the session's own directory has no change. Changed elsewhere: $(printf '%s, ' "${CHANGED_TREES[@]}" | sed 's/, $//')"
+        finish
+    fi
+    TARGETS=("$REGISTRO_ACTIVE_TREE")
+    EVIDENCE=(fallback)
 fi
 
-TREE="$REGISTRO_ACTIVE_TREE"
-command -v docker >/dev/null 2>&1 || skipped "docker is not available in this environment"
-command -v timeout >/dev/null 2>&1 || skipped "timeout (coreutils) is not available, so the gate cannot bound the test run"
+# why_of EVIDENCE -- the reason a directory was chosen, in words.
+why_of() {
+    case "$1" in
+        wrote) echo "the agent wrote there" ;;
+        shell) echo "a file that a command of the agent names was modified while that command ran" ;;
+        named) echo "the agent's commands name it; nothing shows that it wrote there" ;;
+        cwd) echo "it is the working directory in the agent's transcript" ;;
+        fallback) echo "FALLBACK to the newest changes, because $FALLBACK_WHY" ;;
+        *) echo "unknown evidence '$1'" ;;
+    esac
+}
 
-MOUNT="$(docker inspect "$REGISTRO_APP_CONTAINER" --format '{{range .Mounts}}{{if eq .Destination "/var/www"}}{{.Source}}{{end}}{{end}}' 2>/dev/null || true)"
-[ -n "$MOUNT" ] || skipped "container '$REGISTRO_APP_CONTAINER' is not running or has no /var/www mount"
+# blocked -- this directory fails the gate. On indirect evidence the agent must
+# not go and repair somebody else's half-written work.
+blocked() {
+    BLOCKED=1
+    [ "$WEAK" -eq 1 ] || return 0
+    echo "NOTE: $TREE was chosen on INDIRECT evidence ($WHY), not because you are known to have written there." >&2
+    echo "Do not edit files you did not write. If these failures are not from your work, say so in your report and stop." >&2
+}
 
-if [ "$(cd "$TREE" && pwd -P)" != "$(cd "$MOUNT" 2>/dev/null && pwd -P)" ]; then
-    skipped "the changes are in $TREE but container '$REGISTRO_APP_CONTAINER' mounts $MOUNT, so Pint/tests inside it would check different files"
+# gate_tree TREE EVIDENCE -- Pint and tests for one directory. Sets BLOCKED or a
+# note; never exits, so a second directory still gets its check.
+gate_tree() {
+TREE="$1"
+local changes changed_php cached
+WHY="$(why_of "$2")"
+WEAK=0
+if [ "$2" != wrote ]; then
+    WEAK=1
+    note "$TREE was chosen on INDIRECT evidence -- $WHY"
+fi
+changes="$(registro_tree_changes "$TREE")"
+changed_php=$(printf '%s\n' "$changes" | grep -c '\.php$' || true)
+if [ "$changed_php" -eq 0 ]; then
+    note "skipped: no uncommitted PHP in $TREE -- Pint and tests did not run there."
+    return 0
+fi
+# A cached configuration outranks the container's environment AND .env.testing:
+# a test run would use whatever database it was built with.
+cached="$TREE/bootstrap/cache/config.php"
+if [ -e "$cached" ]; then
+    skipped "$TREE has a cached configuration (bootstrap/cache/config.php), which overrides the test environment, so a test run could write to a real database. Remove it: rm $(printf '%q' "$cached")"
+    return 0
+fi
+if ! registro_container_for "$TREE"; then
+    if [ "$REGISTRO_DOCKER_DOWN" -eq 1 ]; then
+        skipped "the changes are in $TREE and $REGISTRO_CONTAINER_WHY. Start Docker"
+    else
+        skipped "the changes are in $TREE and no running container mounts it ($REGISTRO_CONTAINER_WHY), so Pint/tests elsewhere would check different files. Start one with: $(registro_stack_command "$TREE" "$_HOOKS/../..")"
+    fi
+    return 0
+fi
+if [ $((GATE_BUDGET_S - SECONDS)) -lt 1 ]; then
+    not_verified "the ${GATE_BUDGET_S} s budget was used up before $TREE, so it was not checked"
+    return 0
 fi
 
-echo "Quality gate on $TREE" >&2
+echo "Quality gate on $TREE in container '$REGISTRO_CONTAINER' -- $WHY" >&2
 
 # Run Pint check
 echo "Running Pint style check..." >&2
-run_limited "$((GATE_BUDGET_S - SECONDS))" docker compose exec -T app ./vendor/bin/pint --test
+run_limited "$((GATE_BUDGET_S - SECONDS))" docker exec -w /var/www "$REGISTRO_CONTAINER" ./vendor/bin/pint --test
 if [ "$LIMITED_TIMED_OUT" -eq 1 ]; then
-    not_verified "Pint did not finish within the ${GATE_BUDGET_S} s budget and was killed"
+    not_verified "Pint did not finish within the ${GATE_BUDGET_S} s budget and was killed ($TREE)"
+    return 0
 fi
 if [ "$LIMITED_RC" -ne 0 ]; then
-    echo "BLOCKED: Pint style check failed." >&2
+    echo "BLOCKED: Pint style check failed in $TREE." >&2
     echo "$LIMITED_OUT" | tail -20 >&2
     echo "" >&2
     echo "Fix style issues before completing." >&2
-    exit 2
+    blocked
+    return 0
 fi
 
 echo "Pint: OK" >&2
@@ -158,7 +313,7 @@ echo "Pint: OK" >&2
 # Pick the test scope (see SLOW_TRIGGERS_RE at the top), and say which and why.
 TEST_ARGS=(--parallel --exclude-group=slow)
 SCOPE="fast (excluding group 'slow')"
-SLOW_HIT="$(printf '%s\n' "${REGISTRO_ACTIVE_SCOPE_CHANGES:-$REGISTRO_ACTIVE_CHANGES}" | grep -E "$SLOW_TRIGGERS_RE" | head -3 | paste -sd, - || true)"
+SLOW_HIT="$(registro_tree_scope_changes "$TREE" | grep -E "$SLOW_TRIGGERS_RE" | head -3 | paste -sd, - || true)"
 if [ -n "$SLOW_HIT" ]; then
     TEST_ARGS=(--parallel)
     SCOPE="full (including group 'slow')"
@@ -187,16 +342,18 @@ esac
 echo "Running PHPUnit tests: $SCOPE -- $SCOPE_WHY" >&2
 TEST_LIMIT=$((GATE_BUDGET_S - SECONDS))
 if [ "$TEST_LIMIT" -lt 1 ]; then
-    not_verified "Pint used up the whole ${GATE_BUDGET_S} s budget, so the tests were not started"
+    not_verified "Pint used up the whole ${GATE_BUDGET_S} s budget, so the tests of $TREE were not started"
+    return 0
 fi
-run_limited "$TEST_LIMIT" docker compose exec -T app php artisan test "${TEST_ARGS[@]}"
+run_limited "$TEST_LIMIT" docker exec -w /var/www "$REGISTRO_CONTAINER" php artisan test "${TEST_ARGS[@]}"
 TEST_RC="$LIMITED_RC"
 TEST_RESULT="$LIMITED_OUT"
 if [ "$LIMITED_TIMED_OUT" -eq 1 ]; then
     # Killing the docker client does not stop the process it started inside the
     # container, so the suite may still be running there.
     printf '%s\n' "$TEST_RESULT" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | tail -5 >&2
-    not_verified "tests exceeded ${TEST_LIMIT} s (scope: ${SCOPE}) and were killed; the result is unknown, and the run may still be going inside the container"
+    not_verified "tests exceeded ${TEST_LIMIT} s on $TREE (scope: ${SCOPE}) and were killed; the result is unknown, and the run may still be going inside the container"
+    return 0
 fi
 
 # "Tests passed" needs POSITIVE evidence the suite ran to completion: the summary
@@ -207,9 +364,10 @@ CLEAN=$(printf '%s\n' "$TEST_RESULT" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g')
 SUMMARY=$(printf '%s\n' "$CLEAN" | grep -E '^[[:space:]]*Tests:[[:space:]]+[0-9]+' | tail -1 || true)
 
 if [ -z "$SUMMARY" ]; then
-    echo "BLOCKED: the test suite did not report a result (exit $TEST_RC, no 'Tests: N ...' summary) -- it crashed or never started. NOT counted as a pass." >&2
+    echo "BLOCKED: the test suite of $TREE did not report a result (exit $TEST_RC, no 'Tests: N ...' summary) -- it crashed or never started. NOT counted as a pass." >&2
     printf '%s\n' "$CLEAN" | tail -20 >&2
-    exit 2
+    blocked
+    return 0
 fi
 
 if [ "$TEST_RC" -ne 0 ]; then
@@ -218,18 +376,37 @@ if [ "$TEST_RC" -ne 0 ]; then
     # tests passed. Every failure blocks.
     FAILING=$(printf '%s\n' "$CLEAN" | grep -E '(^|[[:space:]])(FAILED|⨯)[[:space:]]' || true)
     if [ -z "$FAILING" ]; then
-        echo "BLOCKED: the suite exited $TEST_RC but no failing test was identified ('$SUMMARY'). NOT counted as a pass." >&2
+        echo "BLOCKED: the suite of $TREE exited $TEST_RC but no failing test was identified ('$SUMMARY'). NOT counted as a pass." >&2
         printf '%s\n' "$CLEAN" | tail -20 >&2
-        exit 2
+        blocked
+        return 0
     fi
-    echo "BLOCKED: New test failures detected ($SUMMARY)." >&2
+    echo "BLOCKED: New test failures detected in $TREE ($SUMMARY)." >&2
     printf '%s\n' "$FAILING" >&2
     echo "" >&2
     echo "Fix new test failures before completing." >&2
-    exit 2
+    blocked
+    return 0
 else
     # Name the scope: a pass of the fast scope is not a pass of the group it left out.
     echo "Tests: OK, $SCOPE ($SUMMARY)" >&2
 fi
 echo "Quality gate passed." >&2
-exit 0
+if registro_lock_differs "$TREE" "$REGISTRO_CONTAINER_VENDOR"; then
+    note "PASSED WITH A RESERVATION for $TREE -- its composer.lock differs from the one vendor/ in '$REGISTRO_CONTAINER' was installed from, so the tests ran against other packages"
+fi
+}
+
+command -v docker >/dev/null 2>&1 || {
+    skipped "docker is not available in this environment"
+    finish
+}
+command -v timeout >/dev/null 2>&1 || {
+    skipped "timeout (coreutils) is not available, so the gate cannot bound the test run"
+    finish
+}
+
+for i in "${!TARGETS[@]}"; do
+    gate_tree "${TARGETS[$i]}" "${EVIDENCE[$i]}"
+done
+finish

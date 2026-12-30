@@ -2,19 +2,33 @@
 # Auto-runs migrations if migration files changed after merge
 CHANGED=$(git diff --name-only ORIG_HEAD HEAD 2>/dev/null)
 
+# A linked worktree has its own branch but shares the developers' database:
+# migrating from it would put that branch's schema under the main checkout.
+linked_worktree() {
+    [ "$(cd "$(git rev-parse --git-dir)" && pwd -P)" != "$(cd "$(git rev-parse --git-common-dir)" && pwd -P)" ]
+}
+
 if echo "$CHANGED" | grep -qE '^database/migrations/.*\.php$'; then
     echo ""
-    echo "New migrations detected. Running php artisan migrate..."
-    if docker compose exec -T app php artisan migrate; then
-        echo "Migrations complete."
+    if linked_worktree; then
+        echo "New migrations detected. NOT migrating: this is a linked worktree, and the database belongs to the main checkout."
     else
-        echo "Migration failed! Run manually: docker compose exec app php artisan migrate"
-        exit 1
+        echo "New migrations detected. Running php artisan migrate..."
+        if docker compose exec -T app php artisan migrate; then
+            echo "Migrations complete."
+        else
+            echo "Migration failed! Run manually: docker compose exec app php artisan migrate"
+            exit 1
+        fi
     fi
 fi
 
 if echo "$CHANGED" | grep -q '^composer\.lock$'; then
-    echo "composer.lock changed. Run: docker compose exec app composer install"
+    if linked_worktree; then
+        echo "composer.lock changed in this linked worktree; the main stack does not see it. See app/docs/guides/praca-w-kilku-katalogach.md (\"Inny composer.lock\")."
+    else
+        echo "composer.lock changed. Run: docker compose exec app composer install"
+    fi
 fi
 
 # --- OPTIONAL / BEST-EFFORT: architecture docs portal rebuild ---
