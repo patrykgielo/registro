@@ -198,76 +198,24 @@ sprzętu, jak i wizyty płaconej u lady — stąd default bezwarunkowy, nie gate
   istniejąca — od najbliższego wdrożenia oferuje `offline` w `availableSettlementMethods()`.**
   To obejmuje UAT-owy tenant `budowlana`: nic nie trzeba tam ręcznie włączać, dostaje płatność przy
   odbiorze automatycznie razem z tym mergem. Tenant może ją nadal wyłączyć w panelu
-  (`SystemSettings.php` → zakładka Checkout) — **ale panel NIE dziedziczy tego defaultu
-  automatycznie.** `SystemSettings::mount()` woła `SettingsManager::all()`, które zwraca wyłącznie
-  wiersze fizycznie obecne w tabeli `settings` — bez żadnych fallbacków. Toggle `checkout.settlement_offline_enabled`
-  ma więc swój WŁASNY `->default(true)` na polu formularza, ręcznie zsynchronizowany z kodowym
-  defaultem powyżej; nic w kodzie nie wymusza tej zgodności automatycznie. Rozjazd (pole
-  `->default(false)` przy kodowym `true`, znaleziony i naprawiony w code review na tej samej gałęzi)
-  jest cichy: admin otwiera dowolną inną sekcję zakładki Checkout, klika Zapisz —
-  `HasGroupedSettings::persistSettingsGroup()` zapisuje WSZYSTKIE klucze grupy, w tym ten — i offline
-  zostaje jawnie wyłączone w bazie, mimo że nikt świadomie tego nie wybrał. Zobacz też
-  `.claude/rules/filament-settings-pages.md`.
-- **`settlement_online_enabled` bez zmian w kodowym defaulcie** (nadal `true`, nadal samo się
-  wyłącza gdy `Przelewy24Service::isConfigured()` jest `false`) — **ale ma DOKŁADNIE TEN SAM,
-  NIENAPRAWIONY tu rozjazd co offline miało przed tą poprawką**, znaleziony przy code review
-  2026-08-22 na `feature/offline-settlement-default`: `->default(true)` na tym Togglu też nic
-  nie robi (patrz niżej), a Toggle własnym wbudowanym `BooleanStateCast(isNullable: false)`
-  koerentuje brak wiersza na `false` — potwierdzone empirycznie: świeży tenant z realnie
-  skonfigurowanym P24, po zapisie zakładki Checkout, dostaje `isOnlineSettlementEnabled() ===
-  false`, mimo bramki gotowej do użycia. **Nie naprawione w tej gałęzi** (poza mandatem tego
-  zadania) — patrz `.claude/rules/filament-settings-pages.md`.
-- **`checkout.offline_reservation_hold_hours` ma ten sam rozjazd, gorszy skutek.** Pole tekstowe
-  (nie Toggle, więc bez `BooleanStateCast`) po zapisie bez własnego wiersza ląduje jako `null` w
-  bazie; `offlineReservationHoldHours()`: `max(1, min(168, (int) null))` = **`1` godzina**
-  zamiast zamierzonych 48h — rezerwacja "zapłać przy odbiorze" wygasa niemal natychmiast.
-  Również nienaprawione tu.
-- **`checkout.pesel_required` NIE ma tego rozjazdu** — `BooleanStateCast` koerentuje brak
-  wiersza na `false`, co przypadkiem zgadza się z kodowym defaultem (`false`) tej flagi. Brak
-  obserwowalnego skutku, nic do naprawy.
+  (`SystemSettings.php` → zakładka Checkout).
 - **Fail-safe w `availableSettlementMethods()` bez zmian w kodzie.**
 
-**Prawdziwy mechanizm (poprawiony po weryfikacji — pierwsza teoria code review była błędna).**
-Filament v4 `Schema::fill($state)` konsultuje `->default()` na polu WYŁĄCZNIE gdy CAŁY formularz
-wypełniany jest dosłownym `null` (świeża strona "Create", bez rekordu) — patrz
-`vendor/filament/schemas/src/Concerns/HasState.php`, `fill()`/`hydrateDefaultState()`.
-`SystemSettings::mount()` zawsze woła `fill($settingsManager->all())` z PRAWDZIWĄ (nie-null)
-tablicą, gdy tenant ma choć jedno ustawienie w JAKIEJKOLWIEK grupie — więc `->default()` na
-polach tej strony **nigdy nie jest konsultowany**, potwierdzone zrzutem `$this->data['checkout']`
-tuż po mount(): `settlement_offline_enabled` wychodziło `false` mimo `->default(true)` już
-ustawionego. Brakujący klucz hydratuje się do `null`; dla `Toggle` ten `null` jest następnie
-BEZWARUNKOWO koerentowany na `false` przez wbudowany `BooleanStateCast(isNullable: false)`
-(`Toggle::getDefaultStateCasts()`) — zanim jakikolwiek hook (w tym `afterStateHydrated`) zdąży go
-zobaczyć. **Poprawka nie jest `->default(true)`** (nie działa) — jest nią `->afterStateHydrated()`
-sprawdzający SUROWE ustawienie wprost (`app(SettingsManager::class)->get(...)` bez defaultu,
-zwraca `null` tylko gdy naprawdę nie ma żadnego wiersza), i dopiero wtedy wymuszający `true`. Tak
-odróżnia się "brak wiersza" od "tenant świadomie wybrał false", co jest nierozróżnialne w
-momencie, gdy `afterStateHydrated` normalnie by odpalił.
+**Default w panelu.** Formularz pokazuje to, czego używa sklep: defaulty obu przełączników i czasu
+blokady (48 h) są w `SettingsManager::DEFAULTS`, a `SystemSettings` wypełnia formularz przez
+`allWithDefaults()`. Zapisane „wyłączone" zostaje wyłączone. Przełącznik płatności online pokazuje
+ustawienie firmy, niezależnie od tego, czy P24 jest skonfigurowane. Szczegóły:
+`system-settings.md` → "Defaults".
 
-**Strażnik:** `tests/Feature/Support/Settings/SettingsManagerOfflineSettlementDefaultTest.php` —
-organizacja bez JAKIEJKOLWIEK konfiguracji checkoutu, na maszynie bez kredek P24, dostaje `['offline']`
-z `availableSettlementMethods()` (oba przypadki: `equipment_rental` i `time_slot`). Asercja celowo idzie
-przez `availableSettlementMethods()` (skutek widoczny dla klienta), a nie przez wiersz w `settings` —
-nie ma tu żadnego wiersza do sprawdzenia, cały fallback jest w `SettingsManager::get()`. W `Feature/`,
-nie `Unit/`, bo dotyka bazy (`RefreshDatabase` + `Organization::factory()`).
+*Historia (2026-08-22 → 2026-12):* po tej fazie zapis zakładki Checkout nadal mógł wyłączyć
+płatność online i skrócić blokadę do 1 h, a obejście dla offline (`afterStateHydrated`) zawodziło,
+gdy sklep odczytał ustawienie wcześniej (cache przechowywał default wywołującego). Wierszy zapisanych
+wtedy jako „wyłączone" nie da się odróżnić od świadomego wyboru — nie zmieniamy ich; firma włącza
+metodę w zakładce Checkout.
 
-Drugi strażnik, `tests/Feature/Filament/SystemSettingsCheckoutOfflineDefaultTest.php`, pina
-konkretnie mechanizm opisany wyżej — od naprawy 2026-08-22 (feature/checkout-settings-unsaveable,
-patrz `.claude/rules/filament-settings-pages.md` → "RichEditor w grupie z HasGroupedSettings —
-NAPRAWIONE") idzie przez prawdziwy `Livewire::test(SystemSettings::class)->call('saveCheckoutSettings')`,
-nie refleksję. Do tej naprawy `saveCheckoutSettings()` było niewykonalne dla ŻADNEGO tenanta w
-ŻADNYM stanie z niezwiązanego powodu — 4 pola `RichEditor` w tej samej grupie zawsze failowały
-walidację `'string'`, bo `HasGroupedSettings::saveSettingsGroup()` czytało `$this->data[$group]`
-z pominięciem castów Filamenta (RichEditor trzyma tam zawsze surowy dokument JSON Tiptapa, nigdy
-string) — ten test wtedy obchodził tę (wówczas osobną, poważniejszą) usterkę refleksją na
-`persistSettingsGroup()`. Zobacz też `tests/Feature/Filament/SystemSettingsCheckoutTabSaveTest.php`
-— strażnik dla samej naprawy walidacji RichEditor.
-
-Dowód mutacyjny wykonany na obu: po cofnięciu defaultu na `false` w `isOfflineSettlementEnabled()`
-oba przypadki `SettingsManagerOfflineSettlementDefaultTest` czerwienią się na `['online']`; po
-wyłączeniu warunku wewnątrz `afterStateHydrated()` na polu w `SystemSettings.php` (`if (false && ...)`),
-`SystemSettingsCheckoutOfflineDefaultTest` czerwieni się identycznie (asercja post-mount:
-`Got: false`).
+**Strażnicy:** `SettingsManagerOfflineSettlementDefaultTest` (skutek dla klienta bez P24),
+`SystemSettingsCheckoutOfflineDefaultTest` i `SettingsFormDefaultsTest` (prawdziwy zapis przez
+`Livewire::test(...)->call('saveCheckoutSettings')`).
 
 ---
 

@@ -15,60 +15,13 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Pins the failure mode found by code-reviewer on feature/offline-settlement-default — with the
- * REAL mechanism, verified empirically while writing this test. The review's own theory
- * ("Filament falls back to the field's ->default(false)") was wrong; so was this test's own
- * first attempt at a fix (a naive `if ($state === null)` inside afterStateHydrated — also
- * wrong, see below). Both are corrected here.
+ * An untouched save of the Checkout tab must not switch off "pay at pickup" for a company with no
+ * `checkout.settlement_offline_enabled` row.
  *
- * SettingsManager::isOfflineSettlementEnabled() defaults to `true` when a tenant has no
- * `checkout.settlement_offline_enabled` row. Two compounding, independent Filament v4 mechanics
- * defeat that default on SystemSettings' own Toggle field:
- *
- * 1. `->default()` is NEVER consulted here. Filament's Schema::fill($state) only ever applies a
- *    field's ->default() when the WHOLE form is filled with a literal `null` (the "Create page,
- *    no record" case) — see vendor/filament/schemas/src/Concerns/HasState.php's fill()/
- *    hydrateDefaultState(). SystemSettings::mount() always calls
- *    fill($settingsManager->all()) with a REAL (non-null) array whenever the tenant has ANY
- *    setting in ANY group — so a key absent from that array hydrates to raw `null` instead,
- *    never the field's `->default(true)`.
- * 2. Toggle's own built-in state cast — BooleanStateCast(isNullable: false), see
- *    Toggle::getDefaultStateCasts() — then unconditionally coerces that `null` to `false`
- *    DURING hydrateState(), before ANY hydration hook (incl. afterStateHydrated) runs. This is
- *    why a naive `afterStateHydrated(fn ($state) => $state === null ? ... )` does NOT work
- *    either: `$state` has already been coerced to `false` by the time the hook sees it, making
- *    "no row at all" and "tenant explicitly chose false" indistinguishable at that point.
- *
- * HasGroupedSettings::persistSettingsGroup() then writes that `false` as a real row;
- * `isOfflineSettlementEnabled()` reads the now-existing row and returns `false` — flipping
- * offline settlement off for that tenant the instant they save ANY field in this tab, exactly
- * the end-user symptom the code review described.
- *
- * The actual fix (SystemSettings.php, same Toggle) checks the RAW setting directly —
- * `app(SettingsManager::class)->get('checkout.settlement_offline_enabled')` with NO default,
- * which returns `null` only when there is truly no row (tenant nor global) — BEFORE the cast
- * has a chance to collapse that distinction, and only then forces `$component->state(true)`.
- *
- * The SAME mechanism (1 above) affects every other field in this group with its own
- * ->default(): `settlement_online_enabled` (confirmed empirically: a fresh tenant with REAL P24
- * credentials configured still gets isOnlineSettlementEnabled() === false after any save of
- * this tab) and `offline_reservation_hold_hours` (TextInput, no BooleanStateCast — lands as
- * `null` in the DB, so offlineReservationHoldHours() clamps it to 1h instead of the intended
- * 48h). `pesel_required` happens to be unaffected: its coerced-false-on-null accidentally
- * matches its own code default (also false). NONE of these three are fixed here — out of scope
- * for the offline-settlement default, reported separately.
- *
- * UPDATE 2026-08-22 (feature/checkout-settings-unsaveable): the real UI path
- * (`Livewire::test(...)->call('saveCheckoutSettings')`) used to be unreachable for ANY tenant,
- * in ANY state — `HasGroupedSettings::saveSettingsGroup()` validated `$this->data['checkout']`
- * directly, and the group's 4 RichEditor fields are ALWAYS raw Tiptap JSON documents there
- * (`RichEditorStateCast::set()` always returns `getDocument()`), never the HTML string the
- * `['nullable', 'string', ...]` rule expects — so `ValidationException` was thrown before
- * `persistSettingsGroup()` ever ran. Fixed by `HasGroupedSettings::getGroupStateFromComponents()`
- * (builds each group's data from its own field components' `getState()`, which applies that
- * field's StateCasts — see `filament-settings-pages.md` and
- * `SystemSettingsCheckoutTabSaveTest` for the full mechanism). This test now drives the REAL
- * save path instead of invoking `persistSettingsGroup()` via reflection.
+ * Why it can: the form is filled with an array, so Filament ignores a field's `->default()`, and
+ * Toggle's boolean cast turns a missing value into `false` before any hydration hook runs. The page
+ * therefore fills the form with SettingsManager::allWithDefaults(). The other defaulted keys are
+ * covered by SettingsFormDefaultsTest.
  */
 class SystemSettingsCheckoutOfflineDefaultTest extends TestCase
 {

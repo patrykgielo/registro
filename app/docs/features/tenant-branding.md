@@ -375,7 +375,7 @@ until the 3600s TTL expired on its own. Pre-existing in `SettingsManager` since 
 not introduced by it — but this branch is what puts that path on the route for a signed document,
 so it was fixed here rather than deferred. Fix: `getForOrganization()` no longer caches an
 inherited global value under the tenant key at all — only "this tenant has no row of its own"
-(`SettingsManager::TENANT_ROW_MISS` sentinel) is cached there; the actual inherited read delegates
+(`SettingsManager::ROW_MISS` sentinel) is cached there; the actual inherited read delegates
 to `getGlobal()`, reusing the cache key `setGlobal()` already invalidates correctly. Proven
 red-then-green: `tests/Unit/Support/Settings/SettingsManagerGlobalInvalidationTest.php`.
 

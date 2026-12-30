@@ -53,7 +53,7 @@ class SmsService
     ): SmsSend {
         // Step 1: Check if SMS is enabled globally
         $smsSettings = $this->settings->group('sms');
-        if (! ($smsSettings['enabled'] ?? true)) {
+        if (! ($smsSettings['enabled'] ?? SettingsManager::DEFAULTS['sms.enabled'])) {
             Log::warning('SMS sending is disabled globally', [
                 'recipient' => PrivacyHelper::maskPhone($recipient),
                 'template' => $templateKey,

@@ -20,6 +20,7 @@ use App\Support\Cms\LinkRef;
 use App\Support\Cms\LinkResolver;
 use App\Support\Heroicons;
 use App\Support\Media\LogoUploadStorer;
+use App\Support\Settings\RichEditorHtml;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use BackedEnum;
@@ -173,8 +174,20 @@ class SystemSettings extends Page implements HasForms
      */
     public function mount(): void
     {
+        // Flatten settings for form
+        $this->form->fill($this->formData());
+    }
+
+    /**
+     * What the form is filled with.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function formData(): array
+    {
         $settingsManager = app(SettingsManager::class);
-        $allSettings = $settingsManager->all();
+        // Keys without a stored row come with the value the application uses: a tab save writes all of them.
+        $allSettings = $settingsManager->allWithDefaults();
 
         // all() merges the global rows in; a legal page id must only ever be this organization's own.
         $tenant = TenantFeature::currentTenant();
@@ -183,8 +196,12 @@ class SystemSettings extends Page implements HasForms
             $allSettings['cms'][$key] = $tenant === null ? null : app(LegalLinks::class)->existingPageId($key, $tenant);
         }
 
-        // Flatten settings for form
-        $this->form->fill($allSettings);
+        // Default and seeded texts are plain; the editors need them as HTML.
+        foreach (['terms_label', 'rodo_label', 'withdrawal_label', 'deposit_policy_note'] as $key) {
+            $allSettings['checkout'][$key] = RichEditorHtml::withBlocks($allSettings['checkout'][$key] ?? null);
+        }
+
+        return $allSettings;
     }
 
     /**
@@ -405,10 +422,9 @@ class SystemSettings extends Page implements HasForms
                             ->label('Stawka VAT (%)')
                             ->numeric()
                             ->suffix('%')
-                            ->default(23)
                             ->minValue(0)
                             ->maxValue(100)
-                            ->helperText('Używana do wyświetlania ceny netto przy produktach'),
+                            ->helperText('Używana do wyświetlania ceny netto przy produktach. Puste pole oznacza 23%.'),
                     ]),
 
                 \Filament\Schemas\Components\Actions::make([
@@ -436,12 +452,10 @@ class SystemSettings extends Page implements HasForms
                     ->schema([
                         Toggle::make('booking.booking_enabled')
                             ->label('Rezerwacja online aktywna')
-                            ->helperText('Wyłączenie zamieni przyciski "Zarezerwuj" na "Skontaktuj się z nami" z numerem telefonu. Bezpośredni dostęp do rezerwacji będzie przekierowywał na stronę główną.')
-                            ->default(true),
+                            ->helperText('Wyłączenie zamieni przyciski "Zarezerwuj" na "Skontaktuj się z nami" z numerem telefonu. Bezpośredni dostęp do rezerwacji będzie przekierowywał na stronę główną.'),
                         Toggle::make('auth.registration_enabled')
                             ->label('Rejestracja nowych użytkowników')
-                            ->helperText('Wyłączenie ukryje formularz rejestracji i zablokuje dostęp do /register. Logowanie istniejących kont nadal działa.')
-                            ->default(true),
+                            ->helperText('Wyłączenie ukryje formularz rejestracji i zablokuje dostęp do /register. Logowanie istniejących kont nadal działa.'),
                     ])
                     ->icon('heroicon-o-power'),
 
@@ -1436,7 +1450,7 @@ class SystemSettings extends Page implements HasForms
                             ->toolbarButtons(['bold', 'italic', 'link'])
                             ->disableToolbarButtons(['attachFiles'])
                             ->extraInputAttributes(['style' => 'min-height: 7rem;'])
-                            ->helperText('Treść checkboxa "Akceptuję Regulamin". Zaznacz słowo i kliknij ikonę linku aby wstawić link do regulaminu bezpośrednio w tekście.')
+                            ->helperText('Treść checkboxa "Akceptuję Regulamin". Zaznacz słowo i kliknij ikonę linku aby wstawić link do regulaminu bezpośrednio w tekście. Puste pole oznacza treść domyślną.')
                             ->columnSpanFull(),
 
                         RichEditor::make('checkout.rodo_label')
@@ -1444,7 +1458,7 @@ class SystemSettings extends Page implements HasForms
                             ->toolbarButtons(['bold', 'italic', 'link'])
                             ->disableToolbarButtons(['attachFiles'])
                             ->extraInputAttributes(['style' => 'min-height: 7rem;'])
-                            ->helperText('Treść zgody na przetwarzanie danych osobowych (Art. 13 RODO). Użyj {org_name} jako zmiennej dla nazwy Twojej firmy. Możesz wstawić link do polityki prywatności bezpośrednio w tekście.')
+                            ->helperText('Treść zgody na przetwarzanie danych osobowych (Art. 13 RODO). Użyj {org_name} jako zmiennej dla nazwy Twojej firmy. Możesz wstawić link do polityki prywatności bezpośrednio w tekście. Puste pole oznacza treść domyślną.')
                             ->columnSpanFull(),
 
                         RichEditor::make('checkout.withdrawal_label')
@@ -1452,7 +1466,7 @@ class SystemSettings extends Page implements HasForms
                             ->toolbarButtons(['bold', 'italic', 'link'])
                             ->disableToolbarButtons(['attachFiles'])
                             ->extraInputAttributes(['style' => 'min-height: 7rem;'])
-                            ->helperText('Informacja o braku prawa odstąpienia od umowy (Art. 38(1)(12) UoPK). Nie zmieniaj bez konsultacji prawnej.')
+                            ->helperText('Informacja o braku prawa odstąpienia od umowy (Art. 38(1)(12) UoPK). Nie zmieniaj bez konsultacji prawnej. Puste pole oznacza treść domyślną.')
                             ->columnSpanFull(),
 
                         RichEditor::make('checkout.deposit_policy_note')
@@ -1492,51 +1506,19 @@ class SystemSettings extends Page implements HasForms
                     ->schema([
                         Toggle::make('checkout.settlement_online_enabled')
                             ->label('Płatność online (Przelewy24)')
-                            ->helperText('Standardowa płatność kartą/BLIK/przelewem przez Przelewy24, od razu przy zamówieniu.')
-                            ->default(true),
+                            ->helperText('Standardowa płatność kartą/BLIK/przelewem przez Przelewy24, od razu przy zamówieniu.'),
 
                         Toggle::make('checkout.settlement_offline_enabled')
                             ->label('Płatność przy odbiorze (gotówka / przelew)')
                             ->helperText('Klient rezerwuje sprzęt bez płatności online — wpłatę odnotowuje obsługa w panelu przy odbiorze.')
-                            ->live()
-                            ->default(true)
-                            // ->default() alone does NOT work here — verified empirically.
-                            // Two compounding Filament v4 mechanics, both independent of
-                            // ->default():
-                            // 1. SystemSettings::mount() calls
-                            //    $this->form->fill($settingsManager->all()) with a REAL
-                            //    (non-null) array whenever the tenant has ANY setting at all.
-                            //    Schema::fill() only ever consults ->default() when the WHOLE
-                            //    form is filled with a literal null (fresh "Create page, no
-                            //    record" case) — see vendor/filament/schemas/src/Concerns/
-                            //    HasState.php's fill()/hydrateDefaultState(). A key absent
-                            //    from a non-null fill hydrates to raw null instead.
-                            // 2. Toggle's own built-in state cast — BooleanStateCast(isNullable:
-                            //    false), see Toggle::getDefaultStateCasts() — then
-                            //    unconditionally coerces that null to `false` DURING
-                            //    hydrateState(), before any hydration hook (incl.
-                            //    afterStateHydrated) even runs. So by the time any hook could
-                            //    inspect the state, "no row at all" and "tenant explicitly
-                            //    chose false" are already indistinguishable.
-                            // persistSettingsGroup() then writes that false as a real row,
-                            // silently disabling offline settlement for any tenant who saves
-                            // ANY field in this tab. Fix: check the RAW setting (bypassing
-                            // SettingsManager::isOfflineSettlementEnabled()'s own true-default,
-                            // which would mask the "no row" case) directly, before the cast
-                            // has a chance to collapse the distinction.
-                            ->afterStateHydrated(function (Toggle $component): void {
-                                if (app(SettingsManager::class)->get('checkout.settlement_offline_enabled') === null) {
-                                    $component->state(true);
-                                }
-                            }),
+                            ->live(),
 
                         TextInput::make('checkout.offline_reservation_hold_hours')
                             ->label('Czas blokady rezerwacji przy odbiorze (godziny)')
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(168)
-                            ->default(48)
-                            ->helperText('Ile godzin sprzęt jest zablokowany dla zamówienia z płatnością przy odbiorze, zanim zostanie automatycznie anulowane. Zakres: 1–168 h (7 dni).')
+                            ->helperText('Ile godzin sprzęt jest zablokowany dla zamówienia z płatnością przy odbiorze, zanim zostanie automatycznie anulowane. Zakres: 1–168 h (7 dni). Puste pole oznacza 48 godzin.')
                             ->visible(fn (Get $get): bool => (bool) $get('checkout.settlement_offline_enabled')),
                     ]),
 

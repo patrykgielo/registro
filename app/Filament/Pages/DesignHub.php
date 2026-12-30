@@ -104,7 +104,7 @@ class DesignHub extends Page implements HasForms
     public function mount(): void
     {
         $settingsManager = app(SettingsManager::class);
-        $allSettings = $settingsManager->all();
+        $allSettings = $settingsManager->allWithDefaults();
 
         $this->form->fill($allSettings);
     }
@@ -256,13 +256,11 @@ class DesignHub extends Page implements HasForms
             ->schema([
                 Toggle::make('design.use_logo_in_emails')
                     ->label('Użyj logo w emailach')
-                    ->helperText('Wyświetla logo nagłówka w każdym emailu transakcyjnym (potwierdzenia, przypomnienia).')
-                    ->default(true),
+                    ->helperText('Wyświetla logo nagłówka w każdym emailu transakcyjnym (potwierdzenia, przypomnienia).'),
 
                 Toggle::make('design.use_color_in_emails')
                     ->label('Użyj koloru marki w emailach')
-                    ->helperText('Przyciski akcji w emailach będą miały kolor Twojej marki.')
-                    ->default(true),
+                    ->helperText('Przyciski akcji w emailach będą miały kolor Twojej marki.'),
 
                 Placeholder::make('email_info')
                     ->label('')

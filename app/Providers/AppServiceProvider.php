@@ -788,12 +788,12 @@ class AppServiceProvider extends ServiceProvider
             $smsSettings = $settingsManager->group('sms');
 
             // Check if SMS globally enabled
-            if (! ($smsSettings['enabled'] ?? true)) {
+            if (! ($smsSettings['enabled'] ?? SettingsManager::DEFAULTS['sms.enabled'])) {
                 return;
             }
 
             // Check if specific notification type is enabled
-            if (! ($smsSettings[$settingKey] ?? true)) {
+            if (! ($smsSettings[$settingKey] ?? SettingsManager::DEFAULTS["sms.{$settingKey}"] ?? true)) {
                 return;
             }
 
