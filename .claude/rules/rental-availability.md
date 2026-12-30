@@ -29,19 +29,22 @@ zbiorczego: `availabilityForServices()` — musi liczyć DOKŁADNIE to co `getAv
 dla tych samych danych (dowód: `RentalAvailabilityServiceBulkTest`'s testy porównujące zbiorczy
 wynik z N wywołaniami pojedynczej metody), nigdy własna kopia matematyki.
 
-## 2. Dziewięć wywołań, nie osiem
+## 2. Dziesięć wywołań, dziewięć żywych
 
-`RentalBookingController:31` · `:48` (kalendarz, `getMonthlyAvailability()`) · `createHold`
-(`@deprecated`) · `CartService:108` (addItem) · `:249` (convertToOrder) · `:576` (updateQuantity)
-· **`RentalExtensionService:81`** · `CreateRental:43` · `EditRental:43`.
+`RentalBookingController::checkAvailability()` · `monthlyAvailability()` (kalendarz,
+`getMonthlyAvailability()`) · `createHold()` (`@deprecated`, nic go nie woła) · `CartService::addItem()`
+· `convertToOrder()` · `updateQuantity()` · `evaluateLocationChange()` (zmiana oddziału koszyka)
+· **`RentalExtensionService`** · `CreateRental` · `EditRental`.
+Numerów linii tu nie ma: starzeją się przy pierwszej zmianie. Szukaj po `getAvailableQuantity(` i `getMonthlyAvailability(`.
 
-**Stan 2026-09-09 (Faza 4, kroki 4.4-4.6):** wszystkie osiem żywych (`createHold` celowo
-pominięte, martwy kod) przekazują `$locationId`. `CartService`'s trzy wołania czytają je z wiersza
-(`addItem()` dostaje nowy parametr, bo wiersz jeszcze nie istnieje; `updateQuantity()`/
-`convertToOrder()` czytają `$item->location_id`); `CreateRental`/`EditRental` mają pole
+**Stan 2026-09-09 (Faza 4, kroki 4.4-4.6):** wszystkie żywe (`createHold` celowo pominięte,
+martwy kod) przekazują `$locationId`; `evaluateLocationChange()` podaje oddział, na który koszyk
+ma przejść. Pozostałe trzy wołania `CartService` biorą oddział z zablokowanego wiersza:
+`addItem()` z `carts.location_id` (parametr `$locationId` to tylko zapas, gdy koszyk nie ma oddziału),
+`updateQuantity()`/`convertToOrder()` z `$item->location_id`; `CreateRental`/`EditRental` mają pole
 `location_id` w `RentalResource::form()` (opcjonalne — kolumna zostaje nullable na stałe, patrz
 Zasada 6); `checkAvailabilityForExtension()` ma `?int $locationId = null` w sygnaturze.
-`RentalBookingController` (`:31`/`:48`) dostał opcjonalny query param `location_id`, fail-closed
+`RentalBookingController` dostał opcjonalny query param `location_id`, fail-closed
 zwalidowany przeciwko `$service->organization_id` ORAZ `is_active = true`
 (`Rule::exists('locations','id')->where(...)->where('is_active', true)`, code review 2026-09-09 —
 nieaktywny oddział niczego nie sprzedaje, degradacja do puli globalnej pokazałaby cudzy sprzęt)
@@ -108,9 +111,10 @@ walidowała w pętli, `OrderItem::create()` szedł dopiero **po** pętli. Trzy p
 było N wierszy `CartItem`. Jeden użytkownik, jedna transakcja, **zero współbieżności** — lock i
 `forUpdate` były tu bez znaczenia.
 
-**Naprawa:** wszystkie trzy ścieżki (`CartService:108`/`:249`/`:576`) odejmują od `$available` sumę
-ilości rodzeństwa `CartItem`ów tej samej usługi w tym samym koszyku, których okno dat nakłada się z
-badaną pozycją. `updateQuantity()` wyklucza edytowaną pozycję z tej sumy (jak `$excludeRentalId`).
+**Naprawa:** cztery ścieżki (`CartService::addItem()`/`convertToOrder()`/`updateQuantity()`/
+`evaluateLocationChange()`) uwzględniają ilości rodzeństwa `CartItem`ów tej samej usługi w tym samym
+koszyku, których okno dat nakłada się z badaną pozycją; `evaluateLocationChange()` zamiast odrzucać
+przycina ilość. `updateQuantity()` wyklucza edytowaną pozycję z tej sumy (jak `$excludeRentalId`).
 `convertToOrder()` idzie zachłannie w kolejności `orderBy('service_id')->orderBy('id')` i liczy
 tylko WCZEŚNIEJSZE, już zaakceptowane w tej pętli pozycje — odrzucona pozycja nie zatruwa popytu
 kolejnej, nienakładającej się z nią pozycji. Naiwne „zsumuj wszystkie pozycje tej usługi"
