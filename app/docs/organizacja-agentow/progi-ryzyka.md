@@ -41,7 +41,7 @@ Poziom **dokłada** wymagania:
 
 | Poziom | Dodatkowo |
 |---|---|
-| wysoki | pełny zestaw testów (nie tylko szybki); niezależne powtórzenie dowodów z raportu przed PR-em |
+| wysoki | pełny zestaw testów (nie tylko szybki); niezależne powtórzenie dowodów z raportu przed PR-em (rola `verifier`) |
 | krytyczny | to, co wyżej, oraz: test odtwarzający problem **przed** zmianą; test współbieżności na MySQL, gdy zmiana dotyka rezerwacji, koszyka albo stanów; lista nadużyć w zleceniu (kto i jak mógłby to wykorzystać) |
 
 ## Propozycja, która nie obowiązuje

@@ -36,7 +36,9 @@ need it even when you do the work yourself.
 3. Acceptance criteria as checkable sentences. If you cannot write them, the task needs
    exploration first (`Explore`), not implementation.
 4. Files the change will touch, their areas and the risk level (`progi-ryzyka.md`); which hot
-   files (`pliki-gorace.md`) it may change.
+   files (`pliki-gorace.md`) it may change. If the area has a card (`app/docs/obszary/`), read
+   it now and put its path in the order: it names the invariants, the tests to run and the
+   documents to update.
 5. The ticket. Every change to product code has one (`zasady-produktu.md`, rule 11): find it or
    create it before the code. A change to agent configuration, rules or tooling has none.
 
@@ -44,7 +46,7 @@ The level ADDS these, and each one is part of this task (`progi-ryzyka.md`, "Co 
 
 | Level | Added |
 |---|---|
-| high | the full test suite; repeat the report's evidence yourself before the pull request |
+| high | the full test suite; the report's evidence repeated by `verifier` before the pull request (give it the order and the report, not your opinion) |
 | critical | the above, and: a test that reproduces the problem BEFORE the change; the MySQL concurrency test when reservations, cart or stock are touched; a list of abuses in the order (who could exploit this, and how) |
 
 State: **"Area: [n]. Risk: [level]. Criteria: [count]. Ticket: [id / none: tooling]."**

@@ -34,6 +34,8 @@ missing points in point 6.
 
 ## How you review
 
+If the brief names an area card (`app/docs/obszary/`), read it first: it lists what must not break.
+
 1. Read the change: `git diff` and `git status` for uncommitted work, `git show <commit>` and
    `git show <commit>:<path>` for a commit, or the patch the brief gives. Then open each changed
    view **and the components it uses**.
@@ -80,7 +82,7 @@ missing points in point 6.
 - **Components:** reuse from `components/ui/`, `components/layout/` and `components/interactive/`;
   the storefront's own blocks live in `components/storefront/`, `components/content-blocks/` and
   `components/cms/`. `components/ios/` is legacy and still in use; some of its components have no
-  replacement yet (`auth-card`, `checkbox`, `nav-item`, `location-card`). A finding is markup or
+  replacement yet (`auth-card`, `checkbox`, `nav-item`, `location-card`, `star-rating`). A finding is markup or
   classes copied out of `ios/`, or a new `<x-ios.*>` where a current component already does the
   job. An existing use is not a finding.
 - **Views and components** (`.claude/rules/blade-components.md`; it loads by itself only under
@@ -98,8 +100,8 @@ missing points in point 6.
   `:focus-visible` state, an accessible name on icon-only controls, `aria-expanded` and friends on
   disclosure widgets, labels tied to inputs, errors announced. An interactive element has its
   hover, focus, disabled and, where they apply, loading and error states.
-- **What every layout keeps:** the skip link and `id="main-content"`, the self-hosted Inter font
-  (no external font link), and `@view-transition` in `resources/css/app.css`.
+- **What every layout keeps:** the skip link and `id="main-content"`, the fonts the layout already
+  loads (no new external font link), and `@view-transition` in `resources/css/app.css`.
 - **Alpine** comes from npm and starts in `resources/js/app.js`. Removing a property of an Alpine
   component means searching every template that reads it.
 - **Text:** the storefront is Polish and English, every string through a language key in both

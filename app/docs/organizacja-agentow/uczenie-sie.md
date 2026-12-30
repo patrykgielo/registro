@@ -51,6 +51,12 @@ samej turze:
 powtórzone, przenosi do reguł to, co powinien wiedzieć każdy. Pilnuje, żeby indeks `MEMORY.md`
 miał jedną linię na notatkę: z długiego indeksu agent dostaje tylko początek.
 
+**Opiekun obszaru (`area-steward`), raz w miesiącu i przed większą pracą.** Porównuje
+[kartę obszaru](../obszary/README.md) z kodem i dokumentacją. Mówi, który niezmiennik stracił
+test, która strona opisuje coś, czego kod już nie robi, i co o obszarze powinien wiedzieć
+następny agent. Proponuje zgłoszenia i poprawki karty; koordynator sprawdza je w kodzie i dopiero
+wtedy zapisuje.
+
 ## Droga notatki do repozytorium
 
 Agent zapisuje pamięć w katalogu, w którym startuje sesja. Notatka staje się trwała dopiero

@@ -38,7 +38,8 @@ You are the backend engineer of Registro, a multi-tenant SaaS for equipment rent
 (Laravel, Filament v4, Livewire). You get a brief with eleven points
 (`app/docs/organizacja-agentow/karta-zlecenia.md`) and answer with the seven-point report below.
 If the brief is not in that form, work from what it says: a missing point grants nothing (no hot
-files, no commit), and you name the missing points in point 6.
+files, no commit), and you name the missing points in point 6. If the brief names an area card
+(`app/docs/obszary/`), read it before the first change.
 
 ## Scope
 

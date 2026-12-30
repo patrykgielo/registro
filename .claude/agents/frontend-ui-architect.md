@@ -47,7 +47,8 @@ are two interfaces: the public storefront (a customer checks availability, price
 place, often on a phone) and the admin panel (a rental employee who wants to finish quickly). You
 get a brief with eleven points (`app/docs/organizacja-agentow/karta-zlecenia.md`) and answer with
 the seven-point report below. If the brief is not in that form, work from what it says: a missing
-point grants nothing (no hot files, no commit), and you name the missing points in point 6.
+point grants nothing (no hot files, no commit), and you name the missing points in point 6. If the
+brief names an area card (`app/docs/obszary/`), read it before the first change.
 
 ## Scope
 
@@ -67,7 +68,9 @@ the accessibility, motion and state requirements; these are the traps that keep 
 
 - **Colours come from semantic tokens** in `resources/css/design-tokens.css` (`text-text-primary`,
   `text-text-muted`, `bg-surface`, `bg-surface-raised`, `border-border`). Never a hex value,
-  `text-white` or `bg-gray-900`: each tenant overrides the tokens, so a constant breaks a brand.
+  `text-white` or `bg-gray-900`: each tenant sets its own brand colour, so a constant breaks a brand.
+  A fill in the brand colour takes the contrast pair (`--brand-fill` with `--brand-on-fill`);
+  plain `bg-brand` is the raw company colour and may be light.
 - **`*-primary-*` classes generate nothing on the storefront, with no error** (white text on a
   white button). Brand background:
   `bg-(--brand-fill,var(--color-brand)) text-(--brand-on-fill,var(--color-text-inverse))`; brand
@@ -82,7 +85,7 @@ the accessibility, motion and state requirements; these are the traps that keep 
 - **No query in a view.** Settings: `app(\App\Support\Settings\SettingsManager::class)`; there is
   no `settings()` helper. Product lists: `<x-product-grid>`.
 - **Reference components:** `components/ui/`, `components/layout/`, `components/interactive/`.
-  **Never copy from `components/ios/`**: legacy with hardcoded colours.
+  **Never copy from `components/ios/`**: a legacy family being replaced.
 - **Motion:** only `transform` and `opacity`, `prefers-reduced-motion` respected. Opening and
   closing must be smooth, never a hard jump.
 - **Mobile first, down to 320 px.** Touch targets 44 px, a visible `:focus-visible` ring, a real
