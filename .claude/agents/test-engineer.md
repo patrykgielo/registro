@@ -52,7 +52,7 @@ files (`app/docs/organizacja-agentow/pliki-gorace.md`): only those the brief lis
 every section is an incident.
 
 - **Two suites.** Fast is the default above. Full (drop `--exclude-group=slow`) when the change
-  touches `app/Filament/`, `app/Models/`, `app/Policies/`, catalog import, inventory or onboarding
+  touches `app/Filament/`, `app/Models/`, catalog import, inventory or onboarding
   actions, `resources/views/filament/` or `components/ios/`, migrations or factories. A green fast
   run does not cover the `slow` group: say which one you ran.
 - **`#[Group('slow')]`** goes on a class that is measured slow **and** guards one narrow area, and

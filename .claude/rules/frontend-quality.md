@@ -202,3 +202,11 @@ Tailwind JIT nie widzi w źródłach i która nie ma wariantów responsywnych.
 z dosłownymi klasami (1 kolumna → `md:` 2 → `lg:` N).
 **Zapobieganie.** Żadnych dynamicznych klas Tailwind w widokach — pilnuje
 `tests/Feature/Cms/NoDynamicGridColsInViewsTest.php`.
+
+## Tokeny: `resources/css/design-tokens.css` edytuj ręcznie
+
+`npm run generate:theme` nadpisuje ten plik z przestarzałego `design-system.json`
+(`scripts/generate-theme.js`). Nigdy go nie uruchamiaj. Nowy token tylko dla wartości
+wielokrotnego użytku, z nazwą semantyczną (`--color-warning`, nie `--color-orange`) i kolorem
+w OKLCH. Przed usunięciem tokenu wyszukaj jego użycia w `resources/`. Widoki panelu
+(`resources/views/filament/**`) nie widzą tych tokenów: styluje je `resources/css/filament/admin.css`.

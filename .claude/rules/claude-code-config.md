@@ -158,10 +158,19 @@ Sprawdzenie MCP kosztuje ~3,5 s, więc biegnie najwyżej raz na tydzień (znaczn
 | test-engineer | sonnet | high |
 | code-reviewer | sonnet | high |
 | web-research-specialist | sonnet | medium |
-| frontend-quality-auditor | sonnet | medium |
-| content-strategist | sonnet | medium |
+| ui-quality-reviewer | sonnet | medium |
 | agent-security-audit-specialist | sonnet | high |
 | devops-engineer (review) | sonnet | medium |
+| clickup-task-manager | sonnet | low |
+| commercial-estimate-specialist | sonnet | medium |
+
+**`memory:` oddaje agentowi `Write` i `Edit` (2026-12-30).** **Problem:** agent bezpieczeństwa miał
+`tools:` bez `Write`/`Edit` i `memory: project`, a mimo to mógł pisać pliki w całym repozytorium;
+ten sam stan miał `web-research-specialist`. **Przyczyna:** włączenie pamięci dodaje oba narzędzia
+niezależnie od listy `tools:` i nie ogranicza ich do katalogu pamięci. **Rozwiązanie:** rola tylko
+do odczytu z pamięcią ma `disallowedTools: Write, Edit`; lekcje oddaje w raporcie, zapisuje je
+koordynator. **Zapobieganie:** `cc-doctor` (3d) zgłasza agenta z `memory:` i listą `tools:` bez
+`Write` i `Edit`, jeśli `disallowedTools` nie odbiera obu; test `tests/shell/cases/70`.
 
 **Podział pisze/recenzuje.** `registro-devops-engineer` ma `Write`/`Edit` i jest jedynym agentem,
 który zmienia `scripts/**`, `docker-compose*.yml`, `docker/**`. `devops-engineer` **nie ma**

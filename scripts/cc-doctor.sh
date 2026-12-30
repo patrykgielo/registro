@@ -190,7 +190,7 @@ command -v python3 >/dev/null 2>&1 || referenced=""
 
 while IFS= read -r srv; do
     [ -n "$srv" ] || continue
-    if ! printf '%s\n' "$SERVERS" | grep -qx "$srv"; then
+    if ! grep -qx "$srv" <<<"$SERVERS"; then
         users="$(grep -rlE "mcp__${srv}__" "$PROJECT_DIR"/.claude/agents/*.md "$USER_DIR"/agents/*.md 2>/dev/null \
                  | xargs -r -n1 basename | sed 's/\.md$//' | paste -sd, -)"
         finding "MCP server '$srv' is referenced by agents ($users) but is not configured anywhere"
@@ -218,7 +218,7 @@ for name in $INHERITING_AGENTS; do
     f="$PROJECT_DIR/.claude/agents/$name.md"
     [ -f "$f" ] || continue
     fm="$(awk 'NR==1 && $0=="---" {inside=1; next} inside && $0=="---" {exit} inside' "$f")"
-    if printf '%s\n' "$fm" | grep -qE '^tools:'; then
+    if grep -qE '^tools:' <<<"$fm"; then
         finding "agent $name has a 'tools:' allowlist -- it must inherit the session's tools (a connector's tool names embed an account id and cannot be listed); restrict with disallowedTools instead"
     fi
     # The key's own line plus its continuation lines: an indented `  - X`, or the
@@ -238,9 +238,9 @@ for name in $INHERITING_AGENTS; do
             | tr ',' '\n' | tr -d '[]' \
             | sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//")"
         for t in Edit Write Bash; do
-            if ! printf '%s\n' "$entries" | grep -qxF "$t"; then
+            if ! grep -qxF "$t" <<<"$entries"; then
                 hint=""
-                printf '%s\n' "$entries" | grep -qF "$t(" && hint=" (only a scoped '$t(...)' entry is listed -- list plain '$t')"
+                grep -qF "$t(" <<<"$entries" && hint=" (only a scoped '$t(...)' entry is listed -- list plain '$t')"
                 finding "agent $name: disallowedTools does not deny $t -- it inherits it from the session${hint}"
             fi
         done
@@ -260,9 +260,46 @@ done
 for f in "$PROJECT_DIR"/.claude/agents/*.md; do
     [ -f "$f" ] || continue
     fm="$(awk 'NR==1 && $0=="---" {inside=1; next} inside && $0=="---" {exit} inside' "$f")"
-    if printf '%s\n' "$fm" | grep -qE '^allowed-tools:'; then
+    if grep -qE '^allowed-tools:' <<<"$fm"; then
         finding "agent $(basename "$f" .md) uses 'allowed-tools:' in its frontmatter -- that field is ignored for subagents, so the agent inherits EVERY session tool (Bash, Agent, every MCP connector). Use 'tools:' (allowlist) / 'disallowedTools:'"
     fi
+done
+
+###############################################################################
+# 3d. `memory:` must not quietly turn a read-only agent into a writing one
+#
+# Turning on an agent's memory adds Write and Edit to its tools whatever its
+# `tools:` allowlist says, and they are not limited to the memory directory. An
+# agent whose allowlist leaves both out was meant not to write; with `memory:`
+# it can rewrite the repository while its file still reads as read-only.
+# agent-security-audit-specialist and web-research-specialist were in that state
+# (2026-12-30). Such an agent takes both back with `disallowedTools`, or has no
+# memory. An agent with no `tools:` line inherits everything: check 3b's subject.
+#
+# The lookups read a here-string, never `printf ... | grep -q`: under `pipefail`
+# grep -q leaves at the first match, printf can die of SIGPIPE, and the pipeline
+# then reports "no match" for a line that matched. That made this check flag a
+# writing agent at random on a loaded machine (found in review, 2026-12-30).
+###############################################################################
+fm_entries() { # KEY, frontmatter on stdin -> its entries, one per line, as written
+    awk -v key="$1" '$0 ~ "^" key ":" {on=1; print; next} on && /^[[:space:]]*(#|$)/ {next} on && (/^[[:space:]]/ || /^-([[:space:]]|$)/) {print; next} {on=0}' \
+        | sed -E 's/(^|[[:space:]])#.*$//; s/^[A-Za-z-]+:[[:space:]]*//; s/^[[:space:]]*-([[:space:]]+|$)//' \
+        | tr ',' '\n' | tr -d '[]' \
+        | sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//; /^\$/d"
+}
+for f in "$PROJECT_DIR"/.claude/agents/*.md; do
+    [ -f "$f" ] || continue
+    fm="$(awk 'NR==1 && $0=="---" {inside=1; next} inside && $0=="---" {exit} inside' "$f")"
+    grep -qE '^memory:[[:space:]]*[^[:space:]]' <<<"$fm" || continue
+    allow="$(printf '%s\n' "$fm" | fm_entries tools)"
+    [ -n "$allow" ] || continue
+    grep -qxE 'Write|Edit' <<<"$allow" && continue
+    deny="$(printf '%s\n' "$fm" | fm_entries disallowedTools)"
+    missing=""
+    for t in Write Edit; do
+        grep -qxF "$t" <<<"$deny" || missing="$missing $t"
+    done
+    [ -z "$missing" ] || finding "agent $(basename "$f" .md) has 'memory:' and a 'tools:' allowlist without Write and Edit -- memory adds both back, for the whole repository, so the agent is not read-only. Add 'disallowedTools: Write, Edit' (not denied:$missing) or remove 'memory:'"
 done
 
 ###############################################################################
@@ -357,7 +394,7 @@ fi
 ALL_WIRED="$(hook_commands "${SETTINGS_FILES[@]}")"
 for hook in "$PROJECT_DIR"/.claude/hooks/*.sh "$PROJECT_DIR"/scripts/cc-doctor.sh; do
     [ -f "$hook" ] || continue
-    printf '%s\n' "$ALL_WIRED" | grep -qF "$(basename "$hook")" ||
+    grep -qF "$(basename "$hook")" <<<"$ALL_WIRED" ||
         finding "hook script exists but is wired in no settings file: ${hook#"$PROJECT_DIR"/}"
 done
 

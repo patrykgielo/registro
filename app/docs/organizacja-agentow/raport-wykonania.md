@@ -1,7 +1,7 @@
 # Raport wykonania
 
 Agent kończy pracę raportem o tych samych siedmiu punktach, w tej kolejności. Docelowo każdy;
-dziś mają to w definicji agenci backendu, interfejsu, testów i bezpieczeństwa, pozostałym trzeba to wpisać w zleceniu. Raport czyta
+dziś mają to w definicji agenci backendu, interfejsu, testów i infrastruktury (piszący i przeglądający) oraz role przeglądu kodu, interfejsu i bezpieczeństwa; pozostałym (ClickUp, research, wyceny) trzeba to wpisać w zleceniu. Raport czyta
 koordynator, który nie widział pracy agenta. Nagłówki są po angielsku, bo takie są w definicjach
 agentów (`.claude/agents/`); treść może być po polsku.
 
@@ -29,6 +29,6 @@ agentów (`.claude/agents/`); treść może być po polsku.
 
 ## Przegląd zamiast wykonania
 
-Agenci, którzy tylko czytają (przegląd kodu, bezpieczeństwo, przegląd infrastruktury), używają
+Agenci, którzy tylko czytają (przegląd kodu, interfejsu, bezpieczeństwa, infrastruktury), używają
 tych samych punktów. W punkcie 2 wpisują, co przejrzeli. W punkcie 3 każde znalezisko ma plik,
 linię, wagę i scenariusz: jakie wejście daje jaki zły wynik.

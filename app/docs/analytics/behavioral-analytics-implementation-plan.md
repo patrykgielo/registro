@@ -2,7 +2,7 @@
 
 **Status:** PLANNING (approved for implementation, phase-by-phase)  
 **Research base:** 3-agent deep research (2026-06-16) — PostHog, Amplitude, Mixpanel, Baymard, Contentsquare  
-**Quality gate per phase:** `laravel-senior-architect` → code → `pint + tests` → `code-reviewer` → [UI: `frontend-ui-architect` → `frontend-quality-auditor`]
+**Quality gate per phase:** `laravel-senior-architect` → code → `pint + tests` → `code-reviewer` → [UI: `frontend-ui-architect` → `ui-quality-reviewer`]
 
 ---
 
@@ -339,7 +339,7 @@ All sessions emit `add_to_cart` when applicable
 ### Quality gate — Phase C
 1. `./vendor/bin/pint --test && php artisan test`
 2. `code-reviewer` agent — reviews tracker JS changes + backend validation
-3. `frontend-quality-auditor` — audits JS tracker for performance (no per-keystroke events, correct debouncing)
+3. `code-reviewer` — audits JS tracker for performance (no per-keystroke events, correct debouncing)
 4. Browser test: `/uslugi/{slug}` → open DevTools Network → verify `/api/track` receives `product_viewed`
 5. DB check: new event types appear in `analytics_events`
 
@@ -492,7 +492,7 @@ public function getSessionQuality(): array
 1. `./vendor/bin/pint --test && php artisan test`
 2. `code-reviewer` agent — reviews AnalyticsOverview + all queries
 3. `frontend-ui-architect` reviews filter bar layout
-4. `frontend-quality-auditor` — animation/a11y audit on filter components
+4. `ui-quality-reviewer` — animation/a11y audit on filter components
 5. Browser test: apply filters → verify URL updates → refresh page → verify filters restored
 6. Browser test: share URL with filters → open in incognito → verify same filters applied
 7. Performance: funnel query with 10k events < 2s
@@ -556,7 +556,7 @@ php artisan test                ← full test suite (Docker)
 code-reviewer agent             ← architecture, security, patterns
        ↓
 [IF frontend changed:]
-frontend-quality-auditor        ← animation GPU, a11y, design tokens
+ui-quality-reviewer        ← animation GPU, a11y, design tokens
        ↓
 [IF DB migration:]
 php artisan migrations:check-rollback  ← rollback safety (pre-commit hook)
