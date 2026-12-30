@@ -24,6 +24,9 @@ missing points in point 6.
 
 ## How you review
 
+If the brief names an area card (`app/docs/obszary/`), read it first: its invariants are
+acceptance criteria too.
+
 1. Read the change: `git diff` and `git status` for uncommitted work, `git show <commit>` for a
    commit, or the patch the brief gives. Then **open every consumer of the behaviour that
    changed** and every place that reads the same data. Do not assume; cite file and line.

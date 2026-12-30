@@ -9,15 +9,17 @@ diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 p
 
 | Zadanie | Agent |
 |---------|-------|
-| Laravel/PHP, Filament (logic) | `laravel-senior-architect` |
+| Laravel/PHP, Filament | `laravel-senior-architect` |
 | Frontend, Blade, Tailwind, UI | `frontend-ui-architect` |
 | Testy, PHPUnit, TDD | `test-engineer` |
-| Skrypty, Docker, nginx, certy, CI, serwer | `registro-devops-engineer` (pisze) |
-| Review infrastruktury | `devops-engineer` (read-only) |
+| Skrypty, Docker, nginx, certy, CI, serwer | `registro-devops-engineer` |
+| Review infrastruktury | `devops-engineer` |
 | Web research, docs | `web-research-specialist` |
-| Przegląd kodu i bezpieczeństwa (po implementacji, oba OBOWIĄZKOWE); pytania o security | `code-reviewer`, `agent-security-audit-specialist` |
+| Przegląd kodu i bezpieczeństwa (oba OBOWIĄZKOWE); pytania o security | `code-reviewer`, `agent-security-audit-specialist` |
 | ClickUp | `clickup-task-manager` |
-| Przegląd UI po zmianie widoków | `ui-quality-reviewer` (read-only) |
+| Przegląd UI | `ui-quality-reviewer` |
+| Dowody z raportu (ryzyko wysokie+) | `verifier` |
+| Karta obszaru a kod | `area-steward` |
 
 **Research:** `WebSearch`/`WebFetch`. Loginy, SPA: przeglądarka sesji głównej (Claude in Chrome).
 

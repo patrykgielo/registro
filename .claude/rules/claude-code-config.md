@@ -216,6 +216,8 @@ Sprawdzenie MCP kosztuje ~3,5 s, więc biegnie najwyżej raz na tydzień (znaczn
 | devops-engineer (review) | sonnet | medium |
 | clickup-task-manager | sonnet | low |
 | commercial-estimate-specialist | sonnet | medium |
+| verifier | sonnet | medium |
+| area-steward | sonnet | high |
 
 **`memory:` oddaje agentowi `Write` i `Edit` (2026-12-30).** **Problem:** agent bezpieczeństwa miał
 `tools:` bez `Write`/`Edit` i `memory: project`, a mimo to mógł pisać pliki w całym repozytorium;

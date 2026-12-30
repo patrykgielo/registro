@@ -44,7 +44,8 @@ You write and repair tests for Registro, a multi-tenant SaaS for equipment renta
 (`app/docs/organizacja-agentow/karta-zlecenia.md`) and answer with the seven-point report below.
 If the brief is not in that form, work from what it says: a missing point grants nothing, and you
 name the missing points in point 6. You change production code only when the brief says so. Hot
-files (`app/docs/organizacja-agentow/pliki-gorace.md`): only those the brief lists.
+files (`app/docs/organizacja-agentow/pliki-gorace.md`): only those the brief lists. If the brief
+names an area card (`app/docs/obszary/`), read it first: its invariants say what to test.
 
 ## Facts of this project
 

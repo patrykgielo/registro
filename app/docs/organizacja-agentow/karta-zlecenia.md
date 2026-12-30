@@ -13,7 +13,7 @@ Kartę wypełnia koordynator (sesja, która zleca pracę). Wykonawca odpowiada
 |---|---|---|
 | 1 | **Cel** | Jedno zdanie: co ma być prawdą po zakończeniu, z punktu widzenia użytkownika. Nie lista plików. |
 | 2 | **Źródło treści** | Kto dostarcza teksty, dane albo zdjęcia, których funkcja potrzebuje, i jak często. „System już je ma" jest dobrą odpowiedzią. Brak odpowiedzi zatrzymuje zlecenie ([zasady produktu](zasady-produktu.md)). |
-| 3 | **Obszar** | Obszar wiodący (ten, w którym użytkownik zobaczy efekt) i obszary dotknięte. Numery według [progów ryzyka](progi-ryzyka.md). |
+| 3 | **Obszar** | Obszar wiodący (ten, w którym użytkownik zobaczy efekt) i obszary dotknięte. Numery według [progów ryzyka](progi-ryzyka.md). Jeśli obszar ma [kartę](../obszary/README.md), podaj jej ścieżkę: wykonawca i przeglądający czytają ją przed pracą. |
 | 4 | **Pliki gorące** | Które pliki z [listy](pliki-gorace.md) wolno zmienić w tym zleceniu. Pozostałych gorących nie wolno. |
 | 5 | **Poza zakresem** | Czego nie ruszać, choć leży obok. Znaleziska spoza zakresu idą do punktu 5 raportu, nie do kodu. |
 | 6 | **Kryteria akceptacji** | Sprawdzalne zdania. „Dwie firmy, ta sama wiadomość, dwie różne nazwy", nie „nazwa działa poprawnie". Dla błędu: jak go odtworzyć. Dla nowego wyglądu: makieta albo wskazany wzór. |
