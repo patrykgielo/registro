@@ -60,6 +60,7 @@ class HeroiconRepairOnSaveTest extends TestCase
 
     public function test_the_location_types_of_the_system_settings(): void
     {
+        $this->tenant->enableModule('bookings');
         $settings = app(SettingsManager::class);
         $settings->set('booking_wizard.service_location_types', [['name' => 'Parking', 'icon' => 'videcamera', 'description' => '']]);
 

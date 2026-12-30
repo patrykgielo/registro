@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Email;
 
+use App\Support\Settings\MailServer;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantFeature;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
@@ -92,15 +94,16 @@ class SmtpMailer implements EmailGatewayInterface
     private function configureSmtp(): void
     {
         $emailSettings = $this->settings->group('email');
+        $server = MailServer::for(TenantFeature::currentTenant());
 
         // Override SMTP configuration at runtime
         Config::set('mail.mailers.smtp', [
             'transport' => 'smtp',
-            'host' => $emailSettings['smtp_host'] ?? env('MAIL_HOST', 'smtp.mailgun.org'),
-            'port' => $emailSettings['smtp_port'] ?? env('MAIL_PORT', 587),
-            'encryption' => $emailSettings['smtp_encryption'] ?? env('MAIL_ENCRYPTION', 'tls'),
-            'username' => $emailSettings['smtp_username'] ?? env('MAIL_USERNAME'),
-            'password' => $emailSettings['smtp_password'] ?? env('MAIL_PASSWORD'),
+            'host' => $server->host(),
+            'port' => $server->port(),
+            'encryption' => $server->encryption(),
+            'username' => $server->username(),
+            'password' => $server->password(),
             'timeout' => null,
             'local_domain' => env('MAIL_EHLO_DOMAIN'),
         ]);
@@ -112,8 +115,8 @@ class SmtpMailer implements EmailGatewayInterface
         ]);
 
         Log::debug('SMTP configuration loaded from database', [
-            'host' => $emailSettings['smtp_host'] ?? 'env fallback',
-            'port' => $emailSettings['smtp_port'] ?? 'env fallback',
+            'host' => $server->host(),
+            'port' => $server->port(),
             'from' => $emailSettings['from_address'] ?? 'env fallback',
         ]);
     }
