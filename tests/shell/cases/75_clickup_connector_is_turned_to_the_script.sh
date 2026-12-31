@@ -80,7 +80,7 @@ execute() { # COMMAND [SCRIPT-PATH-IN-IT] -> OUT, RC. -i is dropped: a test has 
 }
 
 # --- 1. every operation the hook answers for: refused, and the printed command runs -----------
-OPS="$(sed -n '/^case "\$op" in/,/^esac/p' "$HOOK" | grep -oE '^    [a-z_ |]+\)' | tr -d ' )' | tr '|' '\n' | grep -v '^execute_operator$')"
+OPS="$(sed -n '/^case "\$op" in/,/^esac/p' "$HOOK" | grep -oE '^    [a-z_ |]+\)' | tr -d ' )' | tr '|' '\n' | grep -vE '^(execute|get)_operators?$')"
 [ "$(wc -l <<<"$OPS")" -ge 40 ] || fail "only $(wc -l <<<"$OPS") operations read from the hook: this loop checks too little"
 while read -r op; do
     call "$op"
@@ -138,10 +138,44 @@ for op in create_document send_chat_message create_reminder ask_brain some_futur
 done
 call search '{"keywords":"x","filters":{"asset_types":["doc"]}}'
 assert_eq "ask" "$VERDICT" "search for documents: the script finds tasks only, so ask"
+call search '{"keywords":"specification document"}'
+assert_eq "deny" "$VERDICT" "search with no type: refused"
+assert_contains "$REASON" 'asset_types ["doc"]' "...and says how to reach a document"
 call search '{"keywords":"doc chat","filters":{"asset_types":["task"]}}'
 assert_eq "deny" "$VERDICT" "search for tasks: refused"
-call execute_operator '{"model":"task","operator":"create_many","body":{}}'
-assert_eq "deny" "$VERDICT" "a batch of tasks is a loop over the script"
+# A batch on tasks is a loop over the script, with the command for THAT operator: a
+# read must not turn into a write (it did: every one of them printed `update`).
+while IFS='|' read -r operator want; do
+    for input in "{\"model\":\"task\",\"operator\":\"$operator\",\"body\":{}}" "{\"model_operators\":[\"task.$operator\"]}"; do
+        op=execute_operator
+        [[ "$input" == *model_operators* ]] && op=get_operators
+        call "$op" "$input"
+        assert_eq "deny" "$VERDICT" "$op task.$operator: refused"
+        execute "$RUN"
+        assert_contains "$OUT" "SENT $want" "$op task.$operator: sends the matching request"
+    done
+done <<'EOF'
+create_many|POST /list/list_id/task
+update_many|PUT /task/task_id {'markdown_content'
+get_many|GET /task/task_id None
+archive|PUT /task/task_id {'archived': True}
+unarchive|PUT /task/task_id {'archived': False}
+EOF
+call get_operators '{"model_operators":["task.create_many", "task.get_many"]}'
+assert_eq "deny" "$VERDICT" "get_operators, only task batches: refused"
+execute "$RUN"
+assert_contains "$OUT" "SENT POST /list/list_id/task" "...the first command runs"
+assert_contains "$REASON" "task.create_many: create <list_id>" "...the first operator is named"
+assert_contains "$REASON" "task.get_many: task <task_id> --full" "...and so is the second: a read must not get lost behind a write"
+call execute_operator '{"model":"task","operator":"update_many","body":{}}'
+assert_contains "$REASON" "api PUT /task/<task_id> --data JSON" "update_many: says how to change the fields update has no option for"
+for input in '{"model_operators":["task.create_many","view.create"]}' '{"model_operators":["view.create","task.create_many"]}' \
+    '{"model_operators":["task.duplicate"]}' '{"model_operators":[]}' '{}'; do
+    call get_operators "$input"
+    assert_eq "ask" "$VERDICT" "get_operators $input: ask"
+done
+call execute_operator '{"model":"task","operator":"duplicate","body":{}}'
+assert_eq "ask" "$VERDICT" "a task operator the script has no form of: ask"
 call execute_operator '{"model":"view","operator":"create","body":{}}'
 assert_eq "ask" "$VERDICT" "another operator: ask"
 ask_hook 'not json'

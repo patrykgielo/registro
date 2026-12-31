@@ -31,7 +31,7 @@ diagnozę i odczyt zrób sam. Najpierw przeczytaj regułę obszaru: 2026-03-14 p
 | Akcja | Zwykle |
 |-------|---------|
 | Nowy feature | `Explore` → `laravel-senior-architect` |
-| Frontend | nowy: `web-research-specialist`, zmiana: `Explore` → `frontend-ui-architect` |
+| Frontend | `web-research-specialist` (nowy) / `Explore` (zmiana) → `frontend-ui-architect` |
 
 ## Weryfikacja NIE dotyka dev-bazy
 

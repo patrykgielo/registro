@@ -53,6 +53,25 @@ input_has() {
     [[ "$HOOK_INPUT" =~ $re ]]
 }
 
+more_create='Subtask: add --parent <task_id>.'
+more_update="Other fields: api PUT /task/<task_id> --data JSON. Custom field: api POST /task/<task_id>/field/<field_id> --data '{\"value\": ...}' (PUT ignores it)."
+
+# batch OPERATOR -- the script's form of a batch operator on tasks. The connector
+# does many tasks in one call; the script does one per call and has the larger
+# budget by far. Returns non-zero for an operator without a counterpart.
+batch() {
+    also=''
+    case "$1" in
+        create_many) use='create <list_id> "name" --md file.md' also="$more_create " ;;
+        update_many) use='update <task_id> --md file.md --status "status"' also="$more_update " ;;
+        get_many) use='task <task_id> --full' ;;
+        archive) use="api PUT /task/<task_id> --data '{\"archived\": true}'" ;;
+        unarchive) use="api PUT /task/<task_id> --data '{\"archived\": false}'" ;;
+        *) return 1 ;;
+    esac
+    also+='Run it once per task: the script has 100 calls a minute.'
+}
+
 # use  = arguments of scripts/clickup.py, exactly as they are typed;
 # also = a remark after the command. Endpoints checked against ClickUp's v2
 # OpenAPI file on 2026-12-31. tests/shell/cases/75 runs every `use` through the
@@ -62,14 +81,14 @@ case "$op" in
     search)
         # Task names only. Documents, chat and the rest have no v2 search: ask.
         if ! input_has asset_types '\[[^]]*(doc|whiteboard|dashboard|attachment|chat)'; then
-            use='search "words from the name"' also='It matches task NAMES. Whole list: tasks <list_id>.'
+            use='search "words from the name"' also='It matches task NAMES. Whole list: tasks <list_id>. Looking for a document or a chat message instead: repeat the call with filters.asset_types ["doc"] or ["chat"], and the owner is asked.'
         fi ;;
     filter_tasks) use='api GET "/team/<team_id>/task?assignees[]=<user_id>&statuses[]=<status>&page=0"' also='Other filters: tags[], list_ids[], due_date_lt, include_closed; next pages: page=1.. until last_page. Every task of a list: tasks <list_id>.' ;;
     get_task) use='task <task_id> --full' ;;
     get_task_comments) use='comments <task_id>' ;;
     get_threaded_comments) use='api GET /comment/<comment_id>/reply' also='comments <task_id> prints replies too.' ;;
-    create_task) use='create <list_id> "name" --md file.md' also='Subtask: add --parent <task_id>.' ;;
-    update_task) use='update <task_id> --md file.md --status "status"' also="Other fields: api PUT /task/<task_id> --data JSON. Custom field: api POST /task/<task_id>/field/<field_id> --data '{\"value\": ...}' (PUT ignores it)." ;;
+    create_task) use='create <list_id> "name" --md file.md' also="$more_create" ;;
+    update_task) use='update <task_id> --md file.md --status "status"' also="$more_update" ;;
     create_task_comment | create_comment) use='comment <task_id> --file text.md' also="Reply: api POST /comment/<comment_id>/reply --file body.json with {\"comment_text\": \"...\", \"notify_all\": false}." ;;
     update_comment) use='api PUT /comment/<comment_id> --file body.json' ;;
     delete_comment) use='api DELETE /comment/<comment_id> --yes' ;;
@@ -103,10 +122,26 @@ case "$op" in
     get_task_time_in_status) use='api GET /task/<task_id>/time_in_status' ;;
     get_bulk_tasks_time_in_status) use='api GET "/task/bulk_time_in_status/task_ids?task_ids=<task_id>&task_ids=<other_task_id>"' ;;
     execute_operator)
-        # The batch door: many tasks in one call, but every one of these is a
-        # loop over the script, which has the larger budget by far.
-        if input_has model '"task"' && input_has operator '"(create_many|update_many|get_many)"'; then
-            use='update <task_id> --status "status"' also='One call per task (create, update, task): the script has 100 calls a minute.'
+        if input_has model '"task"' && input_has operator '"([a-z_]+)"'; then
+            batch "${BASH_REMATCH[1]}"
+        fi ;;
+    get_operators)
+        # The look-up made before execute_operator. Refused only when every
+        # operator asked about is one `batch` answers: otherwise the owner would
+        # pay a call for the description of something refused a moment later.
+        if input_has model_operators '\[([^]]*)\]'; then
+            IFS=', ' read -ra pairs <<<"${BASH_REMATCH[1]//\"/}"
+            each="" first=""
+            for pair in ${pairs[@]+"${pairs[@]}"}; do
+                [[ "$pair" == task.* ]] && batch "${pair#task.}" || { use="" each=""; break; }
+                each+="$pair: $use"$'\n'
+                first="${first:-$use}"
+            done
+            # Several operators: every command is named, not just the last one.
+            if [ -n "$each" ] && [ "${#pairs[@]}" -gt 1 ]; then
+                use="$first"
+                also="That is the first of ${#pairs[@]}; the arguments for each:"$'\n'"${each}Run them once per task: the script has 100 calls a minute."
+            fi
         fi ;;
 esac
 

@@ -172,6 +172,14 @@ def iter_comments(task_id: str):
         query = {"start": fresh[-1]["date"], "start_id": fresh[-1]["id"]}
 
 
+def object_id(value: str) -> str:
+    """An id goes into the URL as it is. `../list/123?` in its place would turn
+    "delete a task" into a request for something else."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+        raise argparse.ArgumentTypeError(f"not a ClickUp id: {value!r}")
+    return value
+
+
 def read_markdown(path: str) -> str:
     if path == "-":
         return sys.stdin.read()
@@ -369,8 +377,10 @@ def cmd_tag(args) -> None:
     typo silently becomes a new tag rather than an error -- `tags` lists what is
     already there."""
     for name in (t.strip() for t in args.tags.split(",") if t.strip()):
+        if name in (".", ".."):
+            raise ClickUpError(f"not a tag name: {name!r}")
         verb = "DELETE" if args.remove else "POST"
-        request(verb, f"/task/{args.task_id}/tag/{urllib.parse.quote(name)}")
+        request(verb, f"/task/{args.task_id}/tag/{urllib.parse.quote(name, safe='')}")
         print(f"{'removed' if args.remove else 'added'} {name}")
 
 
@@ -446,17 +456,17 @@ def main() -> int:
     sub.add_parser("tree", help="workspace > space > folder > list ids").set_defaults(fn=cmd_tree)
 
     p = sub.add_parser("task", help="show one task")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.add_argument("--json", action="store_true", help="raw API payload")
     p.add_argument("--full", action="store_true", help="do not truncate the description")
     p.set_defaults(fn=cmd_task)
 
     p = sub.add_parser("create", help="create a task or subtask")
-    p.add_argument("list_id")
+    p.add_argument("list_id", type=object_id)
     p.add_argument("name")
     p.add_argument("--md", help="markdown file for the description, or - for stdin")
     p.add_argument("--description", help="inline description instead of --md")
-    p.add_argument("--parent", help="parent task id; makes this a subtask")
+    p.add_argument("--parent", type=object_id, help="parent task id; makes this a subtask")
     p.add_argument("--status")
     p.add_argument("--priority", type=int, choices=[1, 2, 3, 4], help="1 urgent .. 4 low")
     p.add_argument("--tags", help="comma separated")
@@ -464,7 +474,7 @@ def main() -> int:
     p.set_defaults(fn=cmd_create)
 
     p = sub.add_parser("update", help="update a task")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.add_argument("--md", help="markdown file for the description, or - for stdin")
     p.add_argument("--name")
     p.add_argument("--status")
@@ -472,13 +482,13 @@ def main() -> int:
     p.set_defaults(fn=cmd_update)
 
     p = sub.add_parser("comment", help="add a comment")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.add_argument("text", nargs="?")
     p.add_argument("--file", help="read the comment from a file, or - for stdin")
     p.set_defaults(fn=cmd_comment)
 
     p = sub.add_parser("comments", help="read all comments, with replies")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.set_defaults(fn=cmd_comments)
 
     p = sub.add_parser("api", help="call any other v2 endpoint and print the JSON")
@@ -491,21 +501,21 @@ def main() -> int:
     p.set_defaults(fn=cmd_api)
 
     p = sub.add_parser("tag", help="add or remove tags on an existing task")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.add_argument("tags", help="comma separated")
     p.add_argument("--remove", action="store_true")
     p.set_defaults(fn=cmd_tag)
 
     p = sub.add_parser("tags", help="list the tags defined in the space")
-    p.add_argument("--space")
+    p.add_argument("--space", type=object_id)
     p.set_defaults(fn=cmd_tags)
 
     p = sub.add_parser("subtasks", help="list subtasks")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.set_defaults(fn=cmd_subtasks)
 
     p = sub.add_parser("tasks", help="list the tasks in a list")
-    p.add_argument("list_id")
+    p.add_argument("list_id", type=object_id)
     p.add_argument("--closed", action="store_true", help="include closed tasks")
     p.set_defaults(fn=cmd_tasks)
 
@@ -517,7 +527,7 @@ def main() -> int:
     p.set_defaults(fn=cmd_search)
 
     p = sub.add_parser("delete", help="delete a task")
-    p.add_argument("task_id")
+    p.add_argument("task_id", type=object_id)
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_delete)
 

@@ -93,6 +93,19 @@ assert_eq "0" "$RC" "api: reading webhooks is fine"
 run api GET "/team/1/task?statuses[]=w toku"
 assert_contains "$OUT" "/team/1/task?statuses[]=w%20toku" "api: a space in a filter is encoded"
 
+# An id is part of the URL: one that carries a path must not reach another object.
+for bad in "delete ../list/9? --yes" "delete a/../../list/9 --yes" "task ../list/9" "comments a?x=1" "tasks ../space/9" \
+    "update ../list/9 --name x" "comment ../list/9 x" "tag a/.. x" "tags --space ../team" "create 9 n --parent ../x"; do
+    # shellcheck disable=SC2086  # split into arguments on purpose
+    run $bad
+    assert_eq "2" "$RC" "$bad: refused"
+    assert_contains "$OUT" "not a ClickUp id" "$bad: names the reason"
+done
+run tag a .. --remove
+assert_eq "1" "$RC" "tag '..': refused"
+run tag a "x/../y ż" --remove
+assert_contains "$OUT" "'/task/a/tag/x%2F..%2Fy%20%C5%BC'" "tag: the name is one encoded segment"
+
 # The real request(): host, and the token kept off a redirected request.
 OUT="$(CLICKUP_API_TOKEN=fake python3 - "$REPO_ROOT/scripts/clickup.py" <<'PY'
 import importlib.util, io, sys, urllib.parse, urllib.request

@@ -77,7 +77,8 @@ if grep -q '^tools:' "$AG/clickup-task-manager.md"; then
     fail "clickup-task-manager has a tools: allowlist -- it must inherit"
 fi
 DENY="$(grep '^disallowedTools:' "$AG/clickup-task-manager.md")"
-for t in Edit Write Bash; do
+# PowerShell and Monitor run commands too: without them "Bash is denied" leaves a shell.
+for t in Edit Write Bash PowerShell Monitor; do
     assert_contains "$DENY" "$t" "clickup-task-manager denies $t"
 done
 
