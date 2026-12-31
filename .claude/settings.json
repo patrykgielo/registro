@@ -59,6 +59,16 @@
             "timeout": 20
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*__clickup_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/clickup-connector.sh",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

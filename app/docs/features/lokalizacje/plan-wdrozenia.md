@@ -967,7 +967,7 @@ Numeracja zadań = numeracja z tego dokumentu, żeby dało się przejść z tick
 
 Każdy subtask nosi: opis, **kryterium akceptacji** (kolumna z tabel wyżej), pliki do dotknięcia
 i sposób ręcznej weryfikacji (panel / front). Zakładanie masowe przez `scripts/clickup.py`,
-nie przez MCP — limit 50 wywołań na dobę na planie Free.
+nie przez konektor MCP (dobowy limit: `app/docs/guides/clickup.md`).
 
 ### Dokumentacja (obowiązkowa, nie „jeśli starczy czasu")
 

@@ -49,6 +49,7 @@ Zmiana sposobu liczenia dostępności, także przy przedłużeniu, należy do ob
 | `app/Filament/Resources/OrderResource/RelationManagers/OrderItemsRelationManager.php` | pozycje tylko do odczytu |
 | `app/Filament/Resources/ExtensionRequestResource.php` | wnioski o przedłużenie: zatwierdź, odrzuć |
 | `app/Filament/Resources/RentalResource.php`, `app/Filament/Resources/RentalResource/Pages/` | wypożyczenia prowadzone ręcznie |
+| `app/Filament/Support/PanelBranches.php` | oddział w panelu: nazwa z dopiskiem, kolumna, filtr |
 | `app/Models/Rental.php`, `app/Enums/RentalStatus.php` | model i statusy wypożyczenia |
 | `app/Listeners/SendRentalCancelledNotification.php` | wiadomość o anulowanym wypożyczeniu |
 | `app/Console/Commands/CleanupExpiredOrders.php`, `app/Console/Commands/ReleaseExpiredHolds.php` | wygasanie zamówień i blokad |
@@ -84,7 +85,7 @@ docker compose exec -T app php artisan test --parallel tests/Feature/Orders
 docker compose exec -T app php artisan test --parallel tests/Feature/Rental
 docker compose exec -T app php artisan test --parallel --filter='OrderTest|OrderItemTest|OrderService|OrderProtocol|CleanupExpiredOrders'
 docker compose exec -T app php artisan test --parallel --filter='RentalAvailabilityGuard|ProcessRentalReturnReminders|AccountDeletionBlockers|CancelInFlightObligations'
-docker compose exec -T app php artisan test --parallel --filter='RecordOfflinePayment|OrderItemsRelationManager|RentalResource|RentalTest|RentalCancelled|PanelWalkthrough|ResourceAuthorizationWiring'
+docker compose exec -T app php artisan test --parallel --filter='RecordOfflinePayment|OrderListFilters|RentalListFilters|OrderItemsRelationManager|RentalResource|RentalTest|RentalCancelled|PanelWalkthrough|ResourceAuthorizationWiring'
 ```
 
 - Obszar ma poziom wysoki: **pełny zestaw testów** i powtórzenie dowodów przez `verifier` przed PR-em.
@@ -140,6 +141,9 @@ docker compose exec -T app php artisan test --parallel --filter='RecordOfflinePa
 - **Zdarzenia wychodzą po przejściu** na `confirmed`, `cancelled`, `in_progress` i `completed`. `OrderPaid` wysyłają usługi płatności, nie maszyna stanów.
 - **Anulowanie ma różny zasięg:** klient tylko `pending_payment`; przycisk w panelu `pending_payment`, `paid`, `confirmed`; `OrderService::cancel()` przyjmuje też `in_progress` (używa tego zamykanie firmy). `CheckoutController` anuluje bez wiadomości do klienta, gdy rejestracja płatności w Przelewy24 się nie powiedzie.
 - **Kaucja to osobne pole** (`deposit_status`: `not_required`, `pending`, `collected`, `returned`, `partial_return`, `forfeited`), niezależne od statusu zamówienia i nie wliczane w kwotę. Akcje w panelu zależą od niego. `partial_return` ma etykiety, ale żadna akcja w panelu go nie ustawia.
+- **Lista zamówień z gotowymi filtrami:** `OrderResource::unfinishedOrdersUrl($oddzial)` (dla przyszłej strony zamykania oddziału, dziś woła ją tylko test) otwiera listę zawężoną do oddziału i do czterech statusów z `TenantObligationService::IN_FLIGHT_ORDER_STATUSES`. Używa zwykłych filtrów listy; osobnej pozycji „Niezakończone” celowo nie ma (decyzja właściciela, 31.12.2026). Nowy status trzeba zaliczyć do niezakończonych albo końcowych, pilnuje tego `OrderListFiltersTest`.
+- **Oddział przy zamówieniach i na liście wypożyczeń ma jedno źródło nazw:** `app/Filament/Support/PanelBranches.php` daje kolumnę i filtr listom zamówień i wypożyczeń oraz wiersz „Oddział odbioru” na stronach edycji i podglądu zamówienia. Dopiski: „(wyłączony)”, „(usunięty)”. Wypożyczenie nie zapisuje nazwy oddziału, więc po jego usunięciu pokazuje kreskę.
+- **Filtr „Oddział” przy nieznanym numerze** daje pustą listę z etykietą „nieznany lub usunięty”, żeby nie wyglądała jak oddział bez zamówień. Przy jednym oddziale filtr, kolumna i wiersz „Oddział odbioru” są ukryte. Wiersz pojawia się jednak, gdy oddział tego zamówienia usunięto, a filtr, gdy adres niesie jego wartość, bo ukryty filtr Filament by pominął.
 - **Akcje dla zamówień zamkniętych są na liście:** `canEdit()` wyłącza edycję dla `completed`, `cancelled`, `refunded`.
 - **Protokół wydania** jest dostępny dla `in_progress`, `completed`, `refunded` oraz anulowanego po wydaniu; protokół zwrotu dla `completed` i `refunded`.
 - **Linki do protokołów w panelu to zwykłe odnośniki** do tras klienta, nie akcje Livewire. Trasy sprawdzają uprawnienia w kontrolerze.

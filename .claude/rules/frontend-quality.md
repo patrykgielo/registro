@@ -151,6 +151,28 @@ Patrz `resources/views/booking-wizard/` dla pełnego przykładu.
 
 ---
 
+## CRITICAL: wartość do skryptu TYLKO przez `@js()`, nigdy `'{{ }}'`
+
+```blade
+x-data="{ name: '{{ $user->last_name }}' }"   {{-- ŹLE --}}
+x-data="{ name: @js($user->last_name) }"      {{-- DOBRZE --}}
+```
+
+`{{ }}` zabezpiecza HTML, nie JavaScript. W atrybucie, który czyta skrypt (`x-*`, `@click`, `:class`, `onclick`,
+`wire:click`), przeglądarka zamienia `&#039;` z powrotem na apostrof, **zanim** skrypt ruszy: „O'Brien" psuje
+formularz, a reszta wartości działa jak kod. W `<script>` encja zostaje, więc skrypt dostaje inny tekst.
+
+- Wiele wartości: tablica w `@php` i jedno `...@js($state)` (wzór: `checkout/show.blade.php`).
+- `old()` rzutuj na tekst: puste pole wraca jako `null`.
+- `@js()` drukuje apostrofy, więc atrybut musi być w cudzysłowach `"`.
+- `@json()` drukuje cudzysłowy: w `<script>` wolno, w atrybucie `"…"` nigdy.
+- W znaczniku komponentu (`<x-…>`, `<x-slot>`) Blade nie zamienia `@js()`, tylko drukuje je dosłownie: tam `{{ Js::from($x) }}`.
+
+Pilnuje tego `tests/Unit/ViewScriptDataTest.php` (cały `resources/views`). Nowy wyjątek na jego liście wymaga
+sprawdzenia, skąd bierze się wartość. Przeglądarkowe zachowanie: `CheckoutFormStateTest` uruchamia skrypt w node.
+
+---
+
 ## CRITICAL: Usuwasz właściwość komponentu Alpine → przegrepuj SZABLONY
 
 Kasując getter/pole z `x-data`, wyszukaj jego nazwę w całym `resources/views/`. Blade nic nie zgłosi,

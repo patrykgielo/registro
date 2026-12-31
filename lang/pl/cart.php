@@ -22,6 +22,16 @@ return [
     'checkout' => 'Do kasy',
     'continue_shopping' => 'Kontynuuj zakupy',
     'empty_title' => 'Koszyk jest pusty',
+    'blocked_title' => 'Nie wszystko z koszyka można teraz zamówić',
+    'blocked' => 'Aby przejść do kasy, popraw lub usuń oznaczone pozycje.',
+    'line' => [
+        'unavailable' => 'W tym terminie nie ma już wolnych sztuk. Usuń tę pozycję z koszyka, aby przejść do kasy.',
+        'fewer_left' => 'W tym terminie dostępnych jest: :available szt. Zmniejsz ilość albo usuń tę pozycję z koszyka, aby przejść do kasy.',
+        'dates_passed' => 'Początek tego terminu już minął. Usuń tę pozycję z koszyka, aby przejść do kasy. Sprzęt możesz dodać ponownie z nowym terminem.',
+        'dates_passed_named' => '„:service” (:period): początek tego terminu już minął. Usuń tę pozycję z koszyka.',
+        'price_changed' => 'Cena tej pozycji zmieniła się. Poprzednio: :amount.',
+        'price_changed_named' => '„:service”: cena zmieniła się z :from na :to.',
+    ],
     'location_change' => [
         'title' => 'Zmienić oddział odbioru?',
         'intro_with_current' => 'Masz pozycje w koszyku z odbiorem w oddziale „:current”. Przełączenie na oddział :new zmieni miejsce odbioru całego zamówienia — sprawdziliśmy dostępność Twoich pozycji w nowym oddziale poniżej.',

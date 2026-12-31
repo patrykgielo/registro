@@ -24,7 +24,9 @@ effort: high
   if the brief says so; stage by explicit path, never `git add -A` or `.`.
 - **Change files with exact replacements.** Never write a file back from a copy you hold; re-read
   before editing if time has passed. Never `git stash`, `git checkout` or revert a file to get a
-  clean or a red run: the tree is shared.
+  clean or a red run: the tree is shared. For a red run use
+  `bash scripts/local/red-run.sh <directory> <test files>`: it tests the old code in a copy
+  inside the container and leaves the directory alone.
 - **Docker: remove only what you created, by exact name.** Never by filter, prefix or `prune`.
 - **You cannot ask anyone and you cannot delegate.** If the brief is unclear or contradicts the
   code, stop that part and put the question in point 6. Do not guess, do not invent a workaround.

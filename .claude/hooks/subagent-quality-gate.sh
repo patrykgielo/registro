@@ -38,8 +38,37 @@ source "$_HOOKS/lib/worktree-stack.sh"
 
 hook_read_input
 
-# Already continuing because of a stop hook: never block twice in a row.
+# --- The log -------------------------------------------------------------------
+# record TEXT -- a line in a file the coordinating session can read. On exit 0 a
+# SubagentStop hook's stderr reaches nobody and its systemMessage reaches only
+# the person at the screen, so the session that delegated the work could not
+# tell "passed" from "never ran". One file for every worktree, in the main
+# checkout (`git worktree list` names it first), and only where storage/logs/
+# already exists there (it is gitignored): nothing is created, and a failed
+# write never changes the gate's result.
+# A stop that is killed from outside, or a hook that never starts, leaves NO
+# line -- so a reader compares the line's time with the time the agent started.
+GATE_LOG=""
+gate_log_find() {
+    local from="${CLAUDE_PROJECT_DIR:-.}" main
+    if [ "${REGISTRO_HOOK_ORIGIN:-}" = windows ]; then
+        from="$REGISTRO_WSL_TREE"
+    fi
+    main="$(registro_git "$from" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')" || main=""
+    if [ -n "$main" ] && [ -d "$main/storage/logs" ]; then
+        GATE_LOG="$main/storage/logs/subagent-quality-gate.log"
+    fi
+}
+record() {
+    [ -n "$GATE_LOG" ] || return 0
+    { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$1" >>"$GATE_LOG"; } 2>/dev/null || true
+}
+gate_log_find
+
+# Already continuing because of a stop hook: never block twice in a row. Said in
+# the log, or the PASSED of an earlier stop would read as the verdict on this one.
 if [[ "$HOOK_INPUT" =~ \"stop_hook_active\"[[:space:]]*:[[:space:]]*true ]]; then
+    record "NOT VERIFIED -- second stop after a block: nothing was checked again, in any directory; an earlier pass of this agent no longer describes its final state"
     exit 0
 fi
 
@@ -92,10 +121,11 @@ SLOW_TRIGGERS_RE='^(app/Filament/|app/Models/|app/Policies/|app/Providers/Filame
 NOTES=()
 BLOCKED=0
 
-# note TEXT -- for the user (systemMessage) and for stderr.
+# note TEXT -- for the user (systemMessage), for stderr and for the log.
 note() {
     NOTES+=("$1")
     echo "subagent-quality-gate: $1" >&2
+    record "$1"
 }
 
 skipped() {
@@ -174,6 +204,7 @@ if [ "${#ALL_TREES[@]}" -eq 0 ]; then
 fi
 if [ "${#CHANGED_TREES[@]}" -eq 0 ]; then
     echo "No changes in any tree — skipping quality gate." >&2
+    record "nothing to check -- no work tree has an uncommitted change"
     exit 0
 fi
 
@@ -244,10 +275,11 @@ why_of() {
     esac
 }
 
-# blocked -- this directory fails the gate. On indirect evidence the agent must
-# not go and repair somebody else's half-written work.
+# blocked REASON -- this directory fails the gate. On indirect evidence the agent
+# must not go and repair somebody else's half-written work.
 blocked() {
     BLOCKED=1
+    record "BLOCKED -- $TREE: $1"
     [ "$WEAK" -eq 1 ] || return 0
     echo "NOTE: $TREE was chosen on INDIRECT evidence ($WHY), not because you are known to have written there." >&2
     echo "Do not edit files you did not write. If these failures are not from your work, say so in your report and stop." >&2
@@ -304,7 +336,7 @@ if [ "$LIMITED_RC" -ne 0 ]; then
     echo "$LIMITED_OUT" | tail -20 >&2
     echo "" >&2
     echo "Fix style issues before completing." >&2
-    blocked
+    blocked "Pint style check failed"
     return 0
 fi
 
@@ -366,7 +398,7 @@ SUMMARY=$(printf '%s\n' "$CLEAN" | grep -E '^[[:space:]]*Tests:[[:space:]]+[0-9]
 if [ -z "$SUMMARY" ]; then
     echo "BLOCKED: the test suite of $TREE did not report a result (exit $TEST_RC, no 'Tests: N ...' summary) -- it crashed or never started. NOT counted as a pass." >&2
     printf '%s\n' "$CLEAN" | tail -20 >&2
-    blocked
+    blocked "the test suite reported no result (exit $TEST_RC)"
     return 0
 fi
 
@@ -378,20 +410,21 @@ if [ "$TEST_RC" -ne 0 ]; then
     if [ -z "$FAILING" ]; then
         echo "BLOCKED: the suite of $TREE exited $TEST_RC but no failing test was identified ('$SUMMARY'). NOT counted as a pass." >&2
         printf '%s\n' "$CLEAN" | tail -20 >&2
-        blocked
+        blocked "the suite exited $TEST_RC with no failing test identified ($SUMMARY)"
         return 0
     fi
     echo "BLOCKED: New test failures detected in $TREE ($SUMMARY)." >&2
     printf '%s\n' "$FAILING" >&2
     echo "" >&2
     echo "Fix new test failures before completing." >&2
-    blocked
+    blocked "test failures ($SUMMARY)"
     return 0
 else
     # Name the scope: a pass of the fast scope is not a pass of the group it left out.
     echo "Tests: OK, $SCOPE ($SUMMARY)" >&2
 fi
 echo "Quality gate passed." >&2
+record "PASSED -- $TREE in '$REGISTRO_CONTAINER': Pint OK; tests $SCOPE ($(printf '%s' "$SUMMARY" | sed 's/^[[:space:]]*//'))"
 if registro_lock_differs "$TREE" "$REGISTRO_CONTAINER_VENDOR"; then
     note "PASSED WITH A RESERVATION for $TREE -- its composer.lock differs from the one vendor/ in '$REGISTRO_CONTAINER' was installed from, so the tests ran against other packages"
 fi

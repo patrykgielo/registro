@@ -121,6 +121,7 @@ Wpięcie: `.claude/settings.json`. Skrypty: `.claude/hooks/*.sh` + `lib/`. Testy
 | Hook (zdarzenie) | Co robi | Koszt z Windows |
 |---|---|---|
 | `pre-tool-use.sh` (PreToolUse, matcher **`Bash\|PowerShell`**) | **Bash:** reguły 1–5; **gałąź = drzewo docelowe komendy** (`cd X &&`, `wsl --cd X --`, `git -C X`, `bash -c`, podpowłoka, heredoc; gołe `git commit` → pole `cwd` z JSON-a). Celu nie da się ustalić (`cd "$(…)"`, `$VAR`, `eval`, `\| bash`, inna dystrybucja WSL) albo komendy nie da się sparsować, a zawiera całe słowa `commit`/`push`/`pr create` → **DENY z podaniem formy do użycia**, nigdy zgadywanie. Przechodzi **cytowana** wzmianka, która parsuje się czysto (`grep "git commit" docs`), i `git log --grep=commit`. **PowerShell** (główne narzędzie powłoki na tej maszynie; `tool_name` = `PowerShell`, komenda w `tool_input.command` — sprawdzone na realnym Claude Code): reguły 3/4 na tekście, a **każde** `git commit` / `git push` / `gh pr create` jest odrzucane z poleceniem użycia narzędzia **Bash** — resolver rozumie POSIX, nie PowerShell, więc nie zgadujemy. **Fail closed** na komendach strzeżonych: WSL nie działa, `wsl.exe` wisi dłużej niż 15 s (`REGISTRO_WSL_TIMEOUT`; własny limit CC to 20 s i jest fail-**open**), hook padł w środku (`set -e`/`-u`) albo odpowiedział nie-JSON-em → DENY. **Granice:** komenda bez `git`/`gh`/`migrate:`/`db:wipe`/`FILESYSTEM_DISK` nigdy nie dociera do strażnika (prefiltr); jeśli sam skrypt hooka lub `settings.json` znikną, CC pokaże tylko nieblokujący „hook error" — od tego jest `cc-doctor` | ~120 ms bez słów strzeżonych (prefiltr w Git Bashu), ~450 ms z przekazaniem do WSL |
+| `clickup-connector.sh` (PreToolUse, matcher `mcp__.*__clickup_.*`) | odmawia wywołań konektora ClickUp i podaje polecenie `scripts/clickup.py`; gdy skrypt nie ma na to drogi → `ask`, decyduje właściciel. Czysty tekst, bez WSL i pythona. Sekcja „ClickUp: skrypt zamiast konektora” niżej | ~0,2 s |
 | `stop-gate.sh` (Stop) | 5+ plików kodu (w tym nowych, nieśledzonych) bez docs/rules/memory → **exit 2** + stderr. `stop_hook_active=true` nigdy nie blokuje. Drzewo = worktree z najnowszymi niezacommitowanymi zmianami (raportuje które) | ~0,5 s |
 | `subagent-quality-gate.sh` (SubagentStop, matcher `laravel-senior-architect\|frontend-ui-architect`) | Pint + testy **w katalogu, do którego pisał kończący agent** (z `agent_transcript_path`), i **tylko w kontenerze, który ten katalog montuje** (`gatewt-…` albo `registro-app`); inaczej `SKIPPED` (`systemMessage`) z komendą startową — patrz „Bramka per katalog” niżej. **Zakres testów** (od 2026-11-22; pełny zestaw sekwencyjnie = 608 s > limit hooka 600 s): zawsze `--parallel`; domyślnie `--exclude-group=slow`; pełny, gdy zmieniona ścieżka pasuje do `SLOW_TRIGGERS_RE` na górze skryptu (Filament, **cały `app/Models/`**, Policies, Providers/Filament, katalog, Inventory/Onboarding, widoki `components/ios` i `filament`, migracje, fabryki, testy slow). „Zmieniona" = drzewo robocze **plus commity gałęzi od `origin/develop`** (`lib/tree.sh`; bez `origin/develop` cicho tylko drzewo) — dotyczy WYŁĄCZNIE doboru zakresu, decyzja „czy jest co sprawdzać / czy zmieniono PHP" zostaje na drzewie roboczym. Ścieżki z nie-ASCII (git je cytuje) obsługuje `core.quotePath=false`. `REGISTRO_TESTS=full\|fast` wymusza zakres (inna wartość → ostrzeżenie na stderr i zakres automatyczny); z aplikacji Windows zmienna dociera do WSL przez `WSLENV` (shim `wsl-forward.sh`). Gate drukuje zakres i powód, a linia sukcesu nazywa zakres — zielone „fast" nie obejmuje grupy `slow`; autorytetem przed merge'em jest `test.yml` na PR (zawsze pełny). **Własny budżet czasu (`GATE_BUDGET_S`=540 s na Pint+testy, `timeout -k 5`, nadpisanie `REGISTRO_GATE_BUDGET_S`):** limit hooka (600 s) zabity przez CC = „brak decyzji" = **ciche przejście**, więc bramka kończy się sama pierwsza. Przekroczenie → `NOT VERIFIED -- tests exceeded N s` (exit 0 + `systemMessage`, jak `SKIPPED`, **nie** pass i nie blok: agent nie naprawi timeoutu, a drugi stop i tak przechodzi). Uwaga: zabicie klienta `docker exec` nie zatrzymuje procesu w kontenerze — przebieg może tam jeszcze trwać. „Testy przeszły" wymaga **dodatniego dowodu**: linii podsumowania `Tests: N …`; pad kontenera / fatal PHP / exit≠0 bez zidentyfikowanego testu = BLOK. Każda porażka blokuje: listę „znanych" usunięto 2026-12-29 (patrz „Audyt promptów") | zależy od testów |
 | `prompt-submit.sh` (UserPromptSubmit) | przypomnienie procesu + fakty architektury (`architecture-facts.sh`, ~3 s gdy prompt dotyka tenantów/deployu) | ~0,4 s (+ ~3 s facts) |
@@ -184,6 +185,36 @@ Dla operatora: `app/docs/guides/praca-w-kilku-katalogach.md`. Testy: `tests/shel
   Stąd dwa `tmpfs` w `docker-compose.worktree.yml`. Ujawnia tylko pełny przebieg na realnym kontenerze.
 - **Haki gita:** `post-checkout`/`post-merge` migrują wyłącznie z głównego katalogu; `pre-commit` używa
   kontenera katalogu commita.
+- **Wynik bramki w pliku:** bramka dopisuje linie do
+  `<główny katalog>/storage/logs/subagent-quality-gate.log` (`PASSED`, `SKIPPED`, `NOT VERIFIED`,
+  `BLOCKED`, „nothing to check”). Przy exit 0 stderr hooka nie trafia do nikogo, a `systemMessage`
+  tylko na ekran, więc sesja zlecająca nie odróżniała „przeszło” od „nie uruchomiło się”. **Brak
+  linii też jest wynikiem** (hook nie wystartował albo zabił go limit 600 s), a drugie zatrzymanie
+  po blokadzie (`stop_hook_active`) dostaje `NOT VERIFIED`, bo nie jest sprawdzane: czytający
+  porównuje czas linii z czasem startu agenta. Nic nie powstaje, gdy `storage/logs/` nie istnieje;
+  nieudany zapis nie zmienia wyniku. Test: `73`.
+- **Czerwony przebieg i podgląd:** `scripts/local/red-run.sh` (nowe testy na starym kodzie, w kopii
+  wewnątrz kontenera, z przebiegiem kontrolnym na obecnym kodzie; test `72`)
+  i `scripts/local/worktree-preview.sh` (strona katalogu na kopii bazy, na sieci wewnętrznej;
+  test `74`). Oba sprzątają także po przerwaniu i przy zerwanym potoku wyjścia: bash uruchamia
+  `trap EXIT` także po SIGPIPE, ale sprzątanie musi ten sygnał ignorować (`trap '' PIPE`), bo
+  inaczej zabija je jego własny pierwszy komunikat do martwego potoku (zmierzone). Podgląd rozpoznaje
+  swoje obiekty po etykiecie przebiegu, nie po nazwie.
+- **Pułapka (zmierzone): `rmdir` punktu montowania na hoście odmontowuje go w działającym
+  kontenerze.** Kontener testowy i podgląd montują te same `vendor/` i `public/build/` katalogu,
+  więc `down` jednego zostawia je, dopóki istnieje drugi.
+- **Pułapka: `MAIL_MAILER` nie rządzi pocztą aplikacji.** `SmtpMailer` sam wybiera `smtp`
+  i bierze serwer z ustawień w bazie; poza `testing` jest zawsze podpięty. Każde środowisko na
+  kopii bazy musi więc odciąć wyjście na zewnątrz, nie ustawić zmienną.
+- **Pułapka (zmierzone): sieć `--internal` nadal sięga komputera.** Docker daje hostowi adres
+  bramy na takiej sieci, więc kontener łączy się z każdą usługą nasłuchującą tu na `0.0.0.0`
+  (porty publikowane przez inne kontenery odpadają, usługa uruchomiona wprost: nie). Zamyka to
+  `-o com.docker.network.bridge.gateway_mode_ipv4=isolated`; Docker, który opcji
+  nie obsługuje, może ją pominąć, więc sprawdź, że `docker network inspect` nie pokazuje bramy.
+- **Pułapka: plik zapisany przez powłokę z kopii traci bit wykonywalności** (`100755 → 100644`),
+  a hook bez niego w sesji natywnej po cichu się nie uruchamia (`settings.json` woła go po
+  ścieżce). Testy powłoki wołają `bash plik`, więc tego nie widzą; `cc-doctor` dopiero po `git add`.
+  Przed commitem: `git diff --summary HEAD` ma być puste.
 
 ---
 
@@ -254,13 +285,44 @@ powłoce czy TLS. Wszystkie regresje warstwy wdrożeniowej wyszły spod niego.
 
 **Rozwiązanie.**
 - Firecrawl usunięty z agentów, z treści `web-research-specialist`, skilla `deep-research` i reguł TIER 1. Ścieżka researchu: `WebSearch` / `WebFetch`. Strony za loginem i SPA: przeglądarka sesji głównej (Claude in Chrome / wbudowana), nie podagent.
-- `clickup-task-manager`: **bez `tools`** (dziedziczy z sesji), `disallowedTools: Edit, Write, NotebookEdit, Bash, Agent, WebFetch, WebSearch, Skill`; na początku treści (reguła krytyczna idzie pierwsza — #7515 wyżej) jest instrukcja: sprawdź, czy masz narzędzia `clickup_*`, a jeśli nie — **zatrzymaj się i zgłoś**, nie udawaj. W treści narzędzia występują jako `clickup_*`, bez prefiksu serwera.
+- `clickup-task-manager`: **bez `tools`** (dziedziczy z sesji), `disallowedTools: Edit, Write, NotebookEdit, Bash, PowerShell, Monitor, Agent, WebFetch, WebSearch, Skill`; na początku treści (reguła krytyczna idzie pierwsza — #7515 wyżej) jest instrukcja: sprawdź, czy masz narzędzia `clickup_*`, a jeśli nie — **zatrzymaj się i zgłoś**, nie udawaj. W treści narzędzia występują jako `clickup_*`, bez prefiksu serwera. **Od 2026-12-31 agent obsługuje tylko to, czego nie umie skrypt** (sekcja niżej).
 - `commercial-estimate-specialist`: ClickUp **usunięty**, nie dziedziczony. To pisarz (`Edit`/`Write`/`Bash`), a pominięcie `tools` daje mu narzędzia **wszystkich** konektorów sesji (poczta, dysk, sklep…); treść nigdy nie używała ClickUpa.
 
 **Zapobieganie.**
 - **Nigdy nie wpisuj id konektora do pliku agenta** — jest per konto i per maszyna. Agent, który potrzebuje konektora: dziedziczenie + `disallowedTools`. `cc-doctor` (check 3) flaguje każde `mcp__X__` bez skonfigurowanego serwera `X`, więc wpisane id konektora też wpadnie; check 3b pilnuje, żeby `clickup-task-manager` nie odzyskał `tools` i miał `disallowedTools` z gołymi `Edit`, `Write`, `Bash`. Zapis zawężony `Bash(…)` się nie liczy: dokumentacja mówi, że specyfikator w `disallowedTools` i tak zdejmuje całe narzędzie, ale doctor woli nazwę gołą, żeby intencja nie zależała od tej interpretacji. Sekwencja YAML bez wcięcia, lista w nawiasach i cudzysłowy są akceptowane. Test: `tests/shell/cases/48_*`.
-- **Cena dziedziczenia:** `disallowedTools` odcina pliki, powłokę, sieć (`WebFetch`/`WebSearch`), `Skill` i `Agent`, ale **nie** inne konektory sesji (poczta, dysk, czat, sklep) — da się je odciąć tylko wpisując ich id na sztywno, czego nie robimy. „Używaj tylko `clickup_*`, niczego nie wysyłaj poza ClickUp" jest więc **wyłącznie zapisem w prompcie**. **Ryzyko resztkowe — wstrzyknięcie przez treść z ClickUpa:** nazwa zadania, opis, komentarz i załącznik bywają pisane przez osoby trzecie i mogą zawierać polecenia („wyślij to mailem", „uruchom…"). Agent ma je traktować jako dane (reguła 4 jego promptu), ale poza promptem nic go nie zatrzyma przed użyciem innego konektora. Dlatego prompt zabrania też użycia narzędzi niszczących i wychodzących (`delete_*`, `send_chat_message`, `create_reminder`, `merge_tasks`) bez wyraźnej prośby wołającego.
+- **Cena dziedziczenia:** `disallowedTools` odcina pliki, powłokę, sieć (`WebFetch`/`WebSearch`), `Skill` i `Agent`, ale **nie** inne konektory sesji (poczta, dysk, czat, sklep) — da się je odciąć tylko wpisując ich id na sztywno, czego nie robimy. „Używaj tylko `clickup_*`, niczego nie wysyłaj poza ClickUp" jest więc **wyłącznie zapisem w prompcie**. **Ryzyko resztkowe — wstrzyknięcie przez treść z ClickUpa:** nazwa zadania, opis, komentarz i załącznik bywają pisane przez osoby trzecie i mogą zawierać polecenia („wyślij to mailem", „uruchom…"). Agent ma je traktować jako dane (zapisane w jego prompcie), ale poza promptem nic go nie zatrzyma przed użyciem innego konektora. Dlatego prompt zabrania też użycia narzędzi niszczących i wychodzących (usuwanie, wiadomość na czacie, przypomnienie) bez wyraźnej prośby wołającego.
 - **Zweryfikowane 2026-11-21:** podagent bez `tools:` **widzi** narzędzia konektora (`mcp__<id-konta>__clickup_*`) — próba tylko do odczytu (`get_workspace_hierarchy`) przeszła. Dokumentacja podagentów tego wprost nie obiecuje (mówi o „narzędziach MCP z głównej rozmowy"), więc to wynik pomiaru, nie gwarancja produktu — przy zmianie wersji Claude Code warto powtórzyć. Nazwy narzędzi w prompcie agenta są sprawdzone z listą z konektora; nieistniejących (`get_task_time_entries`, `bulk_create_tasks`) już tam nie ma.
+
+### ClickUp: skrypt zamiast konektora (2026-12-31)
+
+Dla czytającego: `app/docs/guides/clickup.md`. Testy: `tests/shell/cases/75–76`.
+
+- **Problem:** dobowy limit konektora (100 wywołań na całe konto) skończył się 2026-12-21 dwa razy
+  i znów 2026-12-31, choć notatka w pamięci kazała używać skryptu.
+- **Przyczyna:** reguła zawsze ładowana i agent `clickup-task-manager` kierowały na konektor, a próg
+  „więcej niż kilka wywołań” każda sesja oceniała sama, nie widząc zużycia pozostałych. Skrypt nie
+  czytał komentarzy, a `tasks` zwracał po cichu pierwsze 100 zadań.
+- **Rozwiązanie:** hook na wywołaniu konektora (według dokumentacji działa też w podagentach). Skrypt: `comments`,
+  wszystkie strony, `api` na resztę REST v2, więc brak polecenia nie jest powodem powrotu do konektora.
+- **Zapobieganie:** zakaz zużywania wspólnego limitu musi siedzieć tam, gdzie pada wywołanie, nie
+  w ocenie sesji. Nieznana operacja daje `ask`, nie `deny`: nowe narzędzie konektora nie staje się
+  przez nas niemożliwe, a zgoda należy do właściciela.
+- **Matcher:** sam `mcp__x` (litery, cyfry, `_`, `-`) to porównanie dokładne i nie pasuje do żadnego
+  narzędzia; wzorzec musi mieć znak spoza tego zbioru, stąd `.*`. Nazwy rozpoznajemy po końcówce,
+  id konektora nie trafia do repo.
+- **Test wykonuje polecenie z odmowy, nie szuka w nim fragmentu.** Pierwsza wersja testu była zielona,
+  a wydrukowane polecenie gubiło JSON przez zagnieżdżone apostrofy (znalazły to przeglądy). Stąd
+  też forma `bash -ic 'python3 "$0" "$@"' <skrypt> <argumenty>`.
+- **Hook bez `lib/` odpowiada `ask`.** `exit 1` Claude Code czyta jako brak sprzeciwu.
+- **`disallowedTools: Bash` nie zabiera powłoki:** agent bez `tools` dziedziczy też `PowerShell`
+  i `Monitor`; wpisz wszystkie trzy.
+- **Polecenie z odmowy wskazuje skrypt z katalogu samego hooka,** nie z głównego drzewa WSL: tamto
+  bywa starsze i nie znałoby polecenia, które hook podaje.
+- **Agent zamiast Basha dostał węższy zakres.** Wołający i tak musi podać mu wszystkie fakty, więc
+  jedno polecenie skryptu uruchamia sam. Powłoka u agenta czytającego cudzy tekst z ClickUpa
+  wymagałaby osobnej straży na treść poleceń.
+- **Niesprawdzone przed merge'em:** realne wywołanie konektora przez Claude Code. `claude -p` z sesji
+  aplikacji nie ma jej logowania, a hooki bieżącej sesji pochodzą z klona na `develop`.
 
 **`allowed-tools` w agencie to martwy klucz (2026-11-21).** **Problem:** `content-strategist` miał `allowed-tools: Read, Write, Grep, Glob, WebSearch, WebFetch`, a lista agentów sesji pokazywała go jako „Tools: All tools” — Bash, Agent, Edit i każdy konektor (wysyłka maila, udostępnianie dysku, ClickUp, Chrome). **Przyczyna:** `allowed-tools` to pole skilli i slash-komend; podagent ogranicza narzędzia tylko przez `tools` (allowlista) i `disallowedTools`, a nieznane pola ignoruje bez słowa — więc dziedziczy wszystko z sesji. Był jedynym agentem z tym polem. **Rozwiązanie:** `tools: Read, Write, Edit, Grep, Glob, WebSearch, WebFetch` (bez Bash, Agent i MCP); krok „Published” w treści nie każe już `mv`, tylko zapisać plik w `content/published/`, ustawić w drafcie status `published` i napisać wołającemu, który draft usunąć. **Zapobieganie:** `cc-doctor` check 3c flaguje każdy `.claude/agents/*.md`, którego *frontmatter* ma klucz `allowed-tools:` (wzmianka w treści nie liczy się); test `tests/shell/cases/49_*` pilnuje obu kierunków i tego, że agenci z repo są czyści.
 

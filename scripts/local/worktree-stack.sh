@@ -140,7 +140,11 @@ cmd_down() {
     ! docker inspect "$name" >/dev/null 2>&1 || die "'$name' is still there after docker rm"
 
     # The empty mount points `up` left behind. rmdir refuses anything non-empty.
-    rmdir "$dir/vendor" "$dir/public/build" 2>/dev/null || true
+    # Not while a browser preview of this directory exists: it mounts the same
+    # two, and removing a mount point here unmounts it inside that container.
+    if [ -z "$(docker ps -a -q --filter "label=$REGISTRO_PREVIEW_LABEL=$dir" 2>/dev/null)" ]; then
+        rmdir "$dir/vendor" "$dir/public/build" 2>/dev/null || true
+    fi
     echo "Removed: $name"
 }
 

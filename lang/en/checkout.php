@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'not_placed_title' => 'Your order has not been placed yet',
+    'not_placed' => 'The amount has changed since you opened the form. Check it and send the form again.',
     'back_to_cart' => 'Back to cart',
     'title' => 'Checkout',
     'consent' => [

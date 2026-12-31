@@ -27,7 +27,7 @@ Format: `plik.md → paths`. Szukaj po pliku, który edytujesz — to jest trigg
 - `notifications.md` → `app/Notifications/**`
 - `onboarding.md` → `app/Actions/Onboarding/**`, `ProvisionTenantCommand.php`
 - `rental-availability.md` → `RentalAvailabilityService.php`, `RentalExtensionService.php`, `app/Services/Cart/**`, `Service.php`, `OrderItem.php` — **oversell**: jedno wejście, 10 wywołań, lock + `forUpdate`, filtr w outer WHERE
-- `services.md` → `app/Services/**`
+- `services.md` → `app/Services/**`, `app/Jobs/**`
 - `controllers.md` → `app/Http/Controllers/**`
 - `frontend-quality.md`, `animations.md`, `dark-theme.md` → `resources/**`; `blade-components.md` → `resources/views/{components,livewire}/**`
 - `middleware.md` → `app/Http/Middleware/**`

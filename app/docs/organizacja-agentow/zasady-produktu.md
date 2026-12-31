@@ -23,6 +23,8 @@ go odebrać. Pracownik wypożyczalni nie ma czasu na konfigurowanie ani pisanie 
 | 9 | **Każda firma ma własną bazę.** | Także na wspólnym serwerze. Wspólna baza istnieje tylko w środowisku testowym. Kod nie może zakładać, że dane dwóch firm leżą obok siebie, ani że nie leżą. | ustalenie architektury |
 | 10 | **Ograniczenie opisujemy jako krok.** | W dokumentacji dla użytkownika (`docs/business/`) nie ma usterek ani braków. Jest to, co użytkownik ma zrobić. | `CLAUDE.md` |
 | 11 | **Pełny proces dla każdej zmiany.** | Nie ma „szybkich poprawek". Każda zmiana kodu ma zgłoszenie, testy, przeglądy i dokumentację. | 7.11.2026, [progi ryzyka](progi-ryzyka.md) |
+| 12 | **Statystyka tylko zbiera i informuje.** | Zliczanie zachowań klientów nie zmienia działania koszyka, zamówienia ani niczego innego, co widzi klient. | 31.12.2026, koszyk znikał, bo liczyła go statystyka |
+| 13 | **Nic nie znika klientowi bez słowa.** | Gdy wybranego sprzętu nie można już zamówić, pozycja zostaje z jasną informacją, a klient sam ją usuwa przed następnym krokiem. Zmianę ceny też pokazujemy. | 31.12.2026, nowy koszyk |
 
 ## Jak ta lista rośnie
 

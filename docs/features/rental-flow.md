@@ -290,7 +290,7 @@ flowchart LR
 
     HELD -- "held_until minął (auto)" --> EXPIRED["expired ✗<br/>Stan terminalny"]
 
-    LIST --> FILT["Filtry: status / service_id"]
+    LIST --> FILT["Filtry: status (kilka naraz) / oddział / service_id"]
     FILT --> STATUS{Aktualny status}
 
     STATUS -- "held lub pending" --> CONFIRM_ACT["Akcja: Potwierdź"]

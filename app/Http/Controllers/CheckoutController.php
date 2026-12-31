@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Events\OrderAcceptedOffline;
+use App\Exceptions\CartTotalChangedException;
 use App\Exceptions\PaymentGatewayNotConfiguredException;
 use App\Exceptions\PickupLocationRequiredException;
 use App\Exceptions\RentalUnavailableException;
@@ -15,6 +16,7 @@ use App\Services\Analytics\AnalyticsEventDispatcher;
 use App\Services\Cart\CartService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\Przelewy24Service;
+use App\Support\Cart\CartPriceChanges;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use Illuminate\Contracts\View\View;
@@ -41,12 +43,21 @@ class CheckoutController extends Controller
 
         abort_unless($org !== null, 404);
 
-        $cart = $this->cart->getOrCreateCart($org, auth()->user());
+        $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         if ($cart->items->isEmpty()) {
             return redirect()->route('cart.show')
                 ->withErrors(['general' => __('Twój koszyk jest pusty.')]);
         }
+
+        CartPriceChanges::remember($this->cart->refreshPrices($cart));
+
+        // The cart page names the lines; the customer removes them there before the next step.
+        if ($this->cart->lineProblems($cart) !== []) {
+            return redirect()->route('cart.show');
+        }
+
+        $priceChanges = CartPriceChanges::toShow($cart);
 
         if ($cart->checkout_started_at === null) {
             $cart->update(['checkout_started_at' => now()]);
@@ -107,6 +118,7 @@ class CheckoutController extends Controller
             'availableSettlementMethods',
             'offlineReservationHoldHours',
             'peselRequired',
+            'priceChanges',
         ));
     }
 
@@ -121,11 +133,18 @@ class CheckoutController extends Controller
 
         $cart = $this->cart->getOrCreateCart($org, auth()->user());
 
+        // What the form showed. The stored amounts alone would not do: opening the cart in another tab updates them.
+        $shownTotal = $request->validated('shown_total') ?? $cart->items->sum('total_price');
+
         try {
             $order = $this->cart->convertToOrder(
                 $cart,
-                array_merge($request->validated(), ['ip' => $request->ip()])
+                array_merge($request->validated(), ['ip' => $request->ip(), 'shown_total' => (float) $shownTotal])
             );
+        } catch (CartTotalChangedException) {
+            CartPriceChanges::remember($this->cart->refreshPrices($cart));
+
+            return redirect()->route('checkout.show')->withInput()->with('order_not_placed', true);
         } catch (RentalUnavailableException $e) {
             // MUST be caught before the generic \Throwable below — equipment
             // becoming unavailable between "add to cart" and checkout is normal
@@ -134,7 +153,8 @@ class CheckoutController extends Controller
             // and convertToOrder() throws before creating any Order row here, so
             // there is nothing to compensate. Dedicated 'availability' bag — see
             // CartController::add() for why it stays out of the default bag.
-            return redirect()->back()->withErrors($e->messages(), 'availability');
+            // Straight to the cart: that is where such a line is removed.
+            return redirect()->route('cart.show')->withErrors($e->messages(), 'availability');
         } catch (PickupLocationRequiredException $e) {
             // MUST be caught before the generic \Throwable below, same reasoning as
             // RentalUnavailableException above — this is SubmitCheckoutRequest's own
@@ -166,6 +186,8 @@ class CheckoutController extends Controller
         // closure, which closes over the ORIGINAL request instance the
         // container bound in Kernel::sendRequestThroughRouter().
         request()->attributes->set('checkout_order_created', true);
+
+        CartPriceChanges::forget();
 
         if ($order->isOfflineSettlement()) {
             return $this->submitOffline($cart, $order);

@@ -7,6 +7,8 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Filament\Resources\OrderResource\RelationManagers;
 use App\Filament\Resources\OrderResource\Support\ServiceUnitAssignmentForms;
+use App\Filament\Support\PanelBranches;
+use App\Models\Location;
 use App\Models\Order;
 use App\Models\User;
 use App\Rules\ValidPolishNIP;
@@ -14,6 +16,7 @@ use App\Rules\ValidPolishPESEL;
 use App\Rules\ValidPolishREGON;
 use App\Services\Order\OrderProtocolPdfService;
 use App\Services\Order\OrderService;
+use App\Services\TenantObligationService;
 use App\Support\TenantFeature;
 use BackedEnum;
 use Filament\Actions;
@@ -48,6 +51,8 @@ class OrderResource extends BaseResource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            PanelBranches::orderEntry(),
+
             Section::make('Klient')
                 ->columns(1)
                 ->schema([
@@ -255,8 +260,22 @@ class OrderResource extends BaseResource
         ]);
     }
 
+    /**
+     * The order list narrowed to one branch and to every status that still has something to happen.
+     * Uses the list's own filters, so the user sees them and can change them.
+     */
+    public static function unfinishedOrdersUrl(Location $branch): string
+    {
+        return static::getUrl('index', ['filters' => [
+            'pickup_location_id' => ['value' => $branch->getKey()],
+            'status' => ['values' => TenantObligationService::IN_FLIGHT_ORDER_STATUSES],
+        ]]);
+    }
+
     public static function table(Table $table): Table
     {
+        $branches = new PanelBranches;
+
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('order_number')
@@ -305,6 +324,8 @@ class OrderResource extends BaseResource
                     })
                     ->sortable(),
 
+                $branches->column('pickup_location_name', fn (Order $record): ?string => $branches->ofOrder($record)),
+
                 Tables\Columns\TextColumn::make('total_amount')
                     ->label('Kwota')
                     ->money('PLN')
@@ -347,8 +368,11 @@ class OrderResource extends BaseResource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                $branches->filter('pickup_location_id'),
+
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')
+                    ->multiple()
                     ->options([
                         'pending_payment' => 'Oczekuje na płatność',
                         'paid' => 'Opłacone',

@@ -309,7 +309,7 @@ Fired by Laravel code directly to `IngestAnalyticsEventsJob`.
 | `checkout.started` | `CheckoutController::show()` | First time user opens checkout page for a given cart (`checkout_started_at === null`) | `item_count`, `cart_total` |
 | `checkout.submitted` | `CheckoutController::submit()` | After successful `convertToOrder()` call | `order_id`, `total_amount` |
 | `order.completed` | `RecordAnalyticsOnOrderPaid` listener | `OrderPaid` event (payment confirmed) | `order_id`, `order_number`, `total_amount`, `item_count`, `is_b2b` |
-| `cart.abandoned` | `MarkCartsAbandonedJob` | Cart status = 'active', `updated_at` < 30 min ago — processed every 5 min | `cart_id`, `item_count`, `checkout_started`, `last_step` |
+| `cart.abandoned` | `MarkCartsAbandonedJob` | A break of 30 min in using an active cart (`updated_at`; see "Cart lifetime" in `app/docs/features/cart-order-system.md`), once per break; the cart stays with the customer — processed every 5 min | `cart_id`, `item_count`, `checkout_started`, `last_step` |
 
 **`item_count` is `sum(quantity)`, not a row count (since Faza 3 krok 2, lokalizacje).** A
 `CartItem`/`OrderItem` with `quantity` N expands into N `OrderItem` rows of quantity 1 each at
@@ -500,7 +500,7 @@ Pre-aggregated hourly rollups for fast dashboard queries.
 | customer_email | VARCHAR(255) | NULL — Phase 5 only, not yet populated |
 | checkout_started_at | TIMESTAMP | Set on first CheckoutController::show() call |
 | last_checkout_step | VARCHAR(50) | personal\|address\|payment (JS, future) |
-| abandoned_at | TIMESTAMP | Set by MarkCartsAbandonedJob |
+| abandoned_at | TIMESTAMP | When MarkCartsAbandonedJob last counted a break; the cart itself stays `active` |
 | utm_source | VARCHAR(255) | Captured at cart creation (future JS hook) |
 | utm_medium | VARCHAR(100) | |
 | utm_campaign | VARCHAR(255) | |
@@ -515,7 +515,7 @@ Pre-aggregated hourly rollups for fast dashboard queries.
 |-----------|----------------|-----------|
 | JS tracker events (page_viewed, scroll, etc.) | < 60 seconds | Ad blockers suppress ~15% of events; sendBeacon may drop under memory pressure |
 | Server-side events (checkout.*, order.completed) | < 30 seconds | Queue worker delay possible under high load |
-| `cart.abandoned` marking | 30 min after last activity + up to 5 min scheduler delay | Only fires for carts in `active` status |
+| `cart.abandoned` | 30 min after last activity + up to 5 min scheduler delay | Only for carts in `active` status. One cart can send it several times, once per break; until 2026-12-31 a cart sent it at most once. `checkout.started` still fires once per cart, so do not divide one by the other across that date |
 | Statistics snapshots (dashboard KPIs) | Hourly | Today's data is live-queried if snapshot is >2h stale; historical data never re-queried |
 | `today` live fallback | Instant (synchronous DB query) | Slightly slower page load for first visitor of the day |
 
@@ -562,8 +562,10 @@ new RecalculateDailyStatisticsJob(Carbon $date, ?int $organizationId = null)
 ```php
 // Scheduled: every 5 minutes, withoutOverlapping()
 // Cutoff: 30 minutes of inactivity
-// Processes: Cart::active()->where('updated_at', '<', now()->subMinutes(30))
+// Processes: active carts not used for 30 minutes whose break has not been counted (abandoned_at null or <= updated_at)
 // Chunk size: 100 carts per chunk
+// Writes only abandoned_at, with a conditional UPDATE: a cart used or ordered since it was read is skipped, without an event
+// Never changes the cart's status, lines or updated_at: statistics take no part in cart logic
 ```
 
 ---

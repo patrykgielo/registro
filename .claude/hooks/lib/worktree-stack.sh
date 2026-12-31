@@ -17,6 +17,11 @@
 REGISTRO_WT_PREFIX="gatewt-"
 # Label carrying the directory a stack was created for.
 REGISTRO_WT_LABEL="pl.registro.worktree-stack"
+# The same two for a directory's browser preview (scripts/local/worktree-preview.sh).
+# Here because the test stack must know a preview exists: both mount the
+# directory's vendor/ and public/build/.
+REGISTRO_PREVIEW_PREFIX="prevwt-"
+REGISTRO_PREVIEW_LABEL="pl.registro.worktree-preview"
 
 # registro_git_at DIR ARGS... -- git about DIR, not about whatever repository the
 # calling git hook's environment points at.

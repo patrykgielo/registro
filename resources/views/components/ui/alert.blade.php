@@ -3,6 +3,7 @@
     'title' => null,
     'dismissible' => false,
     'icon' => null,
+    'role' => 'alert',
 ])
 
 @php
@@ -21,7 +22,7 @@ $iconName = $icon ?? $config['icon'];
         'rounded-lg border p-4',
         $config['bg'],
     ]) }}
-    role="alert"
+    role="{{ $role }}"
     @if($dismissible) x-data="{ open: true }" x-show="open" x-transition @endif
 >
     <div class="flex gap-3">

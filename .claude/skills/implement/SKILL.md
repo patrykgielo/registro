@@ -38,15 +38,18 @@ need it even when you do the work yourself.
 4. Files the change will touch, their areas and the risk level (`progi-ryzyka.md`); which hot
    files (`pliki-gorace.md`) it may change. If the area has a card (`app/docs/obszary/`), read
    it now and put its path in the order: it names the invariants, the tests to run and the
-   documents to update.
+   documents to update. Before you write "no other area is touched", search the code
+   (case-insensitive) for other users of the same values, words or pattern. Every line you put
+   under "already known" carries its source: the command you ran, or the file and line you read.
+   What you only inferred goes under "to check".
 5. The ticket. Every change to product code has one (`zasady-produktu.md`, rule 11): find it or
-   create it before the code. A change to agent configuration, rules or tooling has none.
+   create it before the code, with `scripts/clickup.py` (`app/docs/guides/clickup.md`). A change to agent configuration, rules or tooling has none.
 
 The level ADDS these, and each one is part of this task (`progi-ryzyka.md`, "Co obowiązuje dziś"):
 
 | Level | Added |
 |---|---|
-| high | the full test suite; the report's evidence repeated by `verifier` before the pull request (give it the order and the report, not your opinion) |
+| high | the full test suite; the report's evidence repeated by `verifier` before the pull request (give it the order and the report, not your opinion; if you did the work yourself, write the seven-point report yourself and give it that) |
 | critical | the above, and: a test that reproduces the problem BEFORE the change; the MySQL concurrency test when reservations, cart or stock are touched; a list of abuses in the order (who could exploit this, and how) |
 
 State: **"Area: [n]. Risk: [level]. Criteria: [count]. Ticket: [id / none: tooling]."**
@@ -80,9 +83,23 @@ The agent gets the order from Gate 1 in full, and answers with the seven-point r
 
 A report is not proof. Before going on: read the diff yourself, repeat one of the report's
 evidence commands, read point 4 (not verified) and point 6 (questions), and turn point 5
-(findings outside scope) into tickets in this same turn.
+(findings outside scope) into tickets in this same turn. Save the report to a file when it
+arrives: the verifier needs its text, and a long session loses it.
 
-For a bug: write the test that reproduces it first, and see it fail.
+After `laravel-senior-architect` or `frontend-ui-architect` stops, the quality gate has checked
+their directory, or has not. Note the time you start the agent, then read the gate's lines:
+`tail -n 5 <main checkout>/storage/logs/subagent-quality-gate.log`. Only a `PASSED` line that
+names that directory AND is later than the agent's start means Pint and tests ran on this work,
+and only when no `NOT VERIFIED -- second stop` line follows it: that line names no directory and
+cancels every earlier `PASSED` of the same agent.
+Anything else (`SKIPPED`, `NOT VERIFIED`, `BLOCKED` followed by a second stop, an older line, no
+line) means nothing checked the final state: Gate 5 is then the first run, not a repeat. The
+guide from Gate 3 lists the lines.
+
+For a bug: write the test that reproduces it first, and see it fail. When the fix is already in
+the tree, show the red result with `bash scripts/local/red-run.sh <directory> <test files>`: in
+a throwaway copy inside the container it runs the tests on the current code (they must pass) and
+then on the old code, and it does not write to the directory. Never stash or check out to see red.
 
 ## GATE 5: Tests
 
@@ -117,8 +134,11 @@ green; changing an existing assertion needs the user's approval.
 ## GATE 6: Reviews
 
 Run them in parallel. Nothing is committed yet, so the scope each reviewer gets is: the directory,
-"the working tree against `origin/develop`", and the untracked files by name (from
-`git status --short`). Add the acceptance criteria and the risk level; never your own verdict.
+the command `git diff HEAD`, and the untracked files by name (from `git status --short -uall`).
+Never "against `origin/develop`": as soon as `develop` moves, that diff shows other people's
+commits in reverse. For work that is already committed the command is
+`git diff --merge-base origin/develop`. Add the acceptance criteria and the risk level; never
+your own verdict.
 
 | Review | When |
 |---|---|
@@ -128,8 +148,10 @@ Run them in parallel. Nothing is committed yet, so the scope each reviewer gets 
 | `devops-engineer` | any change to scripts, Docker, CI or hooks |
 
 Then ONE fix round: apply blockers and should-fix items, rerun Gate 5, and run `code-reviewer`
-once more on the fix. Anything still open after that goes to the user, with your recommendation;
-do not start a second round on your own.
+once more on the fix. A should-fix item that lies outside the order (another area, a hot file,
+behaviour beyond the ticket) is not applied here: it becomes a ticket in this turn and is listed
+under "Left open". Anything still open after the round goes to the user, with your
+recommendation; do not start a second round on your own.
 
 State: **"Reviews: [which]. Blockers: [n fixed]. Left open: [list or none]."**
 

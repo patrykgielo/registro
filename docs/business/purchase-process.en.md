@@ -21,13 +21,39 @@ The entire purchase path sits behind authentication — see
 | 1 | `GET /wypozyczalnia` (on a mixed business also `GET /uslugi`, which lists both kinds of item) | none | Catalogue (`RentalController`/`ServiceController`) |
 | 2 | `GET /wypozyczalnia/{category}/{product}` (a product without a category: `GET /wypozyczalnia/produkt/{product}`) | none | Product page — availability calendar, "Add to cart" |
 | 3 | `POST /koszyk/dodaj` (`cart.add`) | auth + tenant | Adds item + date range to cart |
-| 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Cart review; availability re-checked on every update |
-| 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Single-page checkout form. First load stamps `checkout_started_at`, fires `checkout.started` analytics event, pre-fills from user profile |
+| 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Cart review; availability, dates and prices are checked each time it is opened |
+| 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Single-page checkout form; it opens when every line can be ordered. First load stamps `checkout_started_at`, fires `checkout.started` analytics event, pre-fills from user profile |
 | 6 | `POST /koszyk/zamowienie` (`checkout.submit`) | auth + tenant, throttle 6/min | `SubmitCheckoutRequest` validates → `CartService::convertToOrder()` (DB transaction, `lockForUpdate` on cart) → registers P24 transaction → fires `checkout.submitted` → redirects to P24 |
 | 7 | P24 gateway | external | Customer completes payment on Przelewy24's page |
 | 8 | `GET /koszyk/powrot` (`checkout.return`) | auth + tenant | Return page — looks up order by `p24_session_id`; shows success/pending/cancelled/not-found; **no payment action taken here** |
 | 9 | `POST /webhooks/przelewy24` (async, server-to-server) | none (excluded from CSRF+auth) | Verifies P24 signature, calls `verify()`, creates `Payment`, transitions order to `paid`, fires `OrderPaid` |
 | 10 | `GET /moje-zamowienia/{order}` (`orders.show`) | auth + tenant, ownership enforced | Order detail page |
+
+## How long the cart waits
+
+The cart waits for the customer for **7 days after it was last used**. The time starts again when the customer adds a
+product, changes a quantity, removes a line or goes to the checkout. The cart belongs to the account, so after logging out
+and in again, also on another device, the customer finds the same products, dates and quantities. After 7 days without
+use the cart is emptied.
+
+The cart does not reserve equipment. Only a placed order does.
+
+## What the customer sees on returning to the cart
+
+| What changed | What the customer sees | What the customer does |
+|---|---|---|
+| The equipment is no longer available for these dates | A message on that line | Removes the line |
+| Fewer pieces are available than chosen | The number of available pieces | Reduces the quantity or removes the line |
+| The dates have already started | A message on that line | Removes the line and adds the product with new dates |
+| The product can no longer be ordered | A message on that line | Removes the line |
+| The company changed the price | The current price and the previous amount | Nothing, the current price applies |
+
+While the cart holds a line that cannot be ordered, the way to the checkout is closed. The other lines stay as they are.
+Availability is checked once more at the moment the order is placed: if someone else has ordered the equipment in the
+meantime, the customer returns to the cart and sees which line it concerns.
+
+The amount is checked in the same way. If it changed while the customer was filling in the form, the order is not placed
+yet. The customer returns to the form with the data still filled in, sees the new amount and decides whether to order.
 
 ## Full funnel diagram
 
@@ -53,7 +79,9 @@ flowchart LR
 
     CART_VIEW -- "Place order" --> CO_EMPTY{Cart empty?}
     CO_EMPTY -- Yes --> CART_VIEW
-    CO_EMPTY -- No --> CHECKOUT_PAGE
+    CO_EMPTY -- No --> CO_LINES{Can every line\nbe ordered?}
+    CO_LINES -- "No: marked lines" --> CART_VIEW
+    CO_LINES -- Yes --> CHECKOUT_PAGE
 
     subgraph FORMULARZ ["GET /koszyk/zamowienie — Single-page checkout (Alpine.js)"]
         CHECKOUT_PAGE["Checkout form\nPre-filled from user profile"]

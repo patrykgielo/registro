@@ -51,6 +51,23 @@ programmatically via `OrderService::cancel()` rather than through the
 standard row action. See [Cancellation](customer-journey-cancellation.md) for
 the full breakdown of who can cancel from where.
 
+### Finding orders on the list
+
+Click the filter icon above the order list, choose the values and apply them.
+
+| Filter | What it shows |
+|---|---|
+| Oddział (branch) | orders picked up at the chosen branch, including a switched-off one |
+| Status | orders in one or several chosen statuses, e.g. "Opłacone" (paid) and "Sprzęt u klienta" (equipment with the customer) |
+| Od, Do (from, to) | orders placed in the given period |
+| Status kaucji (deposit status) | orders with the chosen deposit state |
+
+The branch filter and column appear once the company has at least two branches. The column adds "(wyłączony)" (switched
+off) or "(usunięty)" (deleted) to the name, and shows a dash for an order without a branch. "Oddział odbioru" (pickup
+branch) at the top of the order page is described the same way; with one branch left it appears only when the order's own
+branch was deleted. The chosen filters are part of the page address, so a
+view can be bookmarked.
+
 ### Corrected order state diagram (business view)
 
 ```mermaid
@@ -140,6 +157,9 @@ admin can correct it.
 | Mark picked up | `Confirmed` | → `Active` |
 | Mark returned | `Active` | → `Returned` |
 | Cancel | not already `Returned`/`Cancelled`/`Expired` | Requires a reason → `Cancelled` |
+
+Narrow the rental list with the filters "Oddział" (branch, from two branches up), "Status" (several at once) and
+"Przedmiot" (item). The "Oddział" column shows a dash when the rental has no branch or the branch was deleted.
 
 All rental state changes are bare `$record->update()` calls — **no events
 fire and no customer notifications are sent for any rental admin action.**

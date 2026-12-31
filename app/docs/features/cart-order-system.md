@@ -36,6 +36,59 @@ Admins manage orders in the Filament panel.
 with fallback to legacy `rentals` table (Sprint 2 coexistence; `rentals` fallback can be
 removed once all legacy records are exhausted).
 
+### Cart lifetime
+
+A cart waits for the customer for **7 days after its last use** (owner decision, 2026-12-31), also after logging out or
+clearing the browser: it belongs to the account, not to the session. `carts:delete-expired` (every 5 minutes) reads
+`carts.updated_at` and `retention.carts_days`; `carts.expires_at` plays no part. The cart does not reserve equipment.
+
+| Counts as using the cart | Does not |
+|---|---|
+| adding a product (also when it is refused as unavailable), changing a quantity, removing a line, opening the checkout, submitting it | opening `/koszyk`, browsing the catalogue |
+| moving the cart to another branch (it writes `carts.location_id`) | choosing the branch the cart already has |
+| a failed payment registration, which gives the cart back (`reactivate()`) | |
+
+- Writing a `cart_items` row does not touch the cart row. The requests in the first row therefore call
+  `CartService::getOrCreateCart(..., recordActivity: true)`, which updates `updated_at` under the row lock **before**
+  the change is made. A new endpoint in which the customer changes lines must do the same.
+- The command deletes by key and repeats the condition, so a cart used after the batch was read stays.
+- **Statistics are separate.** `MarkCartsAbandonedJob` (every 5 minutes) counts a break of 30 minutes as one
+  `cart.abandoned` event and writes only `carts.abandoned_at`; the cart stays `active` and keeps its lines. Each break
+  counts once: the next one needs a use after the previous count (`abandoned_at <= updated_at`). The write goes through
+  `toBase()`, because an Eloquent update also writes `updated_at` and would restart the 7 days.
+- Nothing sets the status `abandoned` any more. `carts:cleanup-abandoned` removes the carts that got it earlier.
+
+### What the cart checks before the checkout opens
+
+`CartService::lineProblems()` judges every line when the cart page or the checkout is opened, with the same rules in
+the same order as `convertToOrder()` (both use `judgeLines()`):
+
+| Problem (`CartLineProblemReason`) | When | Way out |
+|---|---|---|
+| `NotOrderable` | `Service::isOrderableOnline()` is false | remove the line |
+| `DatesPassed` | the first day is before today | remove the line |
+| `PriceOutdated` | the stored total is not above zero (`hasStalePrice()`) | remove the line and add it again |
+| `Unavailable` | fewer pieces than the line needs, counting the earlier accepted lines of the same product and branch with overlapping dates | remove the line, or reduce the quantity if some pieces are left |
+
+The line stays in the cart with its message, and `checkout.show` redirects to the cart while any problem is left.
+Nothing is removed for the customer. The page reads without locks and in a constant number of queries per distinct
+period (`availabilityForServices()`); the binding check is still the one under lock in `convertToOrder()`. When that one
+refuses, the customer goes to the cart, where the line can be removed.
+
+**Current price.** The cart page and the checkout call `CartService::refreshPrices()`, which stores the current rate and
+returns the previous amount per piece. `CartPriceChanges` keeps it in the session until the order is placed, so both pages
+say what the price was.
+
+**The amount the customer confirmed.** The form carries `shown_total`. `convertToOrder()` compares it, under the lock on
+the products, with what the cart costs at the current rates (`CartTotalChangedException` when they differ). No order is
+created then: the customer returns to the form, which says so and shows the new amount next to the data already entered.
+Comparing stored prices alone is not enough, because opening the cart in another tab already replaces them. The value is
+only compared, never used as a price.
+
+**Quantity.** `updateQuantity()` never refuses a reduction for lack of stock, because the cart page asks for one. A
+product that can no longer be ordered refuses every change of quantity. Lines whose dates have started do not count
+towards the demand of other lines on the cart page and at checkout; a change of branch still counts them.
+
 ### Order State Machine (`OrderStatusStateMachine`)
 
 ```
@@ -116,7 +169,11 @@ pending_payment → paid → confirmed → in_progress → completed
 ### Scheduled Jobs
 - `app/Console/Commands/CleanupExpiredOrders.php` — cancels `pending_payment` orders past `expires_at`
   - Schedule: every 5 minutes, `->withoutOverlapping()->onOneServer()`
-- `app/Console/Commands/CleanupAbandonedCarts.php` — deletes `abandoned` carts older than 7 days
+- `app/Console/Commands/DeleteExpiredCarts.php` — deletes carts not used for 7 days (see "Cart lifetime")
+  - Schedule: every 5 minutes, `->withoutOverlapping()->onOneServer()`
+- `app/Jobs/MarkCartsAbandonedJob.php` — statistics: counts a 30-minute break as `cart.abandoned`, the cart stays as it is
+  - Schedule: every 5 minutes, `->withoutOverlapping()->onOneServer()`
+- `app/Console/Commands/CleanupAbandonedCarts.php` — deletes carts with the former status `abandoned` older than 7 days
   - Schedule: daily at 02:00, `->withoutOverlapping()->onOneServer()`
 
 ---
@@ -231,9 +288,11 @@ method. Rental extensions do not use it yet.
 The product page shows "add to cart" only when the method is true, and no amounts at all for a price-on-request
 product. The cart page marks a line that can no longer be ordered, before the customer fills in the checkout form.
 
-**Prices are not recalculated at checkout.** The customer pays the amount shown in the cart. A silent recalculation
-would charge a different amount than the one accepted; showing a changed price and asking again belongs to the price
-promotions work (offer phase 8).
+**The current price applies, and the customer sees it before ordering.** Opening the cart or the checkout writes the
+current price to its lines. `convertToOrder()` writes no price: under the lock it refuses the order when a stored price
+is no longer current or the total differs from the one the form showed (`shown_total`), and the customer returns to the
+form with the current prices. Opening the pages does not reprice a line whose product cannot be ordered online, nor one
+whose stored total is not above zero; the latter gets the current price when the customer changes its quantity.
 
 **Entry of the data:** the panel and the catalogue import require `price_per_day` of at least 0.01. A price-on-request
 product may keep 0: the field is required, but the storefront hides the amount and the cart refuses the product. (A line
@@ -343,6 +402,9 @@ introduce the underlying issue.
 ## Tests
 
 - `tests/Feature/Cart/AddToCartTest.php` — 12 tests (incl. availability bag isolation)
+- `tests/Feature/Cart/CartActivityTest.php` — what counts as using the cart, and the statistics job meeting a cart in use
+- `tests/Feature/Cart/CartStepChecksTest.php` — lines that cannot be ordered, the closed checkout, the current price
+- `tests/Unit/Commands/DeleteExpiredCartsTest.php` — the end of a cart after 7 days
 - `tests/Feature/Cart/CheckoutFlowTest.php` — 15 tests (incl. availability-vs-payment-failure, multi-item availability)
 - `tests/Unit/Services/CartServiceTest.php` — incl. `convertToOrder` reporting every unavailable item, not just the first
 - `tests/Feature/Orders/CustomerOrdersTest.php` — 10 tests (IDOR coverage)

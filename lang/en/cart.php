@@ -22,6 +22,16 @@ return [
     'checkout' => 'Checkout',
     'continue_shopping' => 'Continue shopping',
     'empty_title' => 'Your cart is empty',
+    'blocked_title' => 'Some items in your cart cannot be ordered right now',
+    'blocked' => 'To go to checkout, correct or remove the marked items.',
+    'line' => [
+        'unavailable' => 'There are no pieces left for these dates. Remove this item from your cart to go to checkout.',
+        'fewer_left' => 'Available for these dates: :available pcs. Reduce the quantity or remove this item from your cart to go to checkout.',
+        'dates_passed' => 'These dates have already started. Remove this item from your cart to go to checkout. You can add the equipment again with new dates.',
+        'dates_passed_named' => '“:service” (:period): these dates have already started. Remove this item from your cart.',
+        'price_changed' => 'The price of this item has changed. Previously: :amount.',
+        'price_changed_named' => '“:service”: the price has changed from :from to :to.',
+    ],
     'location_change' => [
         'title' => 'Change the pickup branch?',
         'intro_with_current' => 'You have items in your cart for pickup at the “:current” branch. Switching to the :new branch will change the pickup location of the whole order — we have checked the availability of your items at the new branch below.',

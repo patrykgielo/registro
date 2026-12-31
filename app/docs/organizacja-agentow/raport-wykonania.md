@@ -9,7 +9,7 @@ agentów (`.claude/agents/`); treść może być po polsku.
 |---|---|---|
 | 1 | **Result** | Jedno zdanie: zrobione, zrobione częściowo albo przerwane. Przy przerwaniu: na czym. |
 | 2 | **Changes** | Pliki zmienione i nowe, jedna linia na plik: co i po co. Commit, jeśli zlecenie kazało zatwierdzić. |
-| 3 | **Evidence** | Każde twierdzenie „działa" z poleceniem i liczbą: `Tests: 5323 passed`, nie „testy przeszły". Dla błędu: wynik testu na starym kodzie (czerwony) i na nowym (zielony). |
+| 3 | **Evidence** | Każde twierdzenie „działa" z poleceniem i liczbą: `Tests: 5323 passed`, nie „testy przeszły". Dla błędu: wynik testu na starym kodzie (czerwony) i na nowym (zielony); czerwony z polecenia `scripts/local/red-run.sh`, które da się powtórzyć. Liczba z jednorazowego skryptu jest dowodem tylko razem z tym skryptem albo ścieżką do niego. |
 | 4 | **Not done / not verified** | Czego agent nie zrobił i czego nie sprawdził. **Nigdy puste.** Agent UI wpisuje tu, co trzeba obejrzeć w przeglądarce, bo sam jej nie ma. |
 | 5 | **Findings outside scope** | Usterki i długi zauważone obok. Tylko opis i miejsce w kodzie. Agent ich nie naprawia. |
 | 6 | **Decisions needed** | Pytania do koordynatora albo właściciela. Agent nie może zapytać w trakcie, więc zatrzymuje tę część pracy i pyta tutaj. |
