@@ -68,7 +68,7 @@ the same order as `convertToOrder()` (both use `judgeLines()`):
 | `NotOrderable` | `Service::isOrderableOnline()` is false | remove the line |
 | `DatesPassed` | the first day is before today | remove the line |
 | `PriceOutdated` | the stored total is not above zero (`hasStalePrice()`) | remove the line and add it again |
-| `Unavailable` | fewer pieces than the line needs, counting the other lines of the same product, branch and dates | remove the line, or reduce the quantity if some pieces are left |
+| `Unavailable` | fewer pieces than the line needs, counting the earlier accepted lines of the same product and branch with overlapping dates | remove the line, or reduce the quantity if some pieces are left |
 
 The line stays in the cart with its message, and `checkout.show` redirects to the cart while any problem is left.
 Nothing is removed for the customer. The page reads without locks and in a constant number of queries per distinct
@@ -85,8 +85,9 @@ created then: the customer returns to the form, which says so and shows the new 
 Comparing stored prices alone is not enough, because opening the cart in another tab already replaces them. The value is
 only compared, never used as a price.
 
-**Quantity.** `updateQuantity()` never refuses a reduction, because the cart page asks for one. Lines whose dates have
-started do not count towards the demand of other lines.
+**Quantity.** `updateQuantity()` never refuses a reduction for lack of stock, because the cart page asks for one. A
+product that can no longer be ordered refuses every change of quantity. Lines whose dates have started do not count
+towards the demand of other lines on the cart page and at checkout; a change of branch still counts them.
 
 ### Order State Machine (`OrderStatusStateMachine`)
 
@@ -287,9 +288,11 @@ method. Rental extensions do not use it yet.
 The product page shows "add to cart" only when the method is true, and no amounts at all for a price-on-request
 product. The cart page marks a line that can no longer be ordered, before the customer fills in the checkout form.
 
-**Prices are not recalculated at checkout.** The customer pays the amount shown in the cart. A silent recalculation
-would charge a different amount than the one accepted; showing a changed price and asking again belongs to the price
-promotions work (offer phase 8).
+**The current price applies, and the customer sees it before ordering.** Opening the cart or the checkout writes the
+current price to its lines. `convertToOrder()` writes no price: under the lock it refuses the order when a stored price
+is no longer current or the total differs from the one the form showed (`shown_total`), and the customer returns to the
+form with the current prices. Opening the pages does not reprice a line whose product cannot be ordered online, nor one
+whose stored total is not above zero; the latter gets the current price when the customer changes its quantity.
 
 **Entry of the data:** the panel and the catalogue import require `price_per_day` of at least 0.01. A price-on-request
 product may keep 0: the field is required, but the storefront hides the amount and the cart refuses the product. (A line

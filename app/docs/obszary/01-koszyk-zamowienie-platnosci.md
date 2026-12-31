@@ -67,6 +67,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 15 | Koszyk czeka 7 dni od ostatniego użycia (dodanie, zmiana, usunięcie pozycji, otwarcie i wysłanie kasy), także po wylogowaniu i gdy zadanie z harmonogramu trafi w środek żądania | `getOrCreateCart(recordActivity: true)`, `DeleteExpiredCarts` | `DeleteExpiredCartsTest`, `CartActivityTest::test_using_the_cart_restarts_its_thirty_minutes`, `::test_the_cart_waits_for_days_also_after_logging_out` |
 | 16 | Statystyka tylko zlicza: `cart.abandoned` raz na przerwę, bez zmiany koszyka | decyzja właściciela 31.12.2026; `MarkCartsAbandonedJob` | `CartActivityTest::test_a_break_is_counted_and_the_customer_keeps_the_cart`, `::test_each_break_is_counted_once` |
 | 17 | Pozycja, której nie można zamówić (brak sztuk, termin już się zaczął, wycofana, bez ceny), zostaje w koszyku z informacją i zamyka drogę do kasy; nic nie znika samo | decyzja właściciela 31.12.2026; `lineProblems()` | `CartStepChecksTest` |
+| 18 | Dane klienta z profilu i z poprzedniego wysłania trafiają do skryptu formularza bez zmian, cokolwiek zawierają | `@js($formState)` w `checkout/show.blade.php`; `frontend-quality.md` | `CheckoutFormStateTest`, `ViewScriptDataTest` |
 
 ## Testy obszaru
 

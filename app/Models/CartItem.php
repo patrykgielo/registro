@@ -79,7 +79,7 @@ class CartItem extends Model
 
     /**
      * The stored line total is not above zero (written by an older version, or while the price was 0). Checkout
-     * refuses such a line: prices are not recalculated there, so the customer removes it and adds it again.
+     * refuses such a line and opening the cart does not reprice it: the customer changes the quantity or adds it again.
      */
     public function hasStalePrice(): bool
     {
