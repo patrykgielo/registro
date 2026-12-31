@@ -29,6 +29,14 @@ Cała ścieżka zakupowa znajduje się za uwierzytelnieniem — zobacz
 | 9 | `POST /webhooks/przelewy24` (async, server-to-server) | brak (wyłączone z CSRF+auth) | Weryfikuje podpis P24, wywołuje `verify()`, tworzy `Payment`, przechodzi zamówienie do `paid`, wywołuje `OrderPaid` |
 | 10 | `GET /moje-zamowienia/{order}` (`orders.show`) | auth + tenant, wymuszone posiadanie | Strona szczegółów zamówienia |
 
+## Jak długo koszyk czeka
+
+Koszyk czeka na klienta **30 minut od ostatniego użycia**. Czas liczy się od nowa, gdy klient doda produkt, zmieni
+ilość, usunie pozycję albo przejdzie do kasy, więc spokojne kompletowanie sprzętu go nie opróżnia. Koszyk nie rezerwuje
+sprzętu: dostępność jest sprawdzana jeszcze raz przy składaniu zamówienia.
+
+Po dłuższej przerwie klient zaczyna od pustego koszyka i dodaje produkty ponownie.
+
 ## Pełny diagram lejka
 
 ```mermaid

@@ -41,7 +41,7 @@ class CheckoutController extends Controller
 
         abort_unless($org !== null, 404);
 
-        $cart = $this->cart->getOrCreateCart($org, auth()->user());
+        $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         if ($cart->items->isEmpty()) {
             return redirect()->route('cart.show')

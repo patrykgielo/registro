@@ -52,7 +52,8 @@ class SubmitCheckoutRequest extends FormRequest
             return;
         }
 
-        $cart = app(CartService::class)->getOrCreateCart($org, auth()->user());
+        // The first lookup of the submit request: from here on the abandonment job leaves this cart alone.
+        $cart = app(CartService::class)->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         $this->merge(['pickup_location_id' => $cart->location_id]);
     }

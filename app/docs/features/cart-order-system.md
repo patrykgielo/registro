@@ -36,6 +36,25 @@ Admins manage orders in the Filament panel.
 with fallback to legacy `rentals` table (Sprint 2 coexistence; `rentals` fallback can be
 removed once all legacy records are exhausted).
 
+### Cart lifetime
+
+A cart is marked `abandoned` 30 minutes after the customer last **used** it, not 30 minutes after it was created.
+`MarkCartsAbandonedJob` runs every 5 minutes and reads `carts.updated_at`; `carts.expires_at` plays no part.
+
+| Restarts the 30 minutes | Does not |
+|---|---|
+| adding a product (also when it is refused as unavailable), changing a quantity, removing a line, opening the checkout, submitting it | opening `/koszyk`, browsing the catalogue |
+| moving the cart to another branch (it writes `carts.location_id`) | choosing the branch the cart already has |
+| a failed payment registration, which gives the cart back (`reactivate()`) | |
+
+- Writing a `cart_items` row does not touch the cart row. The requests in the first row therefore call
+  `CartService::getOrCreateCart(..., recordActivity: true)`, which updates `updated_at` under the row lock **before**
+  the change is made. A new endpoint in which the customer changes lines must do the same.
+- The job marks each cart with one conditional `UPDATE` (still `active`, still older than the cutoff). It reads carts in
+  batches, so a cart used or ordered after the batch was read stays as it is and sends no `cart.abandoned` event.
+- The next visit after abandonment gets a new, empty cart. The old one is deleted after 7 days
+  (`carts:cleanup-abandoned`).
+
 ### Order State Machine (`OrderStatusStateMachine`)
 
 ```
@@ -115,6 +134,8 @@ pending_payment → paid → confirmed → in_progress → completed
 
 ### Scheduled Jobs
 - `app/Console/Commands/CleanupExpiredOrders.php` — cancels `pending_payment` orders past `expires_at`
+  - Schedule: every 5 minutes, `->withoutOverlapping()->onOneServer()`
+- `app/Jobs/MarkCartsAbandonedJob.php` — marks carts unused for 30 minutes as `abandoned` (see "Cart lifetime")
   - Schedule: every 5 minutes, `->withoutOverlapping()->onOneServer()`
 - `app/Console/Commands/CleanupAbandonedCarts.php` — deletes `abandoned` carts older than 7 days
   - Schedule: daily at 02:00, `->withoutOverlapping()->onOneServer()`
@@ -343,6 +364,7 @@ introduce the underlying issue.
 ## Tests
 
 - `tests/Feature/Cart/AddToCartTest.php` — 12 tests (incl. availability bag isolation)
+- `tests/Feature/Cart/CartActivityTest.php` — what restarts the cart's 30 minutes, and the job meeting a cart in use
 - `tests/Feature/Cart/CheckoutFlowTest.php` — 15 tests (incl. availability-vs-payment-failure, multi-item availability)
 - `tests/Unit/Services/CartServiceTest.php` — incl. `convertToOrder` reporting every unavailable item, not just the first
 - `tests/Feature/Orders/CustomerOrdersTest.php` — 10 tests (IDOR coverage)

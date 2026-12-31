@@ -309,7 +309,7 @@ Fired by Laravel code directly to `IngestAnalyticsEventsJob`.
 | `checkout.started` | `CheckoutController::show()` | First time user opens checkout page for a given cart (`checkout_started_at === null`) | `item_count`, `cart_total` |
 | `checkout.submitted` | `CheckoutController::submit()` | After successful `convertToOrder()` call | `order_id`, `total_amount` |
 | `order.completed` | `RecordAnalyticsOnOrderPaid` listener | `OrderPaid` event (payment confirmed) | `order_id`, `order_number`, `total_amount`, `item_count`, `is_b2b` |
-| `cart.abandoned` | `MarkCartsAbandonedJob` | Cart status = 'active', `updated_at` < 30 min ago — processed every 5 min | `cart_id`, `item_count`, `checkout_started`, `last_step` |
+| `cart.abandoned` | `MarkCartsAbandonedJob` | Cart status = 'active', not used for 30 min (`updated_at`; see "Cart lifetime" in `app/docs/features/cart-order-system.md`) — processed every 5 min | `cart_id`, `item_count`, `checkout_started`, `last_step` |
 
 **`item_count` is `sum(quantity)`, not a row count (since Faza 3 krok 2, lokalizacje).** A
 `CartItem`/`OrderItem` with `quantity` N expands into N `OrderItem` rows of quantity 1 each at
@@ -564,6 +564,7 @@ new RecalculateDailyStatisticsJob(Carbon $date, ?int $organizationId = null)
 // Cutoff: 30 minutes of inactivity
 // Processes: Cart::active()->where('updated_at', '<', now()->subMinutes(30))
 // Chunk size: 100 carts per chunk
+// Marks each cart with a conditional UPDATE; a cart used or ordered since it was read is skipped, without an event
 ```
 
 ---
