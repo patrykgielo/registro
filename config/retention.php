@@ -18,7 +18,8 @@ declare(strict_types=1);
  * Ephemeral data (no legal obligation — purged as soon as no longer needed):
  * - analytics_months: GDPR LIA (Legitimate Interest Assessment) retention cap.
  *   13 months = 1 full year of comparisons + current month.
- * - carts_days: Abandoned carts hold no booking value after 7 days.
+ * - carts_days: A cart waits for the customer this long after its last use, then it is deleted
+ *   (carts:delete-expired; owner decision, 2026-12-31).
  * - statistics_days: Daily snapshots beyond 1 year have diminishing analytical value.
  *   Super-admin can backfill historical data from orders if needed.
  */

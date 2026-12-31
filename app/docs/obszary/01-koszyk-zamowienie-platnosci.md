@@ -28,7 +28,7 @@ zamówień, strona po złożeniu zamówienia.
 
 | Plik | Rola |
 |---|---|
-| `app/Services/Cart/CartService.php` | tworzenie koszyka i zmiany pozycji na żądanie klienta (`getOrCreateCart`, `addItem`, `updateQuantity`, `removeItem`, `setLocation`, `reactivate`) oraz `convertToOrder()`; koszyk zmieniają też `CheckoutController::show()` (`checkout_started_at`), `MarkCartsAbandonedJob`, `CleanupAbandonedCarts`, usuwanie danych (`AccountAnonymizer`, `PurgeClosedOrganizationsCommand`) i `RevertCatalogImport` (pozycje) |
+| `app/Services/Cart/CartService.php` | tworzenie koszyka i zmiany pozycji na żądanie klienta (`getOrCreateCart`, `addItem`, `updateQuantity`, `removeItem`, `setLocation`, `reactivate`) oraz `convertToOrder()`; koszyk zmieniają też `CheckoutController::show()` (`checkout_started_at`), `DeleteExpiredCarts`, `MarkCartsAbandonedJob` (tylko `abandoned_at`), `CleanupAbandonedCarts`, usuwanie danych (`AccountAnonymizer`, `PurgeClosedOrganizationsCommand`) i `RevertCatalogImport` (pozycje) |
 | `app/Http/Controllers/CartController.php`, `app/Http/Requests/Cart/AddToCartRequest.php` | koszyk; limit ilości w pozycji |
 | `app/Http/Controllers/CheckoutController.php` | formularz, wysłanie, kompensacja po błędzie bramki, strona powrotu |
 | `app/Http/Requests/Checkout/SubmitCheckoutRequest.php` | walidacja danych, zgód, metody rozliczenia i punktu odbioru |
@@ -41,7 +41,8 @@ zamówień, strona po złożeniu zamówienia.
 | `app/Exceptions/RentalUnavailableException.php` | komunikaty o braku sprzętu i pozycjach nie do zamówienia |
 | `resources/views/cart/show.blade.php`, `cart/location-change-confirm.blade.php`, `checkout/show.blade.php`, `checkout/return.blade.php` (w `resources/views/`) | ekrany klienta |
 | `config/przelewy24.php` | klucze bramki i dodatkowy czas na płatność |
-| `app/Console/Commands/CleanupExpiredOrders.php`, `CleanupAbandonedCarts.php`, `app/Jobs/MarkCartsAbandonedJob.php`, `routes/console.php` | sprzątanie z harmonogramu |
+| `app/Support/Cart/CartLineProblem.php`, `CartPriceChanges.php`, `app/Enums/CartLineProblemReason.php` | dlaczego pozycji nie można zamówić; informacja o zmianie ceny |
+| `app/Console/Commands/CleanupExpiredOrders.php`, `DeleteExpiredCarts.php`, `CleanupAbandonedCarts.php`, `app/Jobs/MarkCartsAbandonedJob.php`, `routes/console.php` | sprzątanie z harmonogramu |
 
 Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 
@@ -52,7 +53,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 1 | Cena pozycji wynika ze stawek firmy; brak stawki opcjonalnej nie obniża ceny | zasady produktu nr 1; `calculatePricing()` | `ServiceTest::test_normal_rates_are_priced_as_before`, `::test_an_absent_optional_rate_never_lowers_the_price` |
 | 2 | Produktu nie do zamówienia online (nieaktywny, „na zapytanie", bez stawki dziennej) nie da się dodać ani zamówić | zasady produktu nr 8; `Service::isOrderableOnline()` | `AddToCartTest::test_a_product_that_cannot_be_ordered_is_not_added`, `CartServiceTest::test_add_item_judges_the_row_it_locks_not_the_callers_copy`, `CheckoutFlowTest::test_checkout_names_every_product_that_cannot_be_ordered_and_creates_no_order` |
 | 3 | Suma zamówienia to suma pozycji koszyka, także po rozbiciu na sztuki | `convertToOrder()` | `CartServiceTest::test_convert_to_order_expansion_does_not_change_the_order_total` |
-| 4 | Ceny nie są przeliczane przy składaniu zamówienia: klient płaci to, co widział w koszyku | `convertToOrder()`, `cart-order-system.md` | brak osobnego testu |
+| 4 | Obowiązuje aktualna cena, a klient nie zamawia za kwotę, której nie widział: kwota inna niż w formularzu (`shown_total`) wraca do niego z informacją, bez zamówienia | decyzja właściciela 31.12.2026; `refreshPrices()`, `convertToOrder()` pod blokadą | `CartStepChecksTest::test_the_cart_shows_the_current_price_and_says_what_it_was`, `::test_an_order_is_not_placed_at_a_price_the_company_no_longer_has`, `::test_an_order_is_not_placed_at_an_amount_the_form_did_not_show` |
 | 5 | Kaucja nie wchodzi do sumy; koszyk, formularz i zamówienie pokazują tę samą kwotę | `CartService::depositTotal()` | `CartDepositSummaryTest::test_the_cart_shows_the_deposit_of_several_lines_and_quantities`, `::test_cart_checkout_and_order_agree_on_the_amount` |
 | 6 | Zamówienia nie przekraczają stanu, także gdy dwie osoby składają je jednocześnie | `rental-availability.md` | `tests/Concurrency/CartCheckoutRaceTest::test_two_concurrent_checkouts_for_the_last_unit_only_one_succeeds` (tylko MySQL), `CartServiceTest::test_convert_to_order_rejects_repeated_add_of_same_item_with_overlapping_dates` |
 | 7 | Sprzęt jest sprawdzany i rezerwowany w tym oddziale, z którego klient go odbiera | `rental-availability.md` §9 | `CartLocationStockEnforcementTest::test_add_to_cart_is_rejected_when_the_customers_selected_branch_has_no_stock`, `tests/Concurrency/CartLocationChangeRaceTest::test_add_item_race_against_a_concurrent_location_change_keeps_the_new_cart_item_consistent_with_the_cart` (tylko MySQL) |
@@ -63,14 +64,16 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 12 | Powtórzone powiadomienie bramki nie księguje wpłaty drugi raz | status pod blokadą, unikalny `payments.p24_session_id` | brak testu |
 | 13 | Anulowane zamówienie wraca do opłaconego tylko, gdy istnieje udana płatność | `validatorForTransition()` | `OrderTest::test_state_machine_forbids_cancelled_to_paid_without_successful_payment` |
 | 14 | Wpłata przy odbiorze w innej kwocie wymaga potwierdzenia i powodu | `recordOfflinePayment()` | `OrderServiceTest::test_record_offline_payment_rejects_a_mismatched_amount_without_confirmation`, `::test_record_offline_payment_rejects_a_mismatched_amount_confirmed_but_without_a_reason` |
-| 15 | Dodanie, zmiana i usunięcie pozycji oraz otwarcie i wysłanie kasy chronią koszyk przed porzuceniem, także gdy zadanie z harmonogramu trafi w środek tego żądania | `getOrCreateCart(recordActivity: true)`, `MarkCartsAbandonedJob` | `CartActivityTest::test_using_the_cart_restarts_its_thirty_minutes`, `::test_the_job_running_in_the_middle_of_an_add_does_not_take_the_cart_away`, `::test_the_job_running_while_the_order_is_placed_does_not_take_the_cart_away`, `::test_a_cart_used_after_the_job_read_it_is_not_abandoned` |
+| 15 | Koszyk czeka 7 dni od ostatniego użycia (dodanie, zmiana, usunięcie pozycji, otwarcie i wysłanie kasy), także po wylogowaniu i gdy zadanie z harmonogramu trafi w środek żądania | `getOrCreateCart(recordActivity: true)`, `DeleteExpiredCarts` | `DeleteExpiredCartsTest`, `CartActivityTest::test_using_the_cart_restarts_its_thirty_minutes`, `::test_the_cart_waits_for_days_also_after_logging_out` |
+| 16 | Statystyka tylko zlicza: `cart.abandoned` raz na przerwę, bez zmiany koszyka | decyzja właściciela 31.12.2026; `MarkCartsAbandonedJob` | `CartActivityTest::test_a_break_is_counted_and_the_customer_keeps_the_cart`, `::test_each_break_is_counted_once` |
+| 17 | Pozycja, której nie można zamówić (brak sztuk, termin już się zaczął, wycofana, bez ceny), zostaje w koszyku z informacją i zamyka drogę do kasy; nic nie znika samo | decyzja właściciela 31.12.2026; `lineProblems()` | `CartStepChecksTest` |
 
 ## Testy obszaru
 
 ```bash
 docker compose exec -T app php artisan test --parallel tests/Feature/Cart
 docker compose exec -T app php artisan test --parallel tests/Feature/Webhooks
-docker compose exec -T app php artisan test --parallel --filter='CartService|CartDeposit|OrderService|Przelewy24|CleanupExpiredOrders|CleanupAbandonedCarts|OrderTest|CartTest|RentalLinePrice|ZeroRentalRate|RecordOfflinePayment|CrossTenantSessionFallback'
+docker compose exec -T app php artisan test --parallel --filter='CartService|CartDeposit|OrderService|Przelewy24|CleanupExpiredOrders|CleanupAbandonedCarts|DeleteExpiredCarts|OrderTest|CartTest|RentalLinePrice|ZeroRentalRate|RecordOfflinePayment|CrossTenantSessionFallback'
 docker compose exec -T app php artisan test tests/Unit/Models/ServiceTest.php
 docker compose exec -T app php artisan test tests/Feature/Localisation/ValidationLocaleHttpTest.php
 docker compose exec -T app php artisan test tests/Feature/LocationDeactivationCheckoutGuardTest.php
@@ -120,7 +123,9 @@ bash scripts/test-concurrency.sh
 
 - **Nie ma zakupu bez konta.** Trasy koszyka i zamówienia wymagają logowania, firmy (`RequireTenant`) i włączonego modułu wypożyczeń.
 - **Jeden aktywny koszyk na klienta w firmie** pilnuje baza przez `active_slot`, ustawiane w haku modelu. Zapis przez query builder musi ustawić je sam (`reactivate()`).
-- **Porzucenie koszyka** liczy się od `updated_at` wiersza koszyka (30 minut), nie od `expires_at`; porzucone są usuwane po 7 dniach. Zapis pozycji nie rusza wiersza koszyka, dlatego dodanie, zmiana ilości, usunięcie, otwarcie i wysłanie kasy wołają `getOrCreateCart(recordActivity: true)`. Samo otwarcie `/koszyk` nie odnawia czasu.
+- **Koniec koszyka** liczy się od `updated_at` wiersza koszyka (7 dni, `retention.carts_days`), nie od `expires_at`. Zapis pozycji nie rusza wiersza koszyka, dlatego dodanie, zmiana ilości, usunięcie, otwarcie i wysłanie kasy wołają `getOrCreateCart(recordActivity: true)`. Samo otwarcie `/koszyk` nie odnawia czasu.
+- **Status `abandoned` jest historyczny:** nic go już nie ustawia. Przerwę w używaniu koszyka zapisuje samo `abandoned_at`, dla statystyki.
+- **Koszyk i zamówienie oceniają pozycje tą samą metodą** (`judgeLines()`): strona koszyka bez blokad, zamówienie pod blokadą. Nowy powód odmowy dopisuje się tam, nie w kontrolerze ani w widoku.
 - **Koszyk nie blokuje sprzętu.** Blokuje dopiero zamówienie: opłacone i dalej, oraz `pending_payment` przed terminem ważności.
 - **Kolejność blokad:** najpierw wiersz koszyka, potem usługi rosnąco po id. Sam odczyt bez blokady pod MySQL potrafi zwrócić stan sprzed cudzego zatwierdzenia.
 - **`unit_price` to cena dnia albo tygodnia;** rozstrzyga `price_snapshot['unit']`. Tę samą regułę liczy PHP (`calculatePricing()`) i JavaScript na stronie produktu; opis pozycji składa `RentalLinePrice`.

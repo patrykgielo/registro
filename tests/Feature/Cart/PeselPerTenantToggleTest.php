@@ -108,6 +108,9 @@ class PeselPerTenantToggleTest extends TestCase
 
     private function cartWithItem(User $user, Organization $org, Service $service): Cart
     {
+        // The line below is priced at the product's current rate.
+        $service->update(['price_per_day' => 100]);
+
         $cart = Cart::factory()->active()->create([
             'user_id' => $user->id,
             'organization_id' => $org->id,

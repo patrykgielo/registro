@@ -126,6 +126,7 @@ class CheckoutGatewayUnconfiguredTest extends TestCase
     private function cartWithItem(): Cart
     {
         $service = Service::factory()->itemRental()->create([
+            'price_per_day' => 100,
             'organization_id' => $this->org->id,
             'quantity_total' => 5,
         ]);

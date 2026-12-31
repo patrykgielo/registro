@@ -39,7 +39,7 @@ class FunnelTrackingTest extends TestCase
     // MarkCartsAbandonedJob
     // -------------------------------------------------------------------------
 
-    public function test_mark_carts_abandoned_job_marks_stale_active_cart(): void
+    public function test_mark_carts_abandoned_job_records_the_break_and_leaves_the_cart_alone(): void
     {
         Queue::fake();
 
@@ -59,9 +59,12 @@ class FunnelTrackingTest extends TestCase
             new \App\Services\Analytics\AnalyticsEventDispatcher
         );
 
+        // Statistics only collect: the customer keeps the cart (owner decision, 2026-12-31).
         $this->assertDatabaseHas('carts', [
             'id' => $cart->id,
-            'status' => 'abandoned',
+            'status' => 'active',
+            'active_slot' => 1,
+            'updated_at' => (string) $cart->updated_at,
         ]);
 
         $this->assertNotNull($cart->fresh()->abandoned_at);

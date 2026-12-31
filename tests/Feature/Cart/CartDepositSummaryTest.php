@@ -61,22 +61,24 @@ class CartDepositSummaryTest extends TestCase
         });
     }
 
-    private function addLine(float|int|null $deposit, int $quantity, float $total = 300.00): CartItem
+    private function addLine(float|int|null $deposit, int $quantity, float $total = 300.00, int $days = 3): CartItem
     {
         $service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
             'deposit_amount' => $deposit,
             'quantity_total' => 20,
+            // The page shows the current price, so the product has the rate this line was priced with.
+            'price_per_day' => $total / ($days * $quantity),
         ]);
 
         return CartItem::factory()->create([
             'cart_id' => $this->cart->id,
             'service_id' => $service->id,
             'start_date' => now()->addDay()->toDateString(),
-            'end_date' => now()->addDays(3)->toDateString(),
+            'end_date' => now()->addDays($days)->toDateString(),
             'quantity' => $quantity,
-            'rental_days' => 3,
-            'unit_price' => 100.00,
+            'rental_days' => $days,
+            'unit_price' => $total / ($days * $quantity),
             'total_price' => $total,
         ]);
     }
@@ -99,7 +101,7 @@ class CartDepositSummaryTest extends TestCase
     {
         $this->addLine(200, 3, 900.00);
         $this->addLine(550.50, 2, 600.00);
-        $this->addLine(null, 4, 100.00);
+        $this->addLine(null, 4, 100.00, days: 1);
 
         $html = $this->get(route('cart.show'))->assertOk()->getContent();
 
@@ -168,7 +170,7 @@ class CartDepositSummaryTest extends TestCase
         $withOne = $this->queriesForCartPage();
 
         $this->addLine(100, 2);
-        $this->addLine(50, 3);
+        $this->addLine(50, 3, 900.00);
         $this->addLine(10, 1);
         $withFour = $this->queriesForCartPage();
 

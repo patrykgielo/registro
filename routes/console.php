@@ -134,7 +134,15 @@ Schedule::command('inquiries:prune --force')
     ->name('inquiries:prune')
     ->onOneServer();
 
-// Delete abandoned carts older than 7 days
+// Delete carts the customer has not used for 7 days
+// Runs: Every 5 minutes, so that a cart never waits noticeably longer than promised
+Schedule::command('carts:delete-expired')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->name('carts:delete-expired')
+    ->onOneServer();
+
+// Delete carts with the old status 'abandoned' (nothing sets it any more) older than 7 days
 // Runs: Daily at 2:00 AM (alongside GDPR email log cleanup)
 Schedule::command('carts:cleanup-abandoned')
     ->dailyAt('02:00')
@@ -142,7 +150,7 @@ Schedule::command('carts:cleanup-abandoned')
     ->name('carts:cleanup-abandoned')
     ->onOneServer();
 
-// Mark active carts as abandoned after 30 min of inactivity + dispatch analytics event
+// Statistics: count a 30-minute break in using a cart (cart.abandoned); the cart itself is not changed
 // Runs: Every 5 minutes
 Schedule::job(new MarkCartsAbandonedJob)
     ->everyFiveMinutes()

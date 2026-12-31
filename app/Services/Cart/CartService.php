@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Cart;
 
+use App\Enums\CartLineProblemReason;
 use App\Exceptions\CartItemOwnershipException;
 use App\Exceptions\CartNotActiveException;
+use App\Exceptions\CartTotalChangedException;
 use App\Exceptions\PickupLocationRequiredException;
 use App\Exceptions\RentalUnavailableException;
 use App\Models\Cart;
@@ -17,6 +19,7 @@ use App\Models\Organization;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\RentalAvailabilityService;
+use App\Support\Cart\CartLineProblem;
 use App\Support\LocationContext;
 use App\Support\Settings\SettingsManager;
 use Illuminate\Database\Eloquent\Collection;
@@ -67,9 +70,10 @@ class CartService
      * at creation, not a live sync.
      *
      * `$recordActivity: true` is for a request in which the customer USES the cart (adds, changes or removes a
-     * line, opens or submits the checkout). It restarts the 30 minutes after which MarkCartsAbandonedJob takes the cart
-     * away: that job reads `carts.updated_at`, and writing a line never touches the cart row. Recorded here,
-     * under the lock and before the change itself, so the job cannot abandon the cart in the middle of the request.
+     * line, opens or submits the checkout). It restarts the 7 days for which the cart waits (`carts:delete-expired`)
+     * and the 30 minutes after which a break is counted: both read `carts.updated_at`, and writing a line never
+     * touches the cart row. Recorded here, under the lock and before the change itself, so the cart cannot be deleted
+     * in the middle of the request.
      */
     public function getOrCreateCart(Organization $organization, User $user, bool $recordActivity = false): Cart
     {
@@ -219,6 +223,7 @@ class CartService
             $existingDemand = (int) CartItem::where('cart_id', $cart->id)
                 ->where('service_id', $service->id)
                 ->where('location_id', $locationId)
+                ->whereDate('start_date', '>=', today())
                 ->overlappingDates($start, $end)
                 ->sum('quantity');
 
@@ -316,9 +321,10 @@ class CartService
      * here (same pattern as the deprecated RentalAvailabilityService::createHold())
      * and re-check within that lock, atomically, before committing the Order.
      *
-     * @param  array<string, mixed>  $checkoutData
+     * @param  array<string, mixed>  $checkoutData  `shown_total` (optional): the amount the customer confirmed
      *
      * @throws CartNotActiveException when cart is not active or has no items
+     * @throws CartTotalChangedException when `shown_total` is given and the cart costs something else at today's rates
      * @throws RentalUnavailableException when any item no longer has enough stock, its product can no longer
      *                                    be ordered online, or its stored total is not above zero
      * @throws PickupLocationRequiredException when the cart's location_id does not
@@ -367,12 +373,7 @@ class CartService
             //      closes THIS race — without it, an order could be created
             //      with pickup_location_id pointing at a branch that is no
             //      longer selling anything.
-            $pickupLocation = $cart->location_id !== null
-                ? Location::withoutGlobalScope('organization')
-                    ->where('organization_id', $cart->organization_id)
-                    ->active()
-                    ->find($cart->location_id)
-                : null;
+            $pickupLocation = $this->activePickupLocation($cart);
 
             // Only genuinely ambiguous (2+ active locations, still nothing
             // resolved) blocks the order. Code review (2026-09-10): this check
@@ -438,110 +439,18 @@ class CartService
             }
 
             // Collected across ALL items instead of throwing on the first miss —
-            // the customer needs the full picture (every unavailable item) in a
-            // single checkout attempt, not one-at-a-time whack-a-mole. Locks are
-            // still acquired for every item before we decide whether to throw;
-            // the whole transaction rolls back together either way.
-            $unavailableItems = [];
+            // the customer needs the full picture in a single checkout attempt,
+            // not one-at-a-time whack-a-mole. Every service row is locked before we
+            // decide whether to throw; the whole transaction rolls back together
+            // either way.
+            $problems = $this->judgeLines($items, $pickupLocation?->id, forUpdate: true);
 
-            // Products that cannot be ordered at all, keyed by service_id so each is named once.
-            $notOrderable = [];
-
-            // Lines of orderable products whose stored total is not above zero - one entry per line.
-            $staleLines = [];
-
-            // getAvailableQuantity() only sees committed Rentals/OrderItems — it
-            // has no idea what earlier iterations of THIS loop already claimed
-            // (kontrakt-dostepnosci.md Zasada 7). Without aggregating sibling
-            // demand, three 1-unit CartItems for the same quantity_total=1
-            // service each see the same unclaimed unit and all pass (ClickUp
-            // 86cb93tfw). Keyed by "service_id|location_id" (Faza 4 krok 4.4
-            // addendum — NOT service_id alone), keeps only the start/end/quantity
-            // of items ALREADY ACCEPTED in this loop — a rejected item's own
-            // demand must not poison a later, non-overlapping item's count (see
-            // test_convert_to_order_does_not_over_reject_when_only_middle_item_
-            // bridges_two_non_overlapping_windows in CartServiceTest: three
-            // items A/B/C where only B overlaps both A and C — summing ALL
-            // same-service items regardless of overlap would wrongly reject A
-            // and C too). Per-location keying prevents the SAME mistake along a
-            // second axis: two items of the same service in DIFFERENT locations
-            // must not sum against each other (false reject), and two items in
-            // the SAME location must (oversell) — see CartServiceLocationTest for
-            // both directions, falsified independently.
-            $acceptedByService = [];
-
-            foreach ($items as $item) {
-                $service = Service::lockForUpdate()->findOrFail($item->service_id);
-
-                // Such a line has to leave the cart, so its stock is not checked and its demand is not counted.
-                if (! $service->isOrderableOnline()) {
-                    $notOrderable[$service->id] = $service->name;
-
-                    continue;
-                }
-
-                $itemStart = Carbon::parse($item->start_date);
-                $itemEnd = Carbon::parse($item->end_date);
-
-                // Prices are not recalculated here, so a stored total that is not above zero is refused too.
-                if ($item->hasStalePrice()) {
-                    $staleLines[] = [
-                        'service_name' => $service->name,
-                        'start_date' => $itemStart->toDateString(),
-                        'end_date' => $itemEnd->toDateString(),
-                    ];
-
-                    continue;
-                }
-
-                // forUpdate: true — see RentalAvailabilityService::getAvailableQuantity()
-                // docblock. Locking the Service row alone is NOT sufficient: under
-                // MySQL REPEATABLE READ a plain re-read here could still return a
-                // snapshot taken before a concurrent checkout (that queued on the
-                // same Service lock and has since committed) — only a locking read
-                // of rentals/order_items is guaranteed to see latest-committed data.
-                $available = $this->availability->getAvailableQuantity(
-                    $service,
-                    $itemStart,
-                    $itemEnd,
-                    forUpdate: true,
-                    locationId: $item->location_id
-                );
-
-                $demandKey = $item->service_id.'|'.($item->location_id ?? 'null');
-
-                $siblingDemand = collect($acceptedByService[$demandKey] ?? [])
-                    ->filter(fn (array $accepted): bool => $itemStart->lte($accepted['end']) && $itemEnd->gte($accepted['start']))
-                    ->sum('quantity');
-
-                $totalDemand = $siblingDemand + $item->quantity;
-
-                if ($totalDemand > $available) {
-                    $unavailableItems[] = RentalUnavailableException::describeItem(
-                        $service->name,
-                        $totalDemand,
-                        $available,
-                        $itemStart,
-                        $itemEnd
-                    );
-                } else {
-                    $acceptedByService[$demandKey][] = [
-                        'start' => $itemStart,
-                        'end' => $itemEnd,
-                        'quantity' => $item->quantity,
-                    ];
-                }
-
-                // Reuse the locked, fresh instance below — avoids a second N+1 query per item.
-                $item->setRelation('service', $service);
+            if ($problems !== []) {
+                throw RentalUnavailableException::forCartLines($problems);
             }
 
-            if ($notOrderable !== [] || $staleLines !== []) {
-                throw RentalUnavailableException::cartLinesNotOrderable(array_values($notOrderable), $staleLines, $unavailableItems);
-            }
-
-            if ($unavailableItems !== []) {
-                throw RentalUnavailableException::forItems($unavailableItems);
+            if (isset($checkoutData['shown_total']) && ! $this->costsNow($items, (float) $checkoutData['shown_total'])) {
+                throw CartTotalChangedException::make();
             }
 
             $orderNumber = $this->generateOrderNumber($cart->organization_id);
@@ -701,6 +610,233 @@ class CartService
     }
 
     /**
+     * Which lines of the cart cannot be ordered as they are, by line id: what the cart page shows and what keeps the
+     * checkout closed. Read-only and without locks, so it is a hint; convertToOrder() repeats the same check under
+     * lock at the moment of ordering.
+     *
+     * @return array<int, CartLineProblem>
+     */
+    public function lineProblems(Cart $cart): array
+    {
+        $cart->loadMissing('items.service');
+
+        if ($cart->items->isEmpty()) {
+            return [];
+        }
+
+        // Same order as convertToOrder(), so that both blame the same line when two compete for one piece.
+        return $this->judgeLines(
+            $cart->items->sortBy([['service_id', 'asc'], ['id', 'asc']]),
+            $this->activePickupLocation($cart)?->id,
+            forUpdate: false,
+        );
+    }
+
+    /**
+     * Shared by lineProblems() and convertToOrder(). $items must be ordered by service_id, then id: that is the lock
+     * order across concurrent checkouts, and it makes the sibling-demand aggregation below deterministic.
+     *
+     * getAvailableQuantity() only sees committed Rentals/OrderItems — it has no idea what earlier iterations of THIS
+     * loop already claimed (kontrakt-dostepnosci.md Zasada 7). Without aggregating sibling demand, three 1-unit
+     * CartItems for the same quantity_total=1 service each see the same unclaimed unit and all pass (ClickUp
+     * 86cb93tfw). Keyed by "service_id|location_id" (NOT service_id alone), keeps only the start/end/quantity of items
+     * ALREADY ACCEPTED in this loop — a rejected item's own demand must not poison a later, non-overlapping item's
+     * count (see test_convert_to_order_does_not_over_reject_when_only_middle_item_bridges_two_non_overlapping_windows
+     * in CartServiceTest). Per-location keying prevents the SAME mistake along a second axis: two items of the same
+     * service in DIFFERENT locations must not sum against each other (false reject), and two items in the SAME
+     * location must (oversell) — see CartServiceLocationTest for both directions.
+     *
+     * @param  Collection<int, CartItem>  $items
+     * @param  int|null  $pickupLocationId  the cart's branch; null = each line keeps its own location
+     * @return array<int, CartLineProblem> by line id
+     */
+    private function judgeLines(Collection $items, ?int $pickupLocationId, bool $forUpdate): array
+    {
+        $problems = [];
+        $acceptedByService = [];
+        $bulkAvailability = $forUpdate ? [] : $this->bulkAvailability($items, $pickupLocationId);
+
+        foreach ($items as $item) {
+            if ($forUpdate) {
+                $item->setRelation('service', Service::lockForUpdate()->findOrFail($item->service_id));
+            }
+
+            $service = $item->service;
+            $start = Carbon::parse($item->start_date);
+            $end = Carbon::parse($item->end_date);
+
+            // Such a line has to leave the cart, so its stock is not checked and its demand is not counted.
+            $reason = match (true) {
+                ! $service->isOrderableOnline() => CartLineProblemReason::NotOrderable,
+                // The same rule as for adding (AddToCartRequest: after_or_equal:today).
+                $start->lt(today()) => CartLineProblemReason::DatesPassed,
+                $item->hasStalePrice() => CartLineProblemReason::PriceOutdated,
+                default => null,
+            };
+
+            if ($reason !== null) {
+                $problems[$item->id] = new CartLineProblem($reason, $item);
+
+                continue;
+            }
+
+            $locationId = $pickupLocationId ?? $item->location_id;
+
+            // forUpdate: true — see RentalAvailabilityService::getAvailableQuantity()
+            // docblock. Locking the Service row alone is NOT sufficient: under
+            // MySQL REPEATABLE READ a plain re-read here could still return a
+            // snapshot taken before a concurrent checkout (that queued on the
+            // same Service lock and has since committed) — only a locking read
+            // of rentals/order_items is guaranteed to see latest-committed data.
+            $available = $forUpdate
+                ? $this->availability->getAvailableQuantity($service, $start, $end, forUpdate: true, locationId: $locationId)
+                : $bulkAvailability[$item->id];
+
+            $demandKey = $item->service_id.'|'.($locationId ?? 'null');
+
+            $totalDemand = $item->quantity + collect($acceptedByService[$demandKey] ?? [])
+                ->filter(fn (array $accepted): bool => $start->lte($accepted['end']) && $end->gte($accepted['start']))
+                ->sum('quantity');
+
+            if ($totalDemand > $available) {
+                $problems[$item->id] = new CartLineProblem(CartLineProblemReason::Unavailable, $item, $totalDemand, $available);
+
+                continue;
+            }
+
+            $acceptedByService[$demandKey][] = ['start' => $start, 'end' => $end, 'quantity' => $item->quantity];
+        }
+
+        return $problems;
+    }
+
+    /**
+     * What getAvailableQuantity() would say for each line, in three queries per distinct period instead of per line:
+     * the cart page is opened far more often than an order is placed.
+     *
+     * @param  Collection<int, CartItem>  $items
+     * @return array<int, int> by line id
+     */
+    private function bulkAvailability(Collection $items, ?int $pickupLocationId): array
+    {
+        $available = [];
+
+        foreach ($items->groupBy(fn (CartItem $item): string => $item->start_date->toDateString().'|'.$item->end_date->toDateString()) as $lines) {
+            $entries = $this->availability->availabilityForServices(
+                $lines->pluck('service')->unique('id'),
+                Carbon::parse($lines->first()->start_date),
+                Carbon::parse($lines->first()->end_date),
+            );
+
+            foreach ($lines as $item) {
+                $locationId = $pickupLocationId ?? $item->location_id;
+
+                // A location missing from the entry has no stock there (contract of availabilityForServices()).
+                $available[$item->id] = $locationId === null
+                    ? $entries[$item->service_id]['total']
+                    : ($entries[$item->service_id]['locations'][$locationId] ?? 0);
+            }
+        }
+
+        return $available;
+    }
+
+    /** The cart's own branch, or null when it has none or the branch no longer sells. */
+    private function activePickupLocation(Cart $cart): ?Location
+    {
+        return $cart->location_id !== null
+            ? Location::withoutGlobalScope('organization')
+                ->where('organization_id', $cart->organization_id)
+                ->active()
+                ->find($cart->location_id)
+            : null;
+    }
+
+    /**
+     * Replaces stored prices that no longer match the product's rates: a cart waits for days, and the company's
+     * current price applies. The caller tells the customer (CartPriceChanges). Not a use of the cart, so
+     * `carts.updated_at` stays.
+     *
+     * @return array<int, float> the previous amount for ONE piece, by line id, for lines whose total changed
+     */
+    public function refreshPrices(Cart $cart): array
+    {
+        $cart->loadMissing('items.service');
+
+        // Nothing to write on almost every visit, so nothing is locked for it.
+        if ($cart->items->every(fn (CartItem $item): bool => $this->newPricing($item) === null)) {
+            return [];
+        }
+
+        $changes = DB::transaction(function () use ($cart): array {
+            $locked = Cart::where('id', $cart->id)->lockForUpdate()->first();
+
+            if ($locked?->status !== 'active') {
+                return [];
+            }
+
+            $changes = [];
+
+            foreach ($locked->items()->with('service')->orderBy('id')->get() as $item) {
+                $pricing = $this->newPricing($item);
+
+                if ($pricing === null) {
+                    continue;
+                }
+
+                $previous = (float) $item->total_price;
+
+                $item->update([
+                    'unit_price' => $pricing['unit_price'],
+                    'total_price' => $pricing['total'],
+                    'price_snapshot' => $pricing,
+                ]);
+
+                if (round($previous, 2) !== round((float) $pricing['total'], 2)) {
+                    $changes[$item->id] = $previous / $item->quantity;
+                }
+            }
+
+            return $changes;
+        });
+
+        $cart->load('items.service');
+
+        return $changes;
+    }
+
+    /**
+     * Whether the lines cost exactly $total at the current rates and are stored that way. For convertToOrder(), whose
+     * lock on the products means the rates cannot change any more.
+     *
+     * @param  Collection<int, CartItem>  $items  with `service` loaded
+     */
+    private function costsNow(Collection $items, float $total): bool
+    {
+        return $items->every(fn (CartItem $item): bool => $this->newPricing($item) === null)
+            && round((float) $items->sum('total_price'), 2) === round($total, 2);
+    }
+
+    /**
+     * Null when the stored price is still the current one, and for a line that has to leave the cart anyway.
+     *
+     * @return array{unit: string, unit_price: mixed, total: float}|null
+     */
+    private function newPricing(CartItem $item): ?array
+    {
+        if (! $item->service->isOrderableOnline() || $item->hasStalePrice()) {
+            return null;
+        }
+
+        $pricing = $this->availability->calculatePricing($item->service, $item->rental_days, $item->quantity);
+
+        $isCurrent = round((float) $pricing['total'], 2) === round((float) $item->total_price, 2)
+            && round((float) $pricing['unit_price'], 2) === round((float) $item->unit_price, 2);
+
+        return $isCurrent ? null : $pricing;
+    }
+
+    /**
      * Restores a just-converted cart back to a usable 'active' state.
      *
      * Used when checkout fails AFTER convertToOrder() already committed
@@ -820,7 +956,8 @@ class CartService
      * Updates item quantity after re-checking availability.
      *
      * @throws CartItemOwnershipException when item does not belong to the cart
-     * @throws RentalUnavailableException when the product cannot be ordered online or quantity exceeds available stock
+     * @throws RentalUnavailableException when the product cannot be ordered online or a quantity that is not lower
+     *                                    exceeds available stock
      */
     public function updateQuantity(Cart $cart, CartItem $item, int $quantity): CartItem
     {
@@ -871,12 +1008,15 @@ class CartService
                 ->where('service_id', $item->service_id)
                 ->where('location_id', $item->location_id)
                 ->where('id', '!=', $item->id)
+                ->whereDate('start_date', '>=', today())
                 ->overlappingDates($start, $end)
                 ->sum('quantity');
 
             $totalDemand = $siblingDemand + $quantity;
 
-            if ($totalDemand > $available) {
+            // Reducing is never refused: the cart page asks for it, and with several lines of one product each has to be
+            // reduced in turn. What still does not fit stays marked there (lineProblems()).
+            if ($totalDemand > $available && $quantity >= $item->quantity) {
                 throw RentalUnavailableException::forItem($service->name, $totalDemand, $available, $start, $end);
             }
 

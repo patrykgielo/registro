@@ -50,7 +50,9 @@ flowchart LR
 
     CART_VIEW -- "Złóż zamówienie" --> CO_EMPTY{"Koszyk<br/>pusty?"}
     CO_EMPTY -- Tak --> CART_VIEW
-    CO_EMPTY -- Nie --> CHECKOUT_PAGE
+    CO_EMPTY -- Nie --> CO_LINES{"Wszystkie pozycje<br/>można zamówić?"}
+    CO_LINES -- "Nie: oznaczone pozycje" --> CART_VIEW
+    CO_LINES -- Tak --> CHECKOUT_PAGE
 
     subgraph FORMULARZ ["GET /koszyk/zamowienie — Formularz zamówienia (single-page · Alpine.js)"]
         CHECKOUT_PAGE["Formularz zamówienia<br/>Pre-filled z danych profilu użytkownika"]
@@ -185,10 +187,10 @@ Forced behaviour: `invoice_requested` is always set to `true` in `CartService::c
 | Status | Set by | Meaning |
 |--------|--------|---------|
 | `active` | `getOrCreateCart()` | Default; the customer's live cart |
-| `abandoned` | Analytics/cron job | Cart left without checkout |
+| `abandoned` | Nothing any more | Historical; removed by `carts:cleanup-abandoned` |
 | `converted` | `CartService::convertToOrder()` | Order successfully created from this cart |
 
-`getOrCreateCart()` always returns an `active` cart. A cart can only be submitted through checkout while `active`; attempting to submit a `converted` or `abandoned` cart throws `CartNotActiveException`.
+An `active` cart is deleted 7 days after its last use (`carts:delete-expired`). `getOrCreateCart()` always returns an `active` cart. A cart can only be submitted through checkout while `active`; attempting to submit a `converted` or `abandoned` cart throws `CartNotActiveException`.
 
 ### Availability blocking
 
@@ -376,6 +378,9 @@ Deposit management (all admin actions on `deposit_status`): collect → `collect
 | Scenario | Behaviour |
 |----------|-----------|
 | Empty cart at `checkout.show` | Redirect to `cart.show` with error "Twój koszyk jest pusty." |
+| A line that cannot be ordered at `checkout.show` (no stock, dates already started, product withdrawn, no price) | Redirect to `cart.show`, which names the line; the customer removes it or reduces its quantity |
+| The same found at `checkout.submit` | No order; redirect to `cart.show` with `errors['availability']` |
+| Price changed since the form was opened | No order; redirect to `checkout.show` with the current price, a note about the previous one and the data already entered |
 | `RentalUnavailableException` at `cart.add` / `cart.update` | Redirect back with `errors['availability']` (stock exceeded) |
 | `CartNotActiveException` at `checkout.submit` (cart already `converted` or `abandoned`) | Caught by generic `\Exception` handler; `Log::error('Checkout failed')`; redirect back with `errors['general']` = "Nie udało się przetworzyć płatności. Spróbuj ponownie." |
 | P24 `registerTransaction()` throws `Przelewy24Exception` | Same generic catch handler; redirect back with general error message |

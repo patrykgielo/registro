@@ -8,10 +8,18 @@ use App\Models\Cart;
 use App\Services\Analytics\AnalyticsEventDispatcher;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 
+/**
+ * Statistics only: counts a break of 30 minutes in using a cart, once per break. The cart itself stays as it is and
+ * waits for the customer (owner decision, 2026-12-31); its end is `carts:delete-expired`.
+ *
+ * `abandoned_at` = when the last break was counted. A later use moves `updated_at` past it, so the next break counts.
+ */
 class MarkCartsAbandonedJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -20,23 +28,22 @@ class MarkCartsAbandonedJob implements ShouldQueue
     {
         $cutoff = now()->subMinutes(30);
 
-        Cart::active()
+        $this->uncountedBreaks($cutoff)
             // Sum of units, not row count — see CheckoutController::show()'s
             // 'checkout.started' for why this field must mean the same thing across the
             // whole checkout funnel (checkout.started / cart.abandoned / order.completed).
             ->withSum('items', 'quantity')
-            ->where('updated_at', '<', $cutoff)
             ->chunkById(100, function ($carts) use ($dispatcher, $cutoff): void {
                 foreach ($carts as $cart) {
                     // One conditional UPDATE, not $cart->update(): the batch was read earlier, and since then the
-                    // customer may have used this cart or turned it into an order. `active_slot` is set by hand
-                    // because a query-builder update skips the model's saving hook.
-                    $marked = Cart::active()
+                    // customer may have used this cart or turned it into an order. toBase(), because an Eloquent
+                    // update also writes `updated_at`, and that would restart the cart's 7 days.
+                    $counted = $this->uncountedBreaks($cutoff)
                         ->whereKey($cart->id)
-                        ->where('updated_at', '<', $cutoff)
-                        ->update(['status' => 'abandoned', 'active_slot' => null, 'abandoned_at' => now()]);
+                        ->toBase()
+                        ->update(['abandoned_at' => now()]);
 
-                    if ($marked === 0) {
+                    if ($counted === 0) {
                         continue;
                     }
 
@@ -53,5 +60,16 @@ class MarkCartsAbandonedJob implements ShouldQueue
                     ]);
                 }
             });
+    }
+
+    /** @return Builder<Cart> */
+    private function uncountedBreaks(Carbon $cutoff): Builder
+    {
+        return Cart::active()
+            ->where('updated_at', '<', $cutoff)
+            // <= : used again within the second in which the previous break was counted.
+            ->where(fn (Builder $query) => $query
+                ->whereNull('abandoned_at')
+                ->orWhereColumn('abandoned_at', '<=', 'updated_at'));
     }
 }

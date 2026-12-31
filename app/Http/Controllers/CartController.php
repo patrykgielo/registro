@@ -10,6 +10,7 @@ use App\Http\Requests\Cart\AddToCartRequest;
 use App\Models\CartItem;
 use App\Models\Service;
 use App\Services\Cart\CartService;
+use App\Support\Cart\CartPriceChanges;
 use App\Support\TenantFeature;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -31,9 +32,12 @@ class CartController extends Controller
 
         $cart = $this->cart->getOrCreateCart($org, auth()->user());
 
+        CartPriceChanges::remember($this->cart->refreshPrices($cart));
+        $priceChanges = CartPriceChanges::toShow($cart);
+        $lineProblems = $this->cart->lineProblems($cart);
         $depositTotal = $this->cart->depositTotal($cart->items);
 
-        return view('cart.show', compact('cart', 'depositTotal'));
+        return view('cart.show', compact('cart', 'depositTotal', 'lineProblems', 'priceChanges'));
     }
 
     /**
@@ -105,6 +109,9 @@ class CartController extends Controller
         abort_unless($org !== null, 404);
 
         $cart = $this->cart->getOrCreateCart($org, auth()->user(), recordActivity: true);
+
+        // updateQuantity() also stores the current price; asked first, so that a change of it does not go unsaid.
+        CartPriceChanges::remember($this->cart->refreshPrices($cart));
 
         try {
             $this->cart->updateQuantity($cart, $item, (int) $request->quantity);

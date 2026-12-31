@@ -26,7 +26,13 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 
             {{-- ── Cart items list ── --}}
-            <div class="lg:col-span-2 space-y-4" role="list" aria-label="{{ __('cart.items_list') }}">
+            <div class="lg:col-span-2 space-y-4">
+
+                @if($lineProblems !== [])
+                    <x-ui.alert variant="warning" :title="__('cart.blocked_title')">{{ __('cart.blocked') }}</x-ui.alert>
+                @endif
+
+                <div class="space-y-4" role="list" aria-label="{{ __('cart.items_list') }}">
 
                 @foreach($cart->items as $item)
                     <article
@@ -94,16 +100,13 @@
                                     </div>
                                 </div>
 
-                                {{-- Why this line would be refused at checkout (CartService::convertToOrder()) --}}
-                                @php
-                                    $lineProblem = match (true) {
-                                        ! $item->service->isOrderableOnline() => __('Tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.'),
-                                        $item->hasStalePrice() => __('Cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.'),
-                                        default => null,
-                                    };
-                                @endphp
-                                @if($lineProblem)
-                                    <x-ui.alert variant="warning" class="mt-3">{{ $lineProblem }}</x-ui.alert>
+                                {{-- Why this line keeps the checkout closed (CartService::lineProblems()), or that its price changed --}}
+                                @if(isset($lineProblems[$item->id]))
+                                    <x-ui.alert variant="warning" class="mt-3" id="line-problem-{{ $item->id }}">{{ $lineProblems[$item->id]->message() }}</x-ui.alert>
+                                @elseif(isset($priceChanges[$item->id]))
+                                    <x-ui.alert variant="info" role="status" class="mt-3">
+                                        {{ __('cart.line.price_changed', ['amount' => __('common.money', ['amount' => number_format($priceChanges[$item->id], 2, ',', ' ')])]) }}
+                                    </x-ui.alert>
                                 @endif
 
                                 {{-- Quantity + Remove row --}}
@@ -135,6 +138,7 @@
                                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50
                                                    transition-colors duration-200"
                                             aria-label="{{ __('cart.quantity_pieces', ['name' => $item->service->name]) }}"
+                                            @if(isset($lineProblems[$item->id])) aria-describedby="line-problem-{{ $item->id }}" @endif
                                         >
                                         <button
                                             type="submit"
@@ -223,6 +227,7 @@
                     </article>
                 @endforeach
 
+                </div>
             </div>
 
             {{-- ── Order summary sidebar ── --}}
@@ -271,14 +276,22 @@
                     @endif
 
                     <div class="mt-6">
-                        <x-ui.button
-                            href="{{ route('checkout.show') }}"
-                            size="lg"
-                            icon-right="arrow-right"
-                            class="w-full justify-center"
-                        >
-                            {{ __('cart.checkout') }}
-                        </x-ui.button>
+                        @if($lineProblems === [])
+                            <x-ui.button
+                                href="{{ route('checkout.show') }}"
+                                size="lg"
+                                icon-right="arrow-right"
+                                class="w-full justify-center"
+                            >
+                                {{ __('cart.checkout') }}
+                            </x-ui.button>
+                        @else
+                            {{-- aria-disabled, not disabled: a keyboard user has to reach it to hear why it is closed --}}
+                            <x-ui.button size="lg" class="w-full justify-center opacity-50 pointer-events-none" aria-disabled="true" aria-describedby="checkout-blocked">
+                                {{ __('cart.checkout') }}
+                            </x-ui.button>
+                            <p id="checkout-blocked" class="mt-2 text-sm text-text-secondary text-center">{{ __('cart.blocked') }}</p>
+                        @endif
                     </div>
 
                     <div class="mt-3 text-center">

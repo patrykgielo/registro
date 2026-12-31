@@ -133,7 +133,7 @@ New columns on `carts`:
 | `customer_email` | Captured on checkout email blur (future JS hook) |
 | `checkout_started_at` | Set in `CheckoutController::show()` on first visit |
 | `last_checkout_step` | Updated via JS: `personal\|address\|payment` |
-| `abandoned_at` | Set by `MarkCartsAbandonedJob` |
+| `abandoned_at` | When `MarkCartsAbandonedJob` last counted a break in using the cart |
 | `utm_source/medium/campaign` | UTM at cart creation time (future: copy from session) |
 
 ### Server-Side Analytics Events
@@ -144,7 +144,7 @@ All dispatched via `AnalyticsEventDispatcher` → `IngestAnalyticsEventsJob` on 
 |-------|---------|------------|
 | `checkout.started` | `CheckoutController::show()`, first visit | `item_count`, `cart_total` |
 | `checkout.submitted` | `CheckoutController::submit()`, after convertToOrder | `order_id`, `total_amount` |
-| `cart.abandoned` | `MarkCartsAbandonedJob` (every 5 min) | `cart_id`, `item_count`, `checkout_started`, `last_step` |
+| `cart.abandoned` | `MarkCartsAbandonedJob` (every 5 min): a 30-minute break, once per break; the cart is not changed | `cart_id`, `item_count`, `checkout_started`, `last_step` |
 | `order.completed` | `RecordAnalyticsOnOrderPaid` listener on `OrderPaid` event | `order_id`, `order_number`, `total_amount`, `item_count`, `is_b2b` |
 
 `item_count` above is `sum(quantity)` across items, not a row count — see

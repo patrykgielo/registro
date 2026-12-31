@@ -93,6 +93,7 @@ class CheckoutPickupLocationTest extends TestCase
     private function cartWithItem(Organization $org, ?int $locationId = null): Cart
     {
         $service = Service::factory()->itemRental()->create([
+            'price_per_day' => 100,
             'organization_id' => $org->id,
             'quantity_total' => 5,
         ]);

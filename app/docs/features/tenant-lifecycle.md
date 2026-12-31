@@ -356,7 +356,7 @@ All periods centralized with legal basis — no magic numbers. Read via `config(
 | `claims_b2b_years` | 3 | KC art. 118 — B2B claim limitation. |
 | `purge_grace_days` | 30 | Grace window Closed → purge (appeal/reactivate before PII destroyed). |
 | `analytics_months` | 13 | GDPR LIA cap (1 yr comparisons + current month). |
-| `carts_days` | 7 | Abandoned cart retention. |
+| `carts_days` | 7 | A cart is deleted this many days after its last use (`carts:delete-expired`). |
 | `statistics_days` | 365 | Daily snapshot value horizon. |
 | `export_files_days` | 8 | Export ZIP retention (signed-URL TTL 7 d + 1 d margin). |
 

@@ -52,7 +52,7 @@ class SubmitCheckoutRequest extends FormRequest
             return;
         }
 
-        // The first lookup of the submit request: from here on the abandonment job leaves this cart alone.
+        // The first lookup of the submit request: from here on the cart cannot be deleted as expired.
         $cart = app(CartService::class)->getOrCreateCart($org, auth()->user(), recordActivity: true);
 
         $this->merge(['pickup_location_id' => $cart->location_id]);
@@ -102,6 +102,8 @@ class SubmitCheckoutRequest extends FormRequest
                     ->where('organization_id', $tenantId)
                     ->where('is_active', true),
             ],
+            // Only compared with the real amount, never used as a price (CartService::convertToOrder()).
+            'shown_total' => ['nullable', 'numeric'],
             'customer_email' => ['required', 'email', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:20'],
             'terms_accepted' => ['required', 'accepted'],

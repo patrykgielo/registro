@@ -33,6 +33,9 @@ class CartServiceTest extends TestCase
     {
         parent::setUp();
 
+        // The carts below hold April and May 2026: an order for dates that have started is refused.
+        $this->travelTo(Carbon::parse('2026-04-01 12:00:00'));
+
         $this->org = Organization::factory()->create();
         $this->user = User::factory()->create();
     }

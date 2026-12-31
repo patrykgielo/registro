@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'not_placed_title' => 'Zamówienie nie zostało jeszcze złożone',
+    'not_placed' => 'Od otwarcia formularza zmieniła się kwota. Sprawdź ją i wyślij formularz ponownie.',
     'back_to_cart' => 'Wróć do koszyka',
     'title' => 'Finalizacja zamówienia',
     'consent' => [

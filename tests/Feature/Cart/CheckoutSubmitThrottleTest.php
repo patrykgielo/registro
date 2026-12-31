@@ -101,6 +101,9 @@ class CheckoutSubmitThrottleTest extends TestCase
 
     private function cartWithItem(Service $service, int $startOffsetDays): Cart
     {
+        // The line below is priced at the product's current rate.
+        $service->update(['price_per_day' => 100]);
+
         $cart = Cart::factory()->active()->create([
             'user_id' => $this->user->id,
             'organization_id' => $this->org->id,

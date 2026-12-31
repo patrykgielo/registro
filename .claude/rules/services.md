@@ -45,14 +45,22 @@ interface EmailGatewayInterface {
 
 ## Zapis pozycji nie odświeża rodzica; zadanie z paczką nie zapisuje modelu
 
-- **Koszyk żyje 30 minut od `carts.updated_at`.** Zapis `cart_items` nie rusza wiersza `carts`. Żądanie, w którym
-  klient zmienia pozycje, otwiera albo wysyła kasę, woła `getOrCreateCart(recordActivity: true)` jako pierwsze
-  odczytanie koszyka. `$touches` na `CartItem` tego nie zastąpi: odświeża dopiero przy zapisie pozycji (zadanie zdąży
-  wejść w środek żądania) i nie działa przy zapisach przez query builder (`syncItemLocationsToCart()`).
-- **Zadanie, które czyta paczkę (`chunkById`) i zmienia status, używa warunkowego `UPDATE`** (ten sam warunek co odczyt)
+- **Koszyk żyje 7 dni od `carts.updated_at`** (`carts:delete-expired`). Zapis `cart_items` nie rusza wiersza `carts`.
+  Żądanie, w którym klient zmienia pozycje, otwiera albo wysyła kasę, woła `getOrCreateCart(recordActivity: true)` jako
+  pierwsze odczytanie koszyka. `$touches` na `CartItem` tego nie zastąpi: odświeża dopiero przy zapisie pozycji (komenda
+  zdąży wejść w środek żądania) i nie działa przy zapisach przez query builder (`syncItemLocationsToCart()`).
+- **Statystyka nie zmienia koszyka.** `MarkCartsAbandonedJob` zapisuje samo `abandoned_at`, przez `toBase()->update()`:
+  zwykły `update()` Eloquenta, także na builderze, dopisuje `updated_at` i przedłużałby życie koszyka.
+- **Zadanie, które czyta paczkę (`chunkById`) i zapisuje albo usuwa, powtarza warunek odczytu w samym zapisie**
   i pomija wiersz przy wyniku 0. `$model->update()` zapisuje po kluczu, więc nadpisuje to, co zmieniło się od odczytu:
   koszyk zamieniony w zamówienie wracał jako „porzucony". Zapis przez query builder omija hak `saving`: ustaw
-  `active_slot` sam. Wzór i test: `MarkCartsAbandonedJob`, `CartActivityTest`.
+  `active_slot` sam. Wzór i testy: `MarkCartsAbandonedJob`, `DeleteExpiredCarts`, `CartActivityTest`.
+- **Pozycje koszyka ocenia jedno miejsce: `CartService::judgeLines()`**, wspólne dla strony koszyka (bez blokad) i dla
+  `convertToOrder()` (pod blokadą). Nowy powód odmowy: `CartLineProblemReason`, nie warunek w kontrolerze ani w widoku.
+- **Kwotę potwierdzoną przez klienta porównuj z tym, co pokazał formularz** (`shown_total`), pod blokadą. Porównanie ze
+  stawką zapisaną w koszyku nie wystarcza: koszyk otwarty w drugiej karcie już ją zaktualizował.
+- **Test z pozycją koszyka: stawka produktu zgodna z ceną pozycji i termin nie w przeszłości.** Fabryka losuje stawki,
+  a koszyk i kasa biorą cenę aktualną, więc bez tego test zobaczy „cena zmieniła się" zamiast zamówienia.
 
 ## SettingsManager Integration
 
