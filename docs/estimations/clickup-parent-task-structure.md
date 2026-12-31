@@ -1237,4 +1237,4 @@ TOTAL (Wariant A): 156h | 15,600 PLN netto | 19,188 PLN brutto
 
 ---
 
-**Następny krok:** Utworzenie tasków w ClickUp za pomocą agenta clickup-task-manager!
+**Następny krok:** Utworzenie tasków w ClickUp przez `scripts/clickup.py` (`app/docs/guides/clickup.md`)

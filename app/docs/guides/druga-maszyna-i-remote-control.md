@@ -87,7 +87,8 @@ Jedzie z repozytorium i nie wymaga niczego: `CLAUDE.md`, `.claude/rules/**`,
   **MCP dodawaj wyłącznie przez `claude mcp add`** — `mcpServers` w `settings.json`
   jest po cichu ignorowane (incydent 2026-08-05).
 - `CLICKUP_API_TOKEN` i `CLICKUP_SPACE_ID` w profilu powłoki (na tej maszynie w `~/.bashrc`).
-  Bez nich `scripts/clickup.py` nie działa, a masówka przez MCP spali dzienny limit.
+  Bez tokenu `scripts/clickup.py` nie działa, a konektor nie jest zastępstwem: hook odmawia
+  jego wywołań ([ClickUp](clickup.md)).
 - Pamięć projektu — patrz niżej.
 
 ```bash
