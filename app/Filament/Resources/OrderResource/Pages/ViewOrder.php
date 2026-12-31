@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\OrderResource\Pages;
 
 use App\Filament\Resources\OrderResource;
+use App\Filament\Support\PanelBranches;
 use App\Models\Order;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
@@ -23,6 +24,8 @@ class ViewOrder extends ViewRecord
     public function infolist(Schema $schema): Schema
     {
         return $schema->components([
+            PanelBranches::orderEntry(),
+
             Section::make('Dane klienta')
                 ->columns(2)
                 ->schema([
