@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Enums\RentalStatus;
 use App\Enums\ServiceType;
 use App\Filament\Resources\RentalResource\Pages;
+use App\Filament\Support\PanelBranches;
 use App\Models\Location;
 use App\Models\Rental;
 use BackedEnum;
@@ -228,6 +229,8 @@ class RentalResource extends BaseResource
 
     public static function table(Table $table): Table
     {
+        $branches = new PanelBranches;
+
         return $table
             ->columns([
                 Tables\Columns\TextColumn::make('service.name')
@@ -275,6 +278,9 @@ class RentalResource extends BaseResource
                     ->color(fn (string|RentalStatus $state): string => $state instanceof RentalStatus ? $state->color() : (RentalStatus::tryFrom($state)?->color() ?? 'gray'))
                     ->formatStateUsing(fn (string|RentalStatus $state): string => $state instanceof RentalStatus ? $state->label() : (RentalStatus::tryFrom($state)?->label() ?? $state)),
 
+                // A rental keeps no copy of the branch name, so a deleted branch shows as a dash.
+                $branches->column('location_id', fn (Rental $record): ?string => $branches->name($record->location_id)),
+
                 Tables\Columns\TextColumn::make('held_until')
                     ->label('Hold wygasa')
                     ->dateTime('d.m.Y H:i')
@@ -290,8 +296,11 @@ class RentalResource extends BaseResource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
+                $branches->filter('location_id'),
+
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')
+                    ->multiple()
                     ->options(RentalStatus::options()),
 
                 Tables\Filters\SelectFilter::make('service_id')

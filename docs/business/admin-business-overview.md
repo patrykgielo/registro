@@ -53,6 +53,21 @@ programowo przez `OrderService::cancel()`, a nie przez standardową akcję
 wiersza. Zobacz [Cancellation](customer-journey-cancellation.md) po pełny
 opis tego, kto może anulować i skąd.
 
+### Jak znaleźć zamówienia na liście
+
+Nad listą zamówień kliknij ikonę filtrów, wybierz wartości i zatwierdź.
+
+| Filtr | Co pokazuje |
+|---|---|
+| Oddział | zamówienia z odbiorem w wybranym oddziale, także wyłączonym |
+| Status | zamówienia w jednym albo kilku zaznaczonych statusach, np. „Opłacone” i „Sprzęt u klienta” |
+| Od, Do | zamówienia złożone w podanym okresie |
+| Status kaucji | zamówienia z wybranym stanem kaucji |
+
+Filtr i kolumna „Oddział” pojawiają się, gdy firma ma co najmniej dwa oddziały. Kolumna dodaje do nazwy „(wyłączony)”
+albo „(usunięty)”, a przy zamówieniu bez oddziału pokazuje kreskę. Tak samo opisany „Oddział odbioru” jest na górze strony
+zamówienia; przy jednym oddziale widać go tylko wtedy, gdy oddział tego zamówienia usunięto. Ustawione filtry są w adresie strony, więc taki widok można zapisać w zakładkach.
+
 ### Poprawiony diagram stanów zamówienia (widok biznesowy)
 
 ```mermaid
@@ -144,6 +159,9 @@ widocznymi nieprawidłowymi danymi, tak aby administrator mógł je poprawić.
 | Oznacz jako odebrane | `Confirmed` | → `Active` |
 | Oznacz jako zwrócone | `Active` | → `Returned` |
 | Anuluj | jeszcze nie `Returned`/`Cancelled`/`Expired` | Wymaga podania powodu → `Cancelled` |
+
+Listę wypożyczeń zawęzisz filtrami „Oddział” (od dwóch oddziałów), „Status” (kilka naraz) i „Przedmiot”. Kolumna
+„Oddział” pokazuje kreskę, gdy wypożyczenie nie ma oddziału albo oddział usunięto.
 
 Wszystkie zmiany stanu wypożyczenia to zwykłe wywołania `$record->update()`
 — **żadne eventy nie są emitowane i żadne powiadomienia dla klienta nie są

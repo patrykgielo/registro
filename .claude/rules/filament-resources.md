@@ -655,3 +655,21 @@ Blok zapisany przed dodaniem pola nie ma klucza. `required()`/`visible()` zależ
 dotychczasowy, hydratacja ustawia go jawnie, test otwiera i zapisuje STARY blok bez klucza
 (`ContentGridModeEditorTest`). `->default()` nie działa przy hydratacji zapisanych danych. Ta sama klasa błędu co
 `ContentGridHiddenItemSaveTest`.
+
+## Ukryty filtr tabeli jest pomijany, także gdy adres niesie jego wartość (2026-12-31)
+
+**Problem:** zapisany odnośnik `?filters[oddzial][value]=5` otworzył listę całej firmy, bez etykiety filtra.
+
+**Przyczyna:** `getFilters()` odrzuca filtry z `visible(false)` z formularza **i z zapytania**.
+
+**Rozwiązanie:** warunek widoczności dopuszcza też wartość z adresu
+(`filled(data_get($livewire, 'tableFilters.<filtr>.value'))`), a nieznana wartość daje pustą listę
+**z etykietą**. Wzór: `app/Filament/Support/PanelBranches.php`, test `OrderListFiltersTest`.
+
+`SelectFilter->multiple()` czyta `values`, nie `value`: stary adres z `value` jest po cichu pomijany.
+
+## Pole obok sekcji na stronie edycji/podglądu: `columnSpanFull()` (2026-12-31)
+
+`EditRecord` i `ViewRecord` mają od `lg` dwie kolumny. Samo pole lub wpis dodany w korzeniu schematu zajmuje jedną
+z nich i przesuwa wszystkie następne sekcje. `Entry` (infolista) w formularzu jest bezpiecznym polem tylko do
+odczytu: nigdy nie trafia do zapisu.
