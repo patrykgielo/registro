@@ -19,6 +19,9 @@ test_start "clickup-connector.sh: connector calls are refused with a working scr
 HOOK="$REPO_ROOT/.claude/hooks/clickup-connector.sh"
 SETTINGS="$REPO_ROOT/.claude/settings.json"
 sandbox_init
+# Commands printed by the hook are run below. Should the stand-in ever be missed, the real
+# script must find no token: neither in the environment nor in a profile (see execute).
+unset CLICKUP_API_TOKEN
 unset REGISTRO_HOOK_ORIGIN REGISTRO_HOOK_ASSUME_WINDOWS REGISTRO_WSL_DISTRO REGISTRO_WSL_TREE
 
 # --- wiring: the exact command of settings.json is what every check below runs ---------------
@@ -74,8 +77,12 @@ echo '{"name": "n"}' >"$SANDBOX/work/body.json"
 execute() { # COMMAND [SCRIPT-PATH-IN-IT] -> OUT, RC. -i is dropped: a test has no profile to read.
     local cmd="${1/bash -ic/bash -c}"
     cmd="${cmd/"${2:-$REPO_ROOT/scripts/clickup.py}"/$SANDBOX/drive.py}"
+    if [ $# -lt 2 ] && [[ "$cmd" != *"$SANDBOX/drive.py"* ]]; then
+        OUT="NOT RUN: the stand-in did not replace the script" RC=99
+        return
+    fi
     cmd="$(sed -E 's/<([a-z_]+)>/\1/g' <<<"$cmd")" # <task_id> would be a redirection
-    OUT="$(cd "$SANDBOX/work" && bash -c "$cmd" 2>&1 </dev/null)"
+    OUT="$(cd "$SANDBOX/work" && HOME="$SANDBOX/work" bash -c "$cmd" 2>&1 </dev/null)"
     RC=$?
 }
 
@@ -85,13 +92,21 @@ OPS="$(sed -n '/^case "\$op" in/,/^esac/p' "$HOOK" | grep -oE '^    [a-z_ |]+\)'
 while read -r op; do
     call "$op"
     [ "$VERDICT" = deny ] || { fail "$op: expected deny, got $VERDICT"; continue; }
+    assert_not_contains "$RUN" "--yes" "$op: never a ready-to-run delete"
     execute "$RUN"
+    if [[ "$RUN" == *" api DELETE "* ]]; then
+        # Two steps: as printed it sends nothing, with --yes it works.
+        [ "$RC" -eq 1 ] && [[ "$OUT" == *"would DELETE"* && "$OUT" != *"SENT "* ]] || fail "$op: deletes at once [$RUN]: $OUT"
+        assert_contains "$REASON" "repeat it with --yes" "$op: says what the second step is"
+        execute "$RUN --yes"
+    fi
     [ "$RC" -eq 0 ] && [[ "$OUT" == *"SENT "* ]] || fail "$op: the printed command does not work [$RUN]: $OUT"
 done <<<"$OPS"
 
 # The answer has to fit the question, not only parse.
 while IFS='|' read -r op want; do
     call "$op"
+    [[ "$RUN" == *" api DELETE "* ]] && RUN+=" --yes"
     execute "$RUN"
     assert_contains "$OUT" "SENT $want" "$op: sends the matching request"
 done <<'EOF'
@@ -103,7 +118,36 @@ update_task|PUT /task/task_id {'markdown_content': 'text
 create_task_comment|POST /task/task_id/comment
 add_task_dependency|POST /task/task_id/dependency {'depends_on': 'other_task_id'}
 remove_task_dependency|DELETE /task/task_id/dependency?depends_on=other_task_id
-filter_tasks|GET /team/team_id/task?assignees[]=user_id&statuses[]=status&page=0
+remove_task_link|DELETE /task/task_id/link/other_task_id
+remove_task_from_list|DELETE /list/list_id/task/task_id
+delete_comment|DELETE /comment/comment_id
+delete_task|GET /task/task_id
+filter_tasks|GET /team/team_id/task?space_ids[]=space_id&subtasks=true&
+get_time_entries|GET /team/team_id/time_entries?space_id=space_id&
+EOF
+
+# What a suggestion leaves out has to be said: a closed ticket that a search does not
+# show becomes a second ticket.
+call search
+assert_contains "$RUN" "--closed" "search: closed tasks included"
+assert_contains "$REASON" "--all-spaces" "search: says that it covers one space"
+call filter_tasks
+assert_contains "$REASON" "include_closed=true" "filter_tasks: says how to get closed tasks"
+call get_task
+assert_contains "$REASON" "--json" "get_task: says how to see the fields it does not print"
+call update_task
+assert_contains "$REASON" "--md replaces the whole description" "update_task: warns before a description is overwritten"
+
+# One connector tool, three targets.
+while IFS='|' read -r input want; do
+    call create_comment "$input"
+    execute "$RUN"
+    assert_contains "$OUT" "SENT POST $want" "create_comment $input"
+done <<'EOF'
+{"entity_type":"task","entity_id":"9","comment_text":"x"}|/task/task_id/comment
+{"entity_type":"list","entity_id":"9","comment_text":"x"}|/list/list_id/comment
+{"entity_type":"view","entity_id":"9","comment_text":"x"}|/view/view_id/comment
+{"entity_type":"list","entity_id":"9","comment_text":"x","reply_to_id":"7"}|/comment/comment_id/reply
 EOF
 
 ask_hook '{"tool_name":"mcp__plugin_productivity_clickup__clickup_get_task","tool_input":{}}'

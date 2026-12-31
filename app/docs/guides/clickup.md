@@ -34,7 +34,8 @@ i apostrof w nazwie zadania dochodziłyby popsute.
   wcześniej, mówi o tym na stderr.
 - Czego nie ma wśród poleceń, robi `api`: adres REST v2 przyjmujący JSON, na przykład połączenie zadań,
   przeniesienie podzadania do innego rodzica, pola własne, czas pracy. Przykłady są w nagłówku
-  skryptu, adresy w <https://developer.clickup.com/reference>. `DELETE` wymaga `--yes`.
+  skryptu, adresy w <https://developer.clickup.com/reference>. `DELETE` bez `--yes`
+  tylko mówi, co by usunął.
 - `api` **odmawia zawsze**: zmian webhooków, gości, użytkowników i grup oraz usunięcia całej
   przestrzeni, folderu albo listy. To robi właściciel w ClickUpie. Powód: treść zgłoszeń piszą
   też inni, a czyta ją sesja, która ma powłokę.
@@ -48,17 +49,25 @@ i apostrof w nazwie zadania dochodziłyby popsute.
   operacja, której hook nie zna). Zgoda kosztuje wywołanie z dobowego limitu.
 
 Nowe polecenie w skrypcie, które zastępuje narzędzie konektora: dopisz je do `case` w hooku.
+Podpowiedź jest uruchamiana tak, jak ją wydrukowano, więc samo „działa" nie wystarcza:
+
+- nigdy nie zawiera `--yes`, bo usuwanie ma dwa kroki;
+- trzyma się przestrzeni Registro, bo w tym samym ClickUpie są też prace dla innych klientów;
+- mówi, czego nie pokaże: zamkniętych zadań, podzadań, pól.
+
 Test `tests/shell/cases/75_*` uruchamia każde podawane polecenie na atrapie sieci, a stronicowania pilnuje `76_*`.
 
 ## Życie zgłoszenia
 
-1. **Znalezisko dostaje zgłoszenie od razu,** nie na koniec pracy. Najpierw `search`; gdy
+1. **Znalezisko dostaje zgłoszenie od razu,** nie na koniec pracy. Najpierw `search "…" --closed`
+   (bez `--closed` nie widać zamkniętych); gdy
    zgłoszenie już jest, dopisz komentarz zamiast tworzyć drugie.
 2. **PR zapisuje się dwa razy:** komentarz z numerem przy otwarciu, a przy merge'u, który sprawę
    załatwia, zamknięcie z numerem PR-a i tagiem wydania (albo z informacją, że zmiana czeka
    w paczce i nie ma jej jeszcze na serwerze testowym).
 3. **Statusy są własne dla listy.** Sprawdź je przez `api GET /list/<list_id>`, nie zgaduj.
-4. **Po zapisie odczytaj zadanie** (`task <id> --full`), zanim powiesz, że jest zapisane.
+4. **Po zapisie odczytaj zadanie** (`task <id> --full`; priorytet, tagi, daty i pola własne
+   pokazuje `--json`), zanim powiesz, że jest zapisane.
 5. **Słabość bezpieczeństwa** opisujesz w całości w zgłoszeniu (tracker jest prywatny),
    z pierwszą linią: nie kopiować do repozytorium.
 6. **Żadnych zgłoszeń o Claude, agentach, promptach, regułach i hookach.**

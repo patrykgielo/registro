@@ -53,8 +53,11 @@ input_has() {
     [[ "$HOOK_INPUT" =~ $re ]]
 }
 
+two_steps='The first run only says what would go; repeat it with --yes when that is what the user asked for.'
 more_create='Subtask: add --parent <task_id>.'
-more_update="Other fields: api PUT /task/<task_id> --data JSON. Custom field: api POST /task/<task_id>/field/<field_id> --data '{\"value\": ...}' (PUT ignores it)."
+more_update="Pass only the options you change: --md replaces the whole description. Other fields: api PUT /task/<task_id> --data JSON. Custom field: api POST /task/<task_id>/field/<field_id> --data '{\"value\": ...}' (PUT ignores it)."
+
+more_task='Priority, tags, dates and custom fields: --json instead of --full.'
 
 # batch OPERATOR -- the script's form of a batch operator on tasks. The connector
 # does many tasks in one call; the script does one per call and has the larger
@@ -64,7 +67,7 @@ batch() {
     case "$1" in
         create_many) use='create <list_id> "name" --md file.md' also="$more_create " ;;
         update_many) use='update <task_id> --md file.md --status "status"' also="$more_update " ;;
-        get_many) use='task <task_id> --full' ;;
+        get_many) use='task <task_id> --full' also="$more_task " ;;
         archive) use="api PUT /task/<task_id> --data '{\"archived\": true}'" ;;
         unarchive) use="api PUT /task/<task_id> --data '{\"archived\": false}'" ;;
         *) return 1 ;;
@@ -76,23 +79,35 @@ batch() {
 # also = a remark after the command. Endpoints checked against ClickUp's v2
 # OpenAPI file on 2026-12-31. tests/shell/cases/75 runs every `use` through the
 # script, so a command that does not exist there turns the suite red.
+# Working is not enough. A suggestion is run as it is printed, so it also:
+#   - never carries --yes: the script's own refusal is the second step of a delete;
+#   - stays in the Registro space: the workspace holds unrelated client work;
+#   - says what the answer leaves out (closed tasks, subtasks, fields).
 use="" also=""
 case "$op" in
     search)
         # Task names only. Documents, chat and the rest have no v2 search: ask.
         if ! input_has asset_types '\[[^]]*(doc|whiteboard|dashboard|attachment|chat)'; then
-            use='search "words from the name"' also='It matches task NAMES. Whole list: tasks <list_id>. Looking for a document or a chat message instead: repeat the call with filters.asset_types ["doc"] or ["chat"], and the owner is asked.'
+            use='search "words from the name" --closed' also='It matches task NAMES in the Registro space, closed tasks included; --all-spaces searches everything. Whole list: tasks <list_id> --closed. Looking for a document or a chat message instead: repeat the call with filters.asset_types ["doc"] or ["chat"], and the owner is asked.'
         fi ;;
-    filter_tasks) use='api GET "/team/<team_id>/task?assignees[]=<user_id>&statuses[]=<status>&page=0"' also='Other filters: tags[], list_ids[], due_date_lt, include_closed; next pages: page=1.. until last_page. Every task of a list: tasks <list_id>.' ;;
-    get_task) use='task <task_id> --full' ;;
+    filter_tasks) use='api GET "/team/<team_id>/task?space_ids[]=<space_id>&subtasks=true&assignees[]=<user_id>&statuses[]=<status>&page=0"' also='<space_id> of Registro is REGISTRO_SPACE in the script; without it client work comes back too. Closed tasks: include_closed=true. Other filters: tags[], list_ids[], due_date_lt; next pages: page=1.. until last_page. Every task of a list: tasks <list_id> --closed.' ;;
+    get_task) use='task <task_id> --full' also="$more_task" ;;
     get_task_comments) use='comments <task_id>' ;;
     get_threaded_comments) use='api GET /comment/<comment_id>/reply' also='comments <task_id> prints replies too.' ;;
     create_task) use='create <list_id> "name" --md file.md' also="$more_create" ;;
     update_task) use='update <task_id> --md file.md --status "status"' also="$more_update" ;;
-    create_task_comment | create_comment) use='comment <task_id> --file text.md' also="Reply: api POST /comment/<comment_id>/reply --file body.json with {\"comment_text\": \"...\", \"notify_all\": false}." ;;
-    update_comment) use='api PUT /comment/<comment_id> --file body.json' ;;
-    delete_comment) use='api DELETE /comment/<comment_id> --yes' ;;
-    delete_task) use='delete <task_id>' ;;
+    create_task_comment | create_comment)
+        body='body.json: {"comment_text": "...", "notify_all": false}.'
+        if input_has reply_to_id '"'; then
+            use='api POST /comment/<comment_id>/reply --file body.json' also="$body"
+        elif input_has entity_type '"(list|view)"'; then
+            use="api POST /${BASH_REMATCH[1]}/<${BASH_REMATCH[1]}_id>/comment --file body.json" also="$body"
+        else
+            use='comment <task_id> --file text.md' also="Reply: api POST /comment/<comment_id>/reply --file body.json; $body"
+        fi ;;
+    update_comment) use='api PUT /comment/<comment_id> --file body.json' also='It replaces the whole text of the comment.' ;;
+    delete_comment) use='api DELETE /comment/<comment_id>' also="Read it first (comments <task_id>). $two_steps" ;;
+    delete_task) use='delete <task_id>' also="$two_steps" ;;
     add_tag_to_task) use='tag <task_id> "name"' ;;
     remove_tag_from_task) use='tag <task_id> "name" --remove' ;;
     create_space_tag) use='api POST /space/<space_id>/tag --file body.json' ;;
@@ -109,12 +124,12 @@ case "$op" in
     get_space) use='api GET /space/<space_id>' ;;
     get_custom_fields) use='api GET /list/<list_id>/field' ;;
     add_task_link) use='api POST /task/<task_id>/link/<other_task_id>' ;;
-    remove_task_link) use='api DELETE /task/<task_id>/link/<other_task_id> --yes' ;;
+    remove_task_link) use='api DELETE /task/<task_id>/link/<other_task_id>' also="$two_steps" ;;
     add_task_dependency) use="api POST /task/<task_id>/dependency --data '{\"depends_on\": \"<other_task_id>\"}'" ;;
-    remove_task_dependency) use='api DELETE "/task/<task_id>/dependency?depends_on=<other_task_id>" --yes' ;;
+    remove_task_dependency) use='api DELETE "/task/<task_id>/dependency?depends_on=<other_task_id>"' also="$two_steps" ;;
     add_task_to_list) use='api POST /list/<list_id>/task/<task_id>' ;;
-    remove_task_from_list) use='api DELETE /list/<list_id>/task/<task_id> --yes' ;;
-    get_time_entries) use='api GET "/team/<team_id>/time_entries?start_date=<ms>&end_date=<ms>"' ;;
+    remove_task_from_list) use='api DELETE /list/<list_id>/task/<task_id>' also="$two_steps" ;;
+    get_time_entries) use='api GET "/team/<team_id>/time_entries?space_id=<space_id>&start_date=<ms>&end_date=<ms>"' also='<space_id> of Registro is REGISTRO_SPACE in the script; task_id=, list_id= or folder_id= in its place narrows further. Only your own entries, unless assignee=<user_id> is added.' ;;
     get_current_time_entry) use='api GET /team/<team_id>/time_entries/current' ;;
     add_time_entry) use='api POST /team/<team_id>/time_entries --file body.json' ;;
     start_time_tracking) use='api POST /team/<team_id>/time_entries/start --file body.json' ;;
