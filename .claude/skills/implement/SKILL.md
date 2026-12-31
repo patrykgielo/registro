@@ -43,7 +43,7 @@ need it even when you do the work yourself.
    under "already known" carries its source: the command you ran, or the file and line you read.
    What you only inferred goes under "to check".
 5. The ticket. Every change to product code has one (`zasady-produktu.md`, rule 11): find it or
-   create it before the code. A change to agent configuration, rules or tooling has none.
+   create it before the code, with `scripts/clickup.py` (`app/docs/guides/clickup.md`). A change to agent configuration, rules or tooling has none.
 
 The level ADDS these, and each one is part of this task (`progi-ryzyka.md`, "Co obowiązuje dziś"):
 

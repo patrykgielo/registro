@@ -95,9 +95,9 @@ assert_contains "$OUT" "MCP server 'clickup' is referenced by agents (commercial
 
 # A connector's account id hardcoded into the agent: the very thing the inheritance design avoids.
 build
-set_fm "$AG/clickup-task-manager.md" tools "Read, mcp__c9b7629f-31e1-493e-8873-57717c22d926__clickup_create_task"
+set_fm "$AG/clickup-task-manager.md" tools "Read, mcp__00000000-aaaa-bbbb-cccc-000000000000__clickup_create_task"
 doctor
-assert_contains "$OUT" "MCP server 'c9b7629f-31e1-493e-8873-57717c22d926' is referenced by agents (clickup-task-manager)" "a hardcoded connector id is flagged by check 3"
+assert_contains "$OUT" "MCP server '00000000-aaaa-bbbb-cccc-000000000000' is referenced by agents (clickup-task-manager)" "a hardcoded connector id is flagged by check 3"
 assert_contains "$OUT" "agent clickup-task-manager has a 'tools:' allowlist" "...and the allowlist itself by check 3b"
 
 # --- 3. the inheriting agent: allowlist back, deny list gone or incomplete -------------------

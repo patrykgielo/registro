@@ -118,6 +118,7 @@ for the conceptual overview these deep-dive.
 | Druga maszyna i Remote Control | `guides/druga-maszyna-i-remote-control.md` |
 | Lokalny start na Windows/WSL2 (jedna komenda, keepalive, 502 po starcie, autostart) | `guides/lokalny-start-wsl.md` |
 | Praca w kilku katalogach: kontener testowy na worktree, bramka jakości, `SKIPPED` | `guides/praca-w-kilku-katalogach.md` |
+| ClickUp: skrypt zamiast konektora, życie zgłoszenia | `guides/clickup.md` |
 
 ---
 
