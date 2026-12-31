@@ -32,6 +32,32 @@
     </x-layout.container>
 @endif
 
+{{-- Prices that changed since the customer last saw them --}}
+@if($priceChanges !== [] || session('order_not_placed'))
+    <x-layout.container class="pt-6">
+        <x-ui.alert
+            :variant="session('order_not_placed') ? 'warning' : 'info'"
+            :role="session('order_not_placed') ? 'alert' : 'status'"
+            :title="session('order_not_placed') ? __('checkout.not_placed_title') : null"
+        >
+            @if(session('order_not_placed'))
+                <p>{{ __('checkout.not_placed') }}</p>
+            @endif
+            <ul class="space-y-1">
+                @foreach($cart->items as $item)
+                    @if(isset($priceChanges[$item->id]))
+                        <li>{{ __('cart.line.price_changed_named', [
+                            'service' => $item->service->name,
+                            'from' => __('common.money', ['amount' => number_format($priceChanges[$item->id], 2, ',', ' ')]),
+                            'to' => __('common.money', ['amount' => number_format($item->total_price, 2, ',', ' ')]),
+                        ]) }}</li>
+                    @endif
+                @endforeach
+            </ul>
+        </x-ui.alert>
+    </x-layout.container>
+@endif
+
 {{-- Main checkout body --}}
 <x-layout.section spacing="default">
     <form
@@ -112,6 +138,8 @@
         aria-label="{{ __('checkout.form_label') }}"
     >
         @csrf
+        {{-- Compared on submit, so that nobody orders at an amount they have not seen --}}
+        <input type="hidden" name="shown_total" value="{{ number_format($cart->items->sum('total_price'), 2, '.', '') }}">
         <input type="hidden" name="customer_type" :value="customerType">
         <input type="hidden" name="settlement_method" :value="settlementMethod">
 

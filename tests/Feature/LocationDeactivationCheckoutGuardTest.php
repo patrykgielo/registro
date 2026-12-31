@@ -123,6 +123,7 @@ class LocationDeactivationCheckoutGuardTest extends TestCase
         // location — the normal outcome of CartService::getOrCreateCart()
         // stamping it automatically for a single-location tenant.
         $service = Service::factory()->itemRental()->create([
+            'price_per_day' => 100,
             'organization_id' => $this->tenant->id,
             'quantity_total' => 5,
         ]);

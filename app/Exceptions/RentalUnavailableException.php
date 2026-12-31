@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Exceptions;
 
+use App\Enums\CartLineProblemReason;
+use App\Support\Cart\CartLineProblem;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
@@ -63,19 +65,64 @@ class RentalUnavailableException extends RuntimeException
     }
 
     /**
+     * Checkout: every line that cannot be ordered, in one exception (CartService::convertToOrder()).
+     *
+     * @param  non-empty-array<int, CartLineProblem>  $problems
+     */
+    public static function forCartLines(array $problems): self
+    {
+        $serviceNames = $passedLines = $staleLines = $unavailableItems = [];
+
+        foreach ($problems as $problem) {
+            $item = $problem->item;
+            $line = [
+                'service_name' => $item->service->name,
+                'start_date' => $item->start_date->toDateString(),
+                'end_date' => $item->end_date->toDateString(),
+            ];
+
+            match ($problem->reason) {
+                // Keyed by product, so each is named once.
+                CartLineProblemReason::NotOrderable => $serviceNames[$item->service_id] = $item->service->name,
+                CartLineProblemReason::DatesPassed => $passedLines[] = $line,
+                CartLineProblemReason::PriceOutdated => $staleLines[] = $line,
+                CartLineProblemReason::Unavailable => $unavailableItems[] = self::describeItem(
+                    $item->service->name,
+                    $problem->requested,
+                    $problem->available,
+                    $item->start_date,
+                    $item->end_date,
+                ),
+            };
+        }
+
+        return $serviceNames === [] && $passedLines === [] && $staleLines === []
+            ? self::forItems($unavailableItems)
+            : self::cartLinesNotOrderable($serviceNames, $staleLines, $unavailableItems, $passedLines);
+    }
+
+    /**
      * Checkout: the cart holds lines that cannot be ordered. $unavailableItems carries the stock shortages
      * among the OTHER lines, so one attempt still names everything (see CartService::convertToOrder()).
      *
      * @param  array<int, string>  $serviceNames  one per product that cannot be ordered
      * @param  array<int, array{service_name: string, start_date: string, end_date: string}>  $staleLines  one per cart line whose stored total is not above zero
      * @param  array<int, array{service_name: string, requested: int, available: int, start_date: string, end_date: string}>  $unavailableItems
+     * @param  array<int, array{service_name: string, start_date: string, end_date: string}>  $passedLines  one per cart line whose first day is before today
      */
-    public static function cartLinesNotOrderable(array $serviceNames, array $staleLines = [], array $unavailableItems = []): self
+    public static function cartLinesNotOrderable(array $serviceNames, array $staleLines = [], array $unavailableItems = [], array $passedLines = []): self
     {
         $lines = [
             ...array_map(
                 fn (string $name): string => __('„:service”: tej pozycji nie można teraz zamówić. Usuń ją z koszyka, aby złożyć zamówienie.', ['service' => $name]),
                 array_values($serviceNames)
+            ),
+            ...array_map(
+                fn (array $line): string => __('cart.line.dates_passed_named', [
+                    'service' => $line['service_name'],
+                    'period' => self::formatPeriod($line['start_date'], $line['end_date']),
+                ]),
+                array_values($passedLines)
             ),
             ...array_map(
                 fn (array $line): string => __('„:service” (:period): cena tej pozycji jest nieaktualna. Usuń ją z koszyka i dodaj ponownie.', [

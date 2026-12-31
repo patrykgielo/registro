@@ -57,7 +57,7 @@ nie pokazuje liczb.
 | 9 | Zdarzenia starsze niż 13 miesięcy usuwa `analytics:prune`, uruchamiane raz w miesiącu | LIA, `app/docs/compliance/data-retention-policy.md` | `PruneAnalyticsEventsCommandTest::test_prune_deletes_events_older_than_13_months` (sprzed 14 miesięcy znikają, wczorajsze zostają; granica 13 miesięcy i harmonogram bez testu) |
 | 10 | Usunięcie konta odłącza `user_id` od zdarzeń; usunięcie danych zamkniętej firmy kasuje jej `analytics_events` i `statistics_daily_snapshots` | `AccountAnonymizer`, `app/Console/Commands/PurgeClosedOrganizationsCommand.php` | `AccountDeletionDataTest::test_data_of_both_companies_is_removed_and_other_peoples_stays`, `OrganizationPurgeTest::test_purge_command_processes_eligible_closed_org` |
 
-Poza tymi punktami obszar ma mało reguł: to głównie odczyt i zliczanie. Wyjątek: `MarkCartsAbandonedJob` zmienia status koszyka na `abandoned` (porzucanie koszyków należy do obszaru 1).
+Poza tymi punktami obszar ma mało reguł: to głównie odczyt i zliczanie. `MarkCartsAbandonedJob` zapisuje w koszyku tylko `abandoned_at`, żeby jedną przerwę policzyć raz; statusu, pozycji ani `updated_at` nie zmienia, bo statystyka nie bierze udziału w działaniu koszyka (decyzja właściciela, 31.12.2026; niezmiennik 16 obszaru 1).
 
 ## Testy obszaru
 

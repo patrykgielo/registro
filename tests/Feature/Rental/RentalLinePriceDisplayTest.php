@@ -15,8 +15,11 @@ use App\Models\Organization;
 use App\Models\RentalCategory;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\Cart\CartService;
 use App\Services\RentalAvailabilityService;
 use App\Services\RentalExtensionService;
+use App\Support\LocationContext;
+use App\Support\Settings\SettingsManager;
 use App\Support\Storefront\RentalLinePrice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -47,13 +50,22 @@ class RentalLinePriceDisplayTest extends TestCase
 
         $this->org = Organization::factory()->equipmentRental()->create();
         $this->customer = User::factory()->create();
-        // Today's rates on purpose differ from what the lines below were priced with: the page must not read them.
+        // Today's rates on purpose differ from what the lines below were priced with: the wording must not read them.
         $this->service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
             'quantity_total' => 20,
             'price_per_day' => 999.00,
             'price_per_week' => 6000.00,
         ]);
+
+        // Only the wording of a stored line is tested here. Replacing an outdated price: CartStepChecksTest.
+        $this->app->bind(CartService::class, fn ($app) => new class($app->make(RentalAvailabilityService::class), $app->make(SettingsManager::class), $app->make(LocationContext::class)) extends CartService
+        {
+            public function refreshPrices(Cart $cart): array
+            {
+                return [];
+            }
+        });
 
         $this->app->bind(ResolveTenant::class, fn () => new class($this->org)
         {

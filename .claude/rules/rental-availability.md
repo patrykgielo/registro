@@ -33,7 +33,7 @@ wynik z N wywołaniami pojedynczej metody), nigdy własna kopia matematyki.
 
 `RentalBookingController::checkAvailability()` · `monthlyAvailability()` (kalendarz,
 `getMonthlyAvailability()`) · `createHold()` (`@deprecated`, nic go nie woła) · `CartService::addItem()`
-· `convertToOrder()` · `updateQuantity()` · `evaluateLocationChange()` (zmiana oddziału koszyka)
+· `convertToOrder()` (w `judgeLines()`; ta sama metoda dla strony koszyka czyta zbiorczo, `availabilityForServices()`) · `updateQuantity()` · `evaluateLocationChange()` (zmiana oddziału koszyka)
 · **`RentalExtensionService`** · `CreateRental` · `EditRental`.
 Numerów linii tu nie ma: starzeją się przy pierwszej zmianie. Szukaj po `getAvailableQuantity(` i `getMonthlyAvailability(`.
 

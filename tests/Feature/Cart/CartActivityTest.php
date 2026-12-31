@@ -26,7 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * A cart is abandoned 30 minutes after the customer last USED it, not 30 minutes after it was created
+ * The cart waits for the customer. A break of 30 minutes since its last USE is only counted for the statistics
  * (MarkCartsAbandonedJob reads `carts.updated_at`; changing a line never writes the cart row by itself).
  */
 class CartActivityTest extends TestCase
@@ -165,22 +165,78 @@ class CartActivityTest extends TestCase
     }
 
     #[DataProvider('activities')]
-    public function test_a_cart_left_alone_after_its_last_use_is_still_abandoned(string $activity): void
+    public function test_a_break_is_counted_and_the_customer_keeps_the_cart(string $activity): void
     {
         $cart = $this->cartWithTwoLines();
         $cart->update(['checkout_started_at' => now()]);
 
         $this->travel(20)->minutes();
         $this->useCart($activity, $cart);
+        $lines = $cart->items()->pluck('quantity', 'id')->all();
+        $lastUse = (string) $cart->fresh()->updated_at;
 
         $this->travel(31)->minutes();
         $this->runAbandonmentJob();
 
         $cart->refresh();
-        $this->assertSame('abandoned', $cart->status);
+        $this->assertSame('active', $cart->status);
+        $this->assertSame(1, (int) $cart->active_slot);
         $this->assertNotNull($cart->abandoned_at);
-        $this->assertNull($cart->active_slot, 'the customer must be able to start a new cart');
+        $this->assertSame($lastUse, (string) $cart->updated_at, 'counting a break is not using the cart');
+        $this->assertSame($lines, $cart->items()->pluck('quantity', 'id')->all());
         Queue::assertPushed(IngestAnalyticsEventsJob::class, 1);
+    }
+
+    public function test_each_break_is_counted_once(): void
+    {
+        $cart = $this->cartWithTwoLines();
+
+        $this->travel(31)->minutes();
+        $this->runAbandonmentJob();
+        $this->travel(5)->minutes();
+        $this->runAbandonmentJob();
+        $this->travel(2)->days();
+        $this->runAbandonmentJob();
+        Queue::assertPushed(IngestAnalyticsEventsJob::class, 1);
+
+        $this->useCart('add', $cart);
+        $this->travel(31)->minutes();
+        $this->runAbandonmentJob();
+        $this->runAbandonmentJob();
+        Queue::assertPushed(IngestAnalyticsEventsJob::class, 2);
+    }
+
+    /** Used within the very second in which its previous break was counted: the next break is still a break. */
+    public function test_a_break_after_a_use_in_the_same_second_is_counted(): void
+    {
+        $this->freezeSecond();
+        $cart = $this->cartWithTwoLines();
+
+        $this->travel(31)->minutes();
+        $this->runAbandonmentJob();
+        $this->useCart('add', $cart);
+        $this->travel(31)->minutes();
+        $this->runAbandonmentJob();
+
+        Queue::assertPushed(IngestAnalyticsEventsJob::class, 2);
+    }
+
+    public function test_the_cart_waits_for_days_also_after_logging_out(): void
+    {
+        $cart = $this->cartWithTwoLines();
+        $this->actingAsTenantCustomer()->get(route('cart.show'))->assertOk();
+        $this->travel(31)->minutes();
+        $this->runAbandonmentJob();
+        $this->post(route('logout'));
+        $this->assertGuest();
+
+        $this->travel(6)->days();
+        $this->runAbandonmentJob();
+        $this->artisan('carts:delete-expired')->assertSuccessful();
+
+        $this->actingAsTenantCustomer()->get(route('cart.show'))
+            ->assertOk()
+            ->assertViewHas('cart', fn (Cart $shown): bool => $shown->is($cart) && $shown->items->count() === 2);
     }
 
     public function test_a_customer_who_keeps_adding_products_for_two_hours_keeps_every_line(): void
@@ -195,6 +251,7 @@ class CartActivityTest extends TestCase
 
         $this->assertSame('active', $cart->status);
         $this->assertSame(6, $cart->items()->count());
+        Queue::assertNotPushed(IngestAnalyticsEventsJob::class);
     }
 
     /**
@@ -219,6 +276,8 @@ class CartActivityTest extends TestCase
 
         $this->assertSame('active', $cart->fresh()->status);
         $this->assertSame(3, $cart->items()->count());
+        $this->assertNull($cart->fresh()->abandoned_at);
+        Queue::assertNotPushed(IngestAnalyticsEventsJob::class);
     }
 
     public function test_the_job_running_while_the_order_is_placed_does_not_take_the_cart_away(): void
@@ -260,6 +319,7 @@ class CartActivityTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame('converted', $cart->fresh()->status);
+        $this->assertNull($cart->fresh()->abandoned_at);
         $this->assertDatabaseHas('orders', ['cart_id' => $cart->id, 'user_id' => $this->user->id]);
     }
 
@@ -282,6 +342,7 @@ class CartActivityTest extends TestCase
 
         $this->assertSame('active', $cart->fresh()->status);
         $this->assertSame(2, $cart->items()->count());
+        Queue::assertNotPushed(IngestAnalyticsEventsJob::class);
     }
 
     /**

@@ -245,11 +245,13 @@ stateDiagram-v2
 
 | Status | Triggered By | Next Possible States |
 |---|---|---|
-| `active` | system — `CartService` creates cart at `status = 'active'` when customer first adds to cart | `abandoned`, `converted` |
-| `abandoned` | system — `MarkCartsAbandonedJob` every 5 min: carts with `status = active AND updated_at < now() - 30 min`; sets `abandoned_at`; fires `cart.abandoned` analytics event | — (deleted after 7 days) |
+| `active` | system — `CartService` creates cart at `status = 'active'` when customer first adds to cart | `converted` (or deletion 7 days after the last use) |
+| `abandoned` | nothing (historical status, from before 2026-12-31) | — (deleted after 7 days) |
 | `converted` | system — `CartService::convertToOrder()` after Order created; guard: `status` must be `active` | — (terminal) |
 
-**Cleanup:** `carts:cleanup-abandoned` artisan command runs daily at 02:00 — deletes abandoned carts older than 7 days.
+**Cleanup:** `carts:delete-expired` every 5 minutes deletes active carts not used for 7 days; `carts:cleanup-abandoned` daily at 02:00 deletes carts with the historical status `abandoned`.
+
+**Statistics:** `MarkCartsAbandonedJob` every 5 minutes counts a 30-minute break as a `cart.abandoned` event (once per break) and writes only `abandoned_at`; the status does not change.
 
 ```mermaid
 ---
@@ -258,10 +260,9 @@ title: Cart Status (plain string column)
 stateDiagram-v2
     [*] --> active : system — CartService creates cart\n(customer adds to cart)
 
-    active --> abandoned : system — MarkCartsAbandonedJob\n(every 5 min: updated_at < now()-30min)\n(sets abandoned_at; fires cart.abandoned analytics event)
     active --> converted : system — CartService::convertToOrder()\n(after Order created; guard: status must be active)
 
-    abandoned --> [*] : system — carts:cleanup-abandoned\n(daily 02:00 — deletes if older than 7 days)
+    active --> [*] : system — carts:delete-expired\n(every 5 min: updated_at < now()-7 days)
     converted --> [*]
 ```
 

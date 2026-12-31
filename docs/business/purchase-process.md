@@ -21,8 +21,8 @@ Cała ścieżka zakupowa znajduje się za uwierzytelnieniem — zobacz
 | 1 | `GET /wypozyczalnia` (w firmie mieszanej także `GET /uslugi`, które pokazuje oba rodzaje pozycji) | brak | Katalog (`RentalController`/`ServiceController`) |
 | 2 | `GET /wypozyczalnia/{kategoria}/{produkt}` (produkt bez kategorii: `GET /wypozyczalnia/produkt/{produkt}`) | brak | Strona produktu — kalendarz dostępności, „Dodaj do koszyka" |
 | 3 | `POST /koszyk/dodaj` (`cart.add`) | auth + tenant | Dodaje przedmiot + zakres dat do koszyka |
-| 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Przegląd koszyka; dostępność ponownie sprawdzana przy każdej aktualizacji |
-| 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Jednostronicowy formularz checkoutu. Pierwsze wejście zapisuje `checkout_started_at`, wywołuje zdarzenie analityczne `checkout.started`, wypełnia dane z profilu użytkownika |
+| 4 | `GET /koszyk` (`cart.show`) | auth + tenant | Przegląd koszyka; przy każdym otwarciu sprawdzane są dostępność, terminy i ceny |
+| 5 | `GET /koszyk/zamowienie` (`checkout.show`) | auth + tenant | Jednostronicowy formularz checkoutu; otwiera się, gdy wszystkie pozycje można zamówić. Pierwsze wejście zapisuje `checkout_started_at`, wywołuje zdarzenie analityczne `checkout.started`, wypełnia dane z profilu użytkownika |
 | 6 | `POST /koszyk/zamowienie` (`checkout.submit`) | auth + tenant, throttle 6/min | `SubmitCheckoutRequest` waliduje → `CartService::convertToOrder()` (transakcja DB, `lockForUpdate` na koszyku) → rejestruje transakcję P24 → wywołuje `checkout.submitted` → przekierowuje do P24 |
 | 7 | Bramka P24 | zewnętrzne | Klient dokonuje płatności na stronie Przelewy24 |
 | 8 | `GET /koszyk/powrot` (`checkout.return`) | auth + tenant | Strona powrotna — wyszukuje zamówienie po `p24_session_id`; pokazuje success/pending/cancelled/not-found; **żadna akcja płatnicza nie jest tu wykonywana** |
@@ -31,11 +31,26 @@ Cała ścieżka zakupowa znajduje się za uwierzytelnieniem — zobacz
 
 ## Jak długo koszyk czeka
 
-Koszyk czeka na klienta **30 minut od ostatniego użycia**. Czas liczy się od nowa, gdy klient doda produkt, zmieni
-ilość, usunie pozycję albo przejdzie do kasy, więc spokojne kompletowanie sprzętu go nie opróżnia. Koszyk nie rezerwuje
-sprzętu: dostępność jest sprawdzana jeszcze raz przy składaniu zamówienia.
+Koszyk czeka na klienta **7 dni od ostatniego użycia**. Czas liczy się od nowa, gdy klient doda produkt, zmieni
+ilość, usunie pozycję albo przejdzie do kasy. Koszyk jest przypisany do konta, więc po wylogowaniu i ponownym zalogowaniu,
+także na innym urządzeniu, klient zastaje te same produkty, terminy i ilości. Po 7 dniach bez użycia koszyk jest
+opróżniany.
 
-Po dłuższej przerwie klient zaczyna od pustego koszyka i dodaje produkty ponownie.
+Koszyk nie rezerwuje sprzętu. Rezerwuje go dopiero złożone zamówienie.
+
+## Co klient zobaczy, gdy wróci do koszyka
+
+| Co się zmieniło | Co widzi klient | Co robi |
+|---|---|---|
+| Sprzęt nie jest już dostępny w tym terminie | Informację przy tej pozycji | Usuwa pozycję |
+| Dostępnych jest mniej sztuk, niż wybrał | Liczbę dostępnych sztuk | Zmniejsza ilość albo usuwa pozycję |
+| Początek terminu już minął | Informację przy tej pozycji | Usuwa pozycję i dodaje produkt z nowym terminem |
+| Produktu nie można już zamówić | Informację przy tej pozycji | Usuwa pozycję |
+| Firma zmieniła cenę | Aktualną cenę i poprzednią kwotę | Nic, obowiązuje aktualna cena |
+
+Dopóki w koszyku jest pozycja, której nie można zamówić, przejście do kasy jest nieaktywne. Pozostałe pozycje zostają bez
+zmian. Dostępność jest sprawdzana jeszcze raz w chwili składania zamówienia: jeśli w tym czasie ktoś inny zamówił ten
+sprzęt, klient wraca do koszyka z informacją, której pozycji to dotyczy.
 
 ## Pełny diagram lejka
 
@@ -61,7 +76,9 @@ flowchart LR
 
     CART_VIEW -- "Złóż zamówienie" --> CO_EMPTY{Koszyk pusty?}
     CO_EMPTY -- Tak --> CART_VIEW
-    CO_EMPTY -- Nie --> CHECKOUT_PAGE
+    CO_EMPTY -- Nie --> CO_LINES{Wszystkie pozycje\nmożna zamówić?}
+    CO_LINES -- "Nie: oznaczone pozycje" --> CART_VIEW
+    CO_LINES -- Tak --> CHECKOUT_PAGE
 
     subgraph FORMULARZ ["GET /koszyk/zamowienie — Jednostronicowy checkout (Alpine.js)"]
         CHECKOUT_PAGE["Formularz checkoutu\nWypełniony z profilu użytkownika"]

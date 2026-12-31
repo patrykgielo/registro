@@ -246,11 +246,13 @@ stateDiagram-v2
 
 | Status | Wywoływany przez | Możliwe kolejne stany |
 |---|---|---|
-| `active` | system — `CartService` tworzy koszyk ze `status = 'active'`, gdy klient po raz pierwszy dodaje coś do koszyka | `abandoned`, `converted` |
-| `abandoned` | system — `MarkCartsAbandonedJob` co 5 minut: koszyki ze `status = active AND updated_at < now() - 30 min`; ustawia `abandoned_at`; wysyła zdarzenie analityczne `cart.abandoned` | — (usuwany po 7 dniach) |
+| `active` | system — `CartService` tworzy koszyk ze `status = 'active'`, gdy klient po raz pierwszy dodaje coś do koszyka | `converted` (albo usunięcie po 7 dniach od ostatniego użycia) |
+| `abandoned` | nic (status historyczny, sprzed 2026-12-31) | — (usuwany po 7 dniach) |
 | `converted` | system — `CartService::convertToOrder()` po utworzeniu zamówienia; zabezpieczenie: `status` musi być `active` | — (stan końcowy) |
 
-**Sprzątanie:** komenda artisan `carts:cleanup-abandoned` uruchamiana codziennie o 02:00 — usuwa porzucone koszyki starsze niż 7 dni.
+**Sprzątanie:** `carts:delete-expired` co 5 minut usuwa aktywne koszyki nieużywane od 7 dni; `carts:cleanup-abandoned` codziennie o 02:00 usuwa koszyki z historycznym statusem `abandoned`.
+
+**Statystyka:** `MarkCartsAbandonedJob` co 5 minut liczy przerwę 30 minut jako zdarzenie `cart.abandoned` (raz na przerwę) i zapisuje tylko `abandoned_at`; status się nie zmienia.
 
 ```mermaid
 ---
@@ -259,10 +261,9 @@ title: Cart Status (plain string column)
 stateDiagram-v2
     [*] --> active : system — CartService tworzy koszyk\n(klient dodaje do koszyka)
 
-    active --> abandoned : system — MarkCartsAbandonedJob\n(co 5 min: updated_at < now()-30min)\n(ustawia abandoned_at; wysyła zdarzenie analityczne cart.abandoned)
     active --> converted : system — CartService::convertToOrder()\n(po utworzeniu zamówienia; zabezpieczenie: status musi być active)
 
-    abandoned --> [*] : system — carts:cleanup-abandoned\n(codziennie 02:00 — usuwa jeśli starsze niż 7 dni)
+    active --> [*] : system — carts:delete-expired\n(co 5 min: updated_at < now()-7 dni)
     converted --> [*]
 ```
 
