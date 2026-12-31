@@ -43,20 +43,68 @@
             @if(session('order_not_placed'))
                 <p>{{ __('checkout.not_placed') }}</p>
             @endif
-            <ul class="space-y-1">
-                @foreach($cart->items as $item)
-                    @if(isset($priceChanges[$item->id]))
-                        <li>{{ __('cart.line.price_changed_named', [
-                            'service' => $item->service->name,
-                            'from' => __('common.money', ['amount' => number_format($priceChanges[$item->id], 2, ',', ' ')]),
-                            'to' => __('common.money', ['amount' => number_format($item->total_price, 2, ',', ' ')]),
-                        ]) }}</li>
-                    @endif
-                @endforeach
-            </ul>
+            @if($priceChanges !== [])
+                <ul class="space-y-1">
+                    @foreach($cart->items as $item)
+                        @if(isset($priceChanges[$item->id]))
+                            <li>{{ __('cart.line.price_changed_named', [
+                                'service' => $item->service->name,
+                                'from' => __('common.money', ['amount' => number_format($priceChanges[$item->id], 2, ',', ' ')]),
+                                'to' => __('common.money', ['amount' => number_format($item->total_price, 2, ',', ' ')]),
+                            ]) }}</li>
+                        @endif
+                    @endforeach
+                </ul>
+            @endif
         </x-ui.alert>
     </x-layout.container>
 @endif
+
+{{-- Everything the form script starts with. Built here and handed over once by @js(): a value printed with
+     {{ }} between quotes of a script breaks on an apostrophe and is not safe (.claude/rules/frontend-quality.md). --}}
+@php
+    $text = static function (string $field, mixed $default = ''): string {
+        $value = old($field, $default);
+
+        return is_scalar($value) ? (string) $value : '';
+    };
+
+    $formState = [
+        'customerType' => $text('customer_type', $profileData['customer_type'] ?? 'natural_person'),
+        'settlementMethod' => $text('settlement_method', $availableSettlementMethods[0] ?? 'online'),
+        'firstName' => $text('customer_first_name', $profileData['first_name'] ?? ''),
+        'lastName' => $text('customer_last_name', $profileData['last_name'] ?? ''),
+        'email' => $text('customer_email', $profileData['email'] ?? ''),
+        'phone' => $text('customer_phone', $profileData['phone'] ?? ''),
+        'pesel' => $text('customer_pesel', $profileData['pesel'] ?? ''),
+        'street' => $text('customer_street', $profileData['street'] ?? ''),
+        'building' => $text('customer_building', $profileData['building'] ?? ''),
+        'apartment' => $text('customer_apartment'),
+        'city' => $text('customer_city', $profileData['city'] ?? ''),
+        'postalCode' => $text('customer_postal_code', $profileData['postal_code'] ?? ''),
+        'companyName' => $text('invoice_company_name', $profileData['company_name'] ?? ''),
+        'nip' => $text('invoice_nip', $profileData['nip'] ?? ''),
+        'regon' => $text('company_regon', $profileData['regon'] ?? ''),
+        'krs' => $text('company_krs', $profileData['krs'] ?? ''),
+        'billingStreet' => $text('invoice_street', $profileData['billing_street'] ?? ''),
+        'billingBuilding' => $text('invoice_street_number', $profileData['billing_building'] ?? ''),
+        'billingCity' => $text('invoice_city', $profileData['billing_city'] ?? ''),
+        'billingPostal' => $text('invoice_postal_code', $profileData['billing_postal'] ?? ''),
+        'companyContactName' => $text('company_contact_name'),
+        'signatoryIdNumber' => $text('signatory_id_number'),
+        'pickupPersonName' => $text('pickup_person_name'),
+        'pickupPersonIdNumber' => $text('pickup_person_id_number'),
+
+        'invoice' => (bool) old('invoice_requested'),
+        'differentPickupPerson' => (bool) old('pickup_person_name'),
+        'termsAccepted' => (bool) old('terms_accepted'),
+        'rodoAccepted' => (bool) old('rodo_accepted'),
+        'withdrawalExclusionAccepted' => (bool) old('withdrawal_exclusion_accepted'),
+        'saveToProfile' => (bool) old('save_to_profile'),
+
+        'depositTotal' => $depositTotal,
+    ];
+@endphp
 
 {{-- Main checkout body --}}
 <x-layout.section spacing="default">
@@ -66,49 +114,10 @@
         novalidate
         data-checkout-form
         x-data="{
-            customerType: '{{ old('customer_type', $profileData['customer_type'] ?? 'natural_person') }}',
-            settlementMethod: '{{ old('settlement_method', $availableSettlementMethods[0] ?? 'online') }}',
-
-            {{-- Natural person fields --}}
-            firstName: '{{ old('customer_first_name', $profileData['first_name'] ?? '') }}',
-            lastName: '{{ old('customer_last_name', $profileData['last_name'] ?? '') }}',
-            email: '{{ old('customer_email', $profileData['email'] ?? '') }}',
-            phone: '{{ old('customer_phone', $profileData['phone'] ?? '') }}',
-            pesel: '{{ old('customer_pesel', $profileData['pesel'] ?? '') }}',
-            street: '{{ old('customer_street', $profileData['street'] ?? '') }}',
-            building: '{{ old('customer_building', $profileData['building'] ?? '') }}',
-            apartment: '{{ old('customer_apartment', '') }}',
-            city: '{{ old('customer_city', $profileData['city'] ?? '') }}',
-            postalCode: '{{ old('customer_postal_code', $profileData['postal_code'] ?? '') }}',
-
-            {{-- Natural person invoice toggle --}}
-            invoice: {{ old('invoice_requested') ? 'true' : 'false' }},
-
-            {{-- Business fields --}}
-            companyName: '{{ old('invoice_company_name', $profileData['company_name'] ?? '') }}',
-            nip: '{{ old('invoice_nip', $profileData['nip'] ?? '') }}',
-            regon: '{{ old('company_regon', $profileData['regon'] ?? '') }}',
-            krs: '{{ old('company_krs', $profileData['krs'] ?? '') }}',
-            billingStreet: '{{ old('invoice_street', $profileData['billing_street'] ?? '') }}',
-            billingBuilding: '{{ old('invoice_street_number', $profileData['billing_building'] ?? '') }}',
-            billingCity: '{{ old('invoice_city', $profileData['billing_city'] ?? '') }}',
-            billingPostal: '{{ old('invoice_postal_code', $profileData['billing_postal'] ?? '') }}',
-            companyContactName: '{{ old('company_contact_name', '') }}',
-            signatoryIdNumber: '{{ old('signatory_id_number', '') }}',
-            differentPickupPerson: {{ old('pickup_person_name') ? 'true' : 'false' }},
-            pickupPersonName: '{{ old('pickup_person_name', '') }}',
-            pickupPersonIdNumber: '{{ old('pickup_person_id_number', '') }}',
-
-            {{-- Consents --}}
-            termsAccepted: {{ old('terms_accepted') ? 'true' : 'false' }},
-            rodoAccepted: {{ old('rodo_accepted') ? 'true' : 'false' }},
-            withdrawalExclusionAccepted: {{ old('withdrawal_exclusion_accepted') ? 'true' : 'false' }},
-            saveToProfile: {{ old('save_to_profile') ? 'true' : 'false' }},
+            ...@js($formState),
 
             {{-- Consent validation --}}
             consentSubmitAttempted: false,
-
-            depositTotal: {{ $depositTotal }},
 
             get consentErrors() {
                 if (!this.consentSubmitAttempted) return {};

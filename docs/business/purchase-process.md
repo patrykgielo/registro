@@ -52,6 +52,9 @@ Dopóki w koszyku jest pozycja, której nie można zamówić, przejście do kasy
 zmian. Dostępność jest sprawdzana jeszcze raz w chwili składania zamówienia: jeśli w tym czasie ktoś inny zamówił ten
 sprzęt, klient wraca do koszyka z informacją, której pozycji to dotyczy.
 
+Tak samo sprawdzana jest kwota. Jeśli zmieniła się, gdy klient wypełniał formularz, zamówienie jeszcze nie powstaje.
+Klient wraca do formularza z wpisanymi danymi, widzi nową kwotę i sam decyduje, czy zamawia.
+
 ## Pełny diagram lejka
 
 ```mermaid

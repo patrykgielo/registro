@@ -9,7 +9,7 @@
 <script>
     window.GOOGLE_MAPS_CONFIG = {
         apiKey: '{{ $googleMapsApiKey }}',
-        mapId: '{{ $googleMapsMapId }}'
+        mapId: @js((string) $googleMapsMapId)
     };
 </script>
 <script src="https://maps.googleapis.com/maps/api/js?key={{ $googleMapsApiKey }}&libraries=places&callback=initGoogleMaps" async defer></script>

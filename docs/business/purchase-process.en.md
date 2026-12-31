@@ -52,6 +52,9 @@ While the cart holds a line that cannot be ordered, the way to the checkout is c
 Availability is checked once more at the moment the order is placed: if someone else has ordered the equipment in the
 meantime, the customer returns to the cart and sees which line it concerns.
 
+The amount is checked in the same way. If it changed while the customer was filling in the form, the order is not placed
+yet. The customer returns to the form with the data still filled in, sees the new amount and decides whether to order.
+
 ## Full funnel diagram
 
 ```mermaid

@@ -25,7 +25,7 @@
 @endonce
 
 <div x-data="{
-    ...googleMapsPicker('{{ $mapId }}', {{ $latitude }}, {{ $longitude }}, {{ $radiusKm }}, '{{ $colorHex }}'),
+    ...googleMapsPicker('{{ $mapId }}', {{ $latitude }}, {{ $longitude }}, {{ $radiusKm }}, @js($colorHex)),
     showInstructions: false
 }" class="space-y-8">
 

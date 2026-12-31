@@ -441,7 +441,7 @@
                     <label class="service-location-card flex items-start gap-4 p-4 bg-gray-50 hover:bg-primary-50
                                   border-2 border-gray-200 hover:border-primary-400 rounded-xl
                                   cursor-pointer transition-all duration-200"
-                           :class="{ 'border-primary-500 bg-primary-50 ring-2 ring-primary-200': selectedLocationType === '{{ $locationType['name'] }}' }">
+                           :class="{ 'border-primary-500 bg-primary-50 ring-2 ring-primary-200': selectedLocationType === @js($locationType['name']) }">
                         <input type="radio" name="service_location_type" value="{{ $locationType['name'] }}"
                                x-model="selectedLocationType" class="sr-only">
 
@@ -462,8 +462,8 @@
                         </div>
 
                         <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                             :class="selectedLocationType === '{{ $locationType['name'] }}' ? 'border-primary-500 bg-primary-500' : 'border-gray-300'">
-                            <svg x-show="selectedLocationType === '{{ $locationType['name'] }}'" class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
+                             :class="selectedLocationType === @js($locationType['name']) ? 'border-primary-500 bg-primary-500' : 'border-gray-300'">
+                            <svg x-show="selectedLocationType === @js($locationType['name'])" class="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
                                 <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
                             </svg>
                         </div>
@@ -531,7 +531,7 @@
         @foreach($vehicleTypes as $type)
             <button
                 type="button"
-                @click="$dispatch('select-vehicle-type', { id: {{ $type->id }}, name: '{{ $type->name }}' })"
+                @click="$dispatch('select-vehicle-type', { id: {{ $type->id }}, name: @js($type->name) })"
                 class="vehicle-type-card text-left p-4 bg-white hover:bg-primary-50 active:scale-98 border-2 border-gray-200 hover:border-primary-400 rounded-xl transition-all duration-200"
                 :class="$root.selectedVehicleType === {{ $type->id }} ? 'border-primary-400 bg-primary-50 ring-4 ring-primary-200' : ''"
             >
@@ -633,7 +633,7 @@ function vehicleLocationForm(initialVehicleType, initialAddress, initialLat, ini
     return {
         selectedVehicleType: initialVehicleType,
         selectedVehicleTypeName: '',
-        selectedLocationType: '{{ session('booking.service_location_type', '') }}',
+        selectedLocationType: @js((string) session('booking.service_location_type', '')),
         vehicleBrand: document.getElementById('vehicle-brand')?.value || '',
         vehicleModel: document.getElementById('vehicle-model')?.value || '',
         vehicleYear: document.getElementById('vehicle-year')?.value || '',
@@ -689,8 +689,8 @@ function vehicleLocationForm(initialVehicleType, initialAddress, initialLat, ini
 
                 // Check if we have cached service area validation (avoids 429 Too Many Requests)
                 const cachedServiceAreaValid = {{ session('booking.service_area_valid') ? 'true' : 'false' }};
-                const cachedLat = {{ session('booking.service_area_coords.lat', 0) }};
-                const cachedLng = {{ session('booking.service_area_coords.lng', 0) }};
+                const cachedLat = @js((float) session('booking.service_area_coords.lat', 0));
+                const cachedLng = @js((float) session('booking.service_area_coords.lng', 0));
 
                 // Use cached result if coordinates match (within ~11 meters tolerance)
                 if (cachedServiceAreaValid &&
