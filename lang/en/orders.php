@@ -88,6 +88,22 @@ return [
     'return_pdf' => 'Return protocol (PDF)',
     'cancel_confirm' => 'Are you sure you want to cancel this order?',
     'cancel' => 'Cancel order',
+    // No full stop at the end: the text version of the message adds one.
+    'cancellation' => [
+        'for_customer' => [
+            'company_timeout' => 'The rental company did not confirm the order in time',
+            'payment_timeout' => 'We did not receive the payment in time',
+            'payment_failed' => 'The payment could not be started',
+            'customer' => 'The order was cancelled at your request',
+            'staff' => 'The rental company cancelled the order',
+            'closing' => 'The rental company no longer takes online orders',
+        ],
+        'for_company' => [
+            'company_timeout' => 'The time to confirm the order ran out',
+            'payment_timeout' => 'The customer did not pay in time',
+            'customer' => 'The customer cancelled the order',
+        ],
+    ],
     'protocol' => [
         'handover' => [
             'title' => 'Handover protocol — :number',

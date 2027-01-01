@@ -43,7 +43,7 @@ Categories, so you know where to look:
 |---|---|
 | Account | `user-registered`, `password-reset`, `admin-user-created`, `email-change-*`, `account-deletion-*` |
 | Appointments (`time_slot`) | `appointment-created`, `-rescheduled`, `-cancelled`, `-reminder-24h`, `-reminder-2h`, `-followup` |
-| Orders (`item_rental`) | `order-paid`, `order-confirmed`, `order-cancelled`, `order-accepted-offline`, `order-handed-over`, `order-returned`, `admin-new-order` |
+| Orders (`item_rental`) | `order-paid`, `order-confirmed`, `order-cancelled`, `order-accepted-offline`, `order-handed-over`, `order-returned`, `admin-new-order`, `admin-order-cancelled` |
 | Rentals | `rental-cancelled`, `rental-extension-requested`, `-approved`, `-rejected`, `rental-return-due-soon`, `-overdue` |
 | Platform | `tenant-welcome`, `tenant-registered-operator`, `admin-daily-digest`, `service-area-available` |
 

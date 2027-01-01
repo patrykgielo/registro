@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\CancellationReason;
 use App\Enums\RentalStatus;
 use App\Models\Appointment;
 use App\Models\Order;
@@ -80,7 +81,7 @@ class CancelInFlightObligationsJob implements ShouldQueue
                     }
 
                     try {
-                        $orderService->cancel($order, $this->reason);
+                        $orderService->cancel($order->cancelledBecause(CancellationReason::Closing), $this->reason);
                         $cancelled++;
                     } catch (\LogicException $e) {
                         Log::warning('offboarding: could not cancel order', [

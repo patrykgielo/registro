@@ -100,7 +100,7 @@ flowchart TB
         E1["SendQueuedNotifications<br/>OrderPaidNotification(customer)"]
         E2["SendQueuedNotifications<br/>OrderPaidNotification(admin/org owner)"]
         E3["SendQueuedNotifications<br/>OrderConfirmedNotification(customer)"]
-        E4["SendQueuedNotifications<br/>OrderCancelledNotification(customer)<br/>skipped if notify=false (internal compensation)"]
+        E4["SendQueuedNotifications<br/>OrderCancelledNotification(customer)<br/>AdminOrderCancelledNotification(owner; customer or system cancelled)<br/>both skipped if notify=false (internal compensation)"]
     end
 
     subgraph QANALYTICS["Queue: analytics"]

@@ -270,6 +270,21 @@ class RentalExtensionService
     }
 
     /**
+     * Closes the open requests of an order that has just been cancelled. The customer gets the
+     * message about the order, not a second one about the extension.
+     */
+    public function closeForCancelledOrder(Order $order): void
+    {
+        OrderItemExtensionRequest::withoutGlobalScope('organization')
+            ->where('order_id', $order->id)
+            ->pending()
+            ->update([
+                'status' => ExtensionRequestStatus::Rejected,
+                'rejection_reason' => 'Automatycznie odrzucone — zamówienie anulowane.',
+            ]);
+    }
+
+    /**
      * Reject an extension request.
      */
     public function reject(OrderItemExtensionRequest $extensionRequest, User $admin, string $reason): void

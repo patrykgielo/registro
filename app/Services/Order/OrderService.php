@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services\Order;
 
+use App\Enums\CancellationReason;
 use App\Enums\ServiceUnitStatus;
 use App\Events\OrderPaid;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\ServiceUnit;
+use App\Services\RentalExtensionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -30,13 +32,18 @@ class OrderService
 
     public const MISMATCH_RETURNED_LABEL = 'returned_label';
 
+    public function __construct(private RentalExtensionService $extensions) {}
+
     /**
      * Cancels an order by transitioning its status via the state machine.
      *
-     * Supports: pending_payment, paid, confirmed, in_progress.
+     * Call Order::cancelledBecause() first: the reason says which statuses this caller may cancel,
+     * and that is checked after the row lock. Without a reason all four open statuses are allowed
+     * and the customer reads that the rental company cancelled the order.
      * in_progress cancellation is exceptional (e.g. tenant offboarding) and logged.
      *
-     * @param  bool  $notify  Whether to send the customer-facing cancellation email.
+     * @param  string  $reason  Internal note, kept in the order's history. Never sent to anyone.
+     * @param  bool  $notify  Whether to send the cancellation emails (customer and company).
      *                        Set to false for internal-compensation scenarios (e.g. P24
      *                        registration failure right after checkout) where the
      *                        customer never actually saw a completed order and a
@@ -47,24 +54,47 @@ class OrderService
      */
     public function cancel(Order $order, string $reason, bool $notify = true): Order
     {
-        if (! in_array($order->status, ['pending_payment', 'paid', 'confirmed', 'in_progress'], strict: true)) {
-            throw new \LogicException("Zamówienie o statusie '{$order->status}' nie może zostać anulowane");
-        }
+        return DB::transaction(function () use ($order, $reason, $notify): Order {
+            $code = $order->cancellationReason;
+            $locked = Order::withoutGlobalScope('organization')->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-        if ($order->status === 'in_progress') {
-            Log::warning('OrderService::cancel: forcing cancellation of in_progress order', [
-                'order_id' => $order->id,
+            if (! in_array($locked->status, $code?->cancellableStatuses() ?? CancellationReason::OPEN_STATUSES, strict: true)) {
+                throw new \LogicException("Zamówienie o statusie '{$locked->status}' nie może zostać anulowane");
+            }
+
+            if ($locked->status === 'in_progress') {
+                Log::warning('OrderService::cancel: forcing cancellation of in_progress order', [
+                    'order_id' => $locked->id,
+                    'reason' => $reason,
+                ]);
+            }
+
+            $locked->notifyOnCancel = $notify;
+            $locked->cancellationReason = $code;
+            $locked->cancellationMessage = $order->cancellationMessage;
+
+            // Not in this transaction: RentalExtensionService::approve() locks the request before
+            // the order, so taking them the other way round here would deadlock. Registered before
+            // the transition, whose messages also wait for the commit: one that cannot be queued
+            // must not leave the requests open.
+            DB::afterCommit(function () use ($locked): void {
+                try {
+                    $this->extensions->closeForCancelledOrder($locked);
+                } catch (\Throwable $e) {
+                    // The order is already cancelled; the caller must not read this as a failure.
+                    report($e);
+                }
+            });
+
+            $locked->status()->transitionTo('cancelled', [
                 'reason' => $reason,
+                'reason_code' => $code?->value,
             ]);
-        }
 
-        $order->notifyOnCancel = $notify;
+            $locked->update(['cancelled_at' => now()]);
 
-        $order->status()->transitionTo('cancelled', ['reason' => $reason]);
-
-        $order->update(['cancelled_at' => now()]);
-
-        return $order;
+            return $locked;
+        });
     }
 
     /**
@@ -555,16 +585,24 @@ class OrderService
         // Re-read under a lock: staff may confirm the order, or record its payment, between the
         // list and the cancellation.
         Order::expired()->pluck('id')->each(function (int $id) use (&$cancelled): void {
-            DB::transaction(function () use ($id, &$cancelled): void {
-                $order = Order::expired()->whereKey($id)->lockForUpdate()->first();
+            try {
+                $cancelled += DB::transaction(function () use ($id): int {
+                    $order = Order::expired()->whereKey($id)->lockForUpdate()->first();
 
-                if ($order === null) {
-                    return;
-                }
+                    if ($order === null) {
+                        return 0;
+                    }
 
-                $this->cancel($order, 'TTL expired');
-                $cancelled++;
-            });
+                    $this->cancel($order->cancelledBecause(
+                        $order->isOfflineSettlement() ? CancellationReason::CompanyTimeout : CancellationReason::PaymentTimeout
+                    ), 'TTL expired');
+
+                    return 1;
+                });
+            } catch (\Throwable $e) {
+                // One broken order must not keep the equipment of all the others.
+                report($e);
+            }
         });
 
         return $cancelled;

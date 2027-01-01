@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\CancellationReason;
 use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Services\Email\EmailService;
@@ -29,11 +30,13 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
     /**
      * Create a new notification instance.
      *
-     * @param  string  $reason  Optional cancellation reason
+     * @param  string|null  $messageForCustomer  What staff wrote to the customer; replaces the
+     *                                           standard sentence of the reason
      */
     public function __construct(
         public Order $order,
-        public string $reason = ''
+        public CancellationReason $reason = CancellationReason::Staff,
+        public ?string $messageForCustomer = null,
     ) {
         $this->onQueue('emails');
     }
@@ -71,6 +74,8 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
     {
         $language = $notifiable->preferred_language ?? 'pl';
         $order = $this->order;
+        // The text version of the template ends the sentence itself.
+        $message = rtrim(trim((string) $this->messageForCustomer), '.');
         $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
 
         $order->loadMissing('organization');
@@ -83,7 +88,7 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
                 [
                     'customer_name' => $customerName,
                     'order_number' => $order->order_number,
-                    'reason' => $this->reason ?: 'Nie podano powodu',
+                    'reason' => $message ?: $this->reason->sentenceForCustomer($language),
                     'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
                     'app_name' => app(\App\Support\Settings\SettingsManager::class)->appName(),
                 ],

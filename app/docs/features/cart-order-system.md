@@ -380,24 +380,28 @@ back regardless of how many items failed.
 records the `state_histories` row itself, then calls `afterTransitionHooks()` as a
 **separate, later save** — not inside the same DB transaction. This is true for every
 transition, not just `completed`: if the `paid_at`/`cancelled_at`/`completed_at` write
-throws (hook, or the equivalent unguarded `->update()` at the `Przelewy24Service` /
-`OrderService::cancel()` call sites), the status change and its `state_histories` row are
+throws (hook, or the equivalent unguarded `->update()` at the `Przelewy24Service` call
+site), the status change and its `state_histories` row are
 already committed — the Filament action reports failure, but the order's status has
 already moved. This shape predates the `completed_at` fix (2026-08) and is not introduced
 or worsened by it; fixing it (wrapping `transitionTo()` + the timestamp write in one
 transaction at each of the ~4 call sites) is a separate, cross-cutting change, not
 attempted here.
 
-**Related, same root cause:** the `event(new OrderConfirmed/OrderHandedOver/OrderReturned/
-OrderCancelled($model))` calls inside these same hooks queue a job (`SendQueuedNotifications`)
+**`OrderService::cancel()` is no longer one of them (2027-01-01):** it runs in one transaction with
+a row lock, and both cancellation messages are queued after the commit. A queue that cannot be
+reached still shows the failure toast, although the order is cancelled.
+
+**Related, same root cause:** the `event(new OrderConfirmed/OrderHandedOver/OrderReturned($model))`
+calls inside these same hooks queue a job (`SendQueuedNotifications`)
 **synchronously** — the push to the broker happens inline, in the same PHP call stack as the
 hook. If the broker is unreachable (e.g. Redis down), that push throws, propagates out of
 `afterTransitionHooks()`, and lands in the same `try/catch` in `OrderResource`/`EditOrder` that
 shows "Nie można zmienić statusu" — even though the state machine's own write (status +
 `state_histories` + the timestamp column) already committed a moment earlier, for the exact
 reason described above. The admin sees a failure toast for an action that actually succeeded.
-Pre-existing and identical for `confirm`/`cancel` (both dispatch an event from the same
-un-transacted hook mechanism) — `feature/handover-return-emails` (2026-08-12) doubles the
+Pre-existing and identical for `confirm` (it dispatches an event from the same
+hook mechanism) — `feature/handover-return-emails` (2026-08-12) doubles the
 surface by adding two more transitions that dispatch events the same way, but does not
 introduce the underlying issue.
 

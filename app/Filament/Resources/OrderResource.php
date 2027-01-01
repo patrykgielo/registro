@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\CancellationReason;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Filament\Resources\OrderResource\RelationManagers;
 use App\Filament\Resources\OrderResource\Support\ServiceUnitAssignmentForms;
@@ -661,16 +662,17 @@ class OrderResource extends BaseResource
                         ->label('Anuluj zamówienie')
                         ->icon('heroicon-o-x-circle')
                         ->color('danger')
-                        ->visible(fn (Order $record): bool => in_array($record->status, ['pending_payment', 'paid', 'confirmed']))
-                        ->form([
-                            Textarea::make('reason')
-                                ->label('Powód anulowania')
-                                ->required()
-                                ->maxLength(500),
-                        ])
+                        ->visible(fn (Order $record): bool => in_array($record->status, CancellationReason::Staff->cancellableStatuses(), strict: true))
+                        ->modalSubmitActionLabel('Anuluj zamówienie')
+                        ->modalCancelActionLabel('Wróć')
+                        ->form(self::cancelFields())
                         ->action(function (Order $record, array $data): void {
                             try {
-                                app(OrderService::class)->cancel($record, $data['reason']);
+                                app(OrderService::class)->cancel($record->cancelledBecause(CancellationReason::Staff, $data['customer_message'] ?? null), $data['reason']);
+                                \Filament\Notifications\Notification::make()
+                                    ->success()
+                                    ->title('Zamówienie anulowane')
+                                    ->send();
                             } catch (\Exception $e) {
                                 \Filament\Notifications\Notification::make()
                                     ->danger()
@@ -682,6 +684,22 @@ class OrderResource extends BaseResource
                 ])->tooltip('Akcje'),
             ])
             ->toolbarActions([]);
+    }
+
+    /** @return array<int, Textarea> */
+    public static function cancelFields(): array
+    {
+        return [
+            Textarea::make('reason')
+                ->label('Powód anulowania (klient go nie zobaczy)')
+                ->helperText('Notatka, która zapisze się w historii zamówienia.')
+                ->required()
+                ->maxLength(500),
+            Textarea::make('customer_message')
+                ->label('Wiadomość dla klienta (klient zobaczy tę treść)')
+                ->helperText('Nieobowiązkowa. Trafi do e-maila o anulowaniu, więc pisz w języku klienta. Bez niej klient przeczyta, że zamówienie anulowała wypożyczalnia.')
+                ->maxLength(500),
+        ];
     }
 
     public static function confirmDescription(Order $order): string

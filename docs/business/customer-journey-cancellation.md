@@ -60,22 +60,38 @@ flowchart TD
 
 ## Anulowanie zamówienia
 
-Anulowanie zamówienia jest bardziej wielowarstwowe — istnieją trzy różne
-listy dopuszczalnych statusów, w zależności od tego *kto* anuluje i *która
-warstwa* to egzekwuje.
+O tym, które zamówienie można anulować, decyduje to, *kto* anuluje.
 
-| Aktor / warstwa | Dozwolone statusy źródłowe | Egzekwowane przez |
+| Kto anuluje | Dozwolone statusy | Gdzie jest zasada |
 |---|---|---|
-| Klient (`OrderController::cancel()`) | tylko `pending_payment` | `abort_unless($order->status === 'pending_payment', 403)` |
-| Administrator — przycisk w UI Filament (`OrderResource`) | `pending_payment`, `paid`, `confirmed` | `Action::make('cancel')->visible(...)` |
-| Administrator — warstwa serwisowa (`OrderService::cancel()`) | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | zabezpieczenie `LogicException` wewnątrz `cancel()` |
+| Klient (przycisk na stronie zamówienia) | tylko `pending_payment` | `CancellationReason::Customer` |
+| Pracownik (przycisk „Anuluj” w panelu) | `pending_payment`, `paid`, `confirmed` | `CancellationReason::Staff` |
+| Zamykanie firmy | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `CancellationReason::Closing` |
 | System — wygaśnięcie TTL (`orders:cleanup-expired`, co 5 min) | `pending_payment` po upływie `expires_at` (20 min przy płatności online, domyślnie 48 h przy płatności przy odbiorze) | `Order::scopeExpired()` |
 
-Warstwa serwisowa (`OrderService::cancel()`) dopuszcza o jeden stan więcej
-(`in_progress`) niż obecnie udostępnia przycisk w UI Filament — jest to
-celowy zapas na potrzeby ścieżek wymuszonego anulowania (np. offboarding
-najemcy), które wywołują serwis bezpośrednio, a nie przez akcję wiersza. Zob.
-poniżej własne przejścia maszyny stanów.
+Gdy klient i wypożyczalnia zrobią coś w tej samej chwili, liczy się to, co
+zapisało się pierwsze. Jeśli wypożyczalnia właśnie potwierdziła zamówienie albo
+odnotowała wpłatę, klient już go nie anuluje. Jeśli klient właśnie anulował,
+wypożyczalnia zobaczy, że zamówienia nie da się potwierdzić.
+
+### Co kto przeczyta
+
+Klient dostaje e-mail o anulowaniu w swoim języku i z powodem. Wyjątek: gdy płatność
+online w ogóle się nie rozpoczęła, klient zostaje w kasie i próbuje ponownie, bez e-maila.
+
+| Co się stało | Klient czyta | E-mail do firmy |
+|---|---|---|
+| Firma nie potwierdziła w terminie | „Wypożyczalnia nie potwierdziła zamówienia w wyznaczonym czasie” | tak |
+| Klient nie zapłacił online w terminie | „Nie otrzymaliśmy płatności w wyznaczonym czasie” | tak |
+| Klient anulował sam | „Zamówienie anulowano na Twoją prośbę” | tak |
+| Anulował pracownik | wiadomość od pracownika, a bez niej „Zamówienie anulowała wypożyczalnia” | nie |
+| Firma kończy działalność w systemie | „Wypożyczalnia nie obsługuje już zamówień przez internet” | nie |
+
+E-mail do firmy idzie na adres właściciela. Zawiera numer, klienta, kwotę, sprzęt
+z datami, powód i przycisk do zamówienia w panelu. Sprzęt jest od razu wolny.
+
+Jeśli klient czekał na decyzję o przedłużeniu, wniosek zamyka się razem
+z zamówieniem. Klient dostaje jeden e-mail, o anulowaniu.
 
 ### Inicjowane przez klienta
 
@@ -83,12 +99,10 @@ Trasa: `POST /moje-zamowienia/{order}/anuluj` (`orders.cancel`) →
 `OrderController::cancel()`
 
 ```php
-abort_unless($order->status === 'pending_payment', 403);
-$this->orderService->cancel($order, 'Anulowane przez klienta');
+$this->orderService->cancel($order->cancelledBecause(CancellationReason::Customer), 'Anulowane przez klienta');
 ```
 
-Wywołuje `OrderCancelled` → `OrderCancelledNotification` (e-mail,
-kolejkowany) do klienta. Jest to celowo wąska ścieżka: gdy zamówienie ma już
+Potwierdzenie dostaje klient, a wiadomość o rezygnacji właściciel firmy. Jest to celowo wąska ścieżka: gdy zamówienie ma już
 status `paid` albo `confirmed`, klient nie może już samodzielnie anulować — obsługa
 kaucji/zwrotu na tym etapie wymaga człowieka, więc staje się to czynnością
 administratora. Przy płatności przy odbiorze klient może anulować do chwili, gdy
@@ -98,18 +112,21 @@ z wypożyczalnią.
 ### Inicjowane przez administratora
 
 `OrderResource` w Filamencie — akcja wiersza/nagłówka „Anuluj”, widoczna gdy
-`status` to `pending_payment`, `paid` lub `confirmed`. Wymaga podania powodu
-(modal), wywołuje `OrderService::cancel($record, $data['reason'])`.
-Wywoływany jest ten sam łańcuch `OrderCancelled` →
-`OrderCancelledNotification`.
+`status` to `pending_payment`, `paid` lub `confirmed`. Okno ma dwa pola:
+
+1. **Powód anulowania (klient go nie zobaczy)** (wymagany): notatka, która zapisuje się
+   w historii zamówienia.
+2. **Wiadomość dla klienta (klient zobaczy tę treść)** (nieobowiązkowa): trafia do
+   e-maila o anulowaniu. Wpisz ją w języku klienta. Bez niej klient przeczyta, że
+   zamówienie anulowała wypożyczalnia.
 
 ### Inicjowane przez system (wygaśnięcie TTL)
 
 `orders:cleanup-expired` (uruchamiane co 5 min, `withoutOverlapping()`,
 `onOneServer()`) znajduje wszystkie zamówienia w statusie `pending_payment`
 po upływie `expires_at` (20 min po rozpoczęciu checkoutu, a przy płatności
-przy odbiorze po czasie ustawionym przez firmę, domyślnie 48 h) i anuluje je z
-powodem `'TTL expired'`. Do klienta wysyłane jest to samo powiadomienie.
+przy odbiorze po czasie ustawionym przez firmę, domyślnie 48 h) i je anuluje.
+Klient i właściciel firmy dostają e-mail z powodem.
 Zamówienie z płatnością przy odbiorze, które wypożyczalnia potwierdziła, nie wygasa.
 
 ### Poprawiony diagram statusów zamówienia (przejścia istotne dla anulowania)
@@ -149,7 +166,7 @@ stateDiagram-v2
     paid --> confirmed : Administrator potwierdza
     paid --> cancelled : Anulowanie przez administratora
 
-    confirmed --> in_progress : Zaplanowane zadanie — nadszedł start_date
+    confirmed --> in_progress : Pracownik wydaje sprzęt
     confirmed --> cancelled : Anulowanie przez administratora
 
     in_progress --> completed : Administrator — po zwrocie przedmiotu
@@ -186,7 +203,8 @@ administrator.
 ## Kluczowe pliki
 
 `app/Http/Controllers/AppointmentController.php`, `app/Http/Controllers/OrderController.php`,
-`app/Services/Order/OrderService.php`, `app/StateMachines/OrderStatusStateMachine.php`,
+`app/Services/Order/OrderService.php`, `app/Enums/CancellationReason.php`,
+`app/StateMachines/OrderStatusStateMachine.php`,
 `app/Filament/Resources/OrderResource.php`, `app/Filament/Resources/AppointmentResource.php`,
 `app/Models/Rental.php` + `app/Listeners/SendRentalCancelledNotification.php` (ścieżka wypożyczenia),
 `routes/console.php` (harmonogram `orders:cleanup-expired`).

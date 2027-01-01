@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\StateMachines;
 
+use App\Enums\CancellationReason;
 use App\Events\OrderCancelled;
 use App\Events\OrderConfirmed;
 use App\Events\OrderHandedOver;
@@ -107,7 +108,12 @@ class OrderStatusStateMachine extends StateMachine
             ],
             'cancelled' => [
                 function (string $from, $model): void {
-                    event(new OrderCancelled($model, notify: $model->notifyOnCancel ?? true));
+                    event(new OrderCancelled(
+                        $model,
+                        $model->cancellationReason ?? CancellationReason::Staff,
+                        $model->cancellationMessage,
+                        $model->notifyOnCancel ?? true,
+                    ));
                 },
             ],
             // Handover: admin action "Wydano klientowi" (OrderResource row action /
