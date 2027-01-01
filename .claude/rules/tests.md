@@ -475,10 +475,13 @@ something to work with; the blocker class this layer targets is entirely an edit
 `kontrakt-dostepnosci.md` Zasada 6 ("dowód, nie deklaracja"): every other oversell test in this repo
 (`tests/Unit`, `tests/Feature`) is sequential and runs on SQLite — it would still pass with the lock
 discipline in `CartService::convertToOrder()` completely removed, because SQLite has no InnoDB-style
-row locking to defeat. The three files under `tests/Concurrency/` (`CartCheckoutRaceTest`, `CartLocationChangeRaceTest`,
-`ServiceUnitFirstUnitRaceTest`; seven tests) are the only tests in the repo that
+row locking to defeat. The test files in `tests/Concurrency/` (cart checkout, location change, first unit, unit move) are the
+only tests in the repo that
 actually prove the locks do something, using two real OS processes (two real InnoDB sessions) against
 a throwaway `mysql:8.0` container — never `registro-mysql`, the dev database.
+Create the second process's data BEFORE the first one starts: an INSERT with a foreign key to a locked
+product waits too, so the race never happens. Assert that the two overlapped (`started_at` of B before
+`finished_at` of A), or a green result proves nothing.
 
 **Run it:**
 

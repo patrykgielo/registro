@@ -30,7 +30,7 @@ co zmieniło się podczas migracji.
 | [Ścieżka klienta — Zapytanie](customer-journey-inquiry.md) | Pytanie o cenę, pytanie o produkt z ceną i blok „Zapytaj o sprzęt” na stronie |
 | [Anulowanie](customer-journey-cancellation.md) | Anulowanie inicjowane przez klienta i przez administratora, zarówno dla rezerwacji, jak i zamówień |
 | [Ścieżka klienta — Wybór oddziału](customer-journey-locations.md) | **Częściowo wdrożone (fazy 0-2).** Oddział z adresem, godzinami i galerią jest widoczny na stronie. Wybór oddziału i dostępność per punkt — zaplanowane |
-| [Ścieżka pracownika — Praca w oddziale](staff-journey-locations.md) | **Planowane (Faza 8).** Przypisanie do oddziału, wydanie i zwrot, przeniesienia sprzętu między punktami |
+| [Ścieżka pracownika — Praca w oddziale](staff-journey-locations.md) | **Planowane (Faza 8);** zmiana oddziału egzemplarza dostępna już dziś. Przypisanie do oddziału, wydanie i zwrot, przeniesienia sprzętu między punktami |
 | [Gość vs Zalogowany](guest-vs-authenticated.md) | Co może zrobić odwiedzający przed a po rejestracji — nie ma checkoutu jako gość |
 | [Proces zakupowy (widok lejka)](purchase-process.md) | Pełny lejek sprzedażowy: katalog → strona produktu → checkout → P24 → potwierdzenie |
 | [Onboarding i rejestracja](onboarding-registration.md) | Kreator rejestracji firmy (nowy tenant), rejestracja klienta, role, trial/subskrypcja |

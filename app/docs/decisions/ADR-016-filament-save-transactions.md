@@ -56,7 +56,8 @@ konto istnieje, ale nie da się na nie zalogować.
 3. **Blokady i snapshot (`EditService`, gałąź routingu stanu).** Wiersz `services` z `UPDATE` jest teraz trzymany
    do commitu, więc zapis bierze blokady w kolejności `services` → `service_location_stocks` → `services`
    (`recalculateQuantityTotal`). Zgodne z koszykiem (Zasada 4 `kontrakt-dostepnosci.md`), ale ODWROTNE niż
-   `ServiceUnitObserver` (wiersz stanu → `services`). Zapis „Ilość w magazynie” równoległy z utworzeniem pierwszego
+   `ServiceUnitObserver` przy dodaniu egzemplarza i zmianie statusu (wiersz stanu → `services`; przeniesienie i usunięcie
+   blokują `services` jako pierwsze od 2027-01-01, ClickUp 123k99d4uyw). Zapis „Ilość w magazynie” równoległy z utworzeniem pierwszego
    egzemplarza w głównym oddziale może dać deadlock: InnoDB przerywa jedną stronę z `1213`, transakcja strony cofa
    CAŁY jej zapis, użytkownik widzi błąd i ponawia — dane spójne (bez transakcji ta sama kolizja zostawiłaby
    połowę zapisu). Filament nie ponawia po `1213`. Do tego snapshot REPEATABLE READ zaczyna się przy pierwszym

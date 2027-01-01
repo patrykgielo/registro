@@ -61,6 +61,7 @@ wygasanie rezerwacji tymczasowych, publiczne zapytania o dostępność i kalenda
 | 14 | Stany i zapytania o dostępność są osobne dla każdej firmy; cudzy oddział jest odrzucany | `BelongsToOrganization`, `locationIdRules()` | `ServiceLocationStockTenantIsolationTest::test_tenant_a_cannot_see_tenant_bs_stock_rows`, `RentalBookingControllerTest::test_check_availability_rejects_a_location_id_belonging_to_another_tenant` |
 | 15 | Dodanie pierwszego egzemplarza nie zmniejsza wpisanej wcześniej ilości | `ServiceUnitObserver` | `tests/Feature/Filament/UnitCreationPreservesManualStockQuantityTest::test_adding_the_first_unit_backfills_placeholders_so_the_available_count_stays_at_the_previous_stock` |
 | 16 | Przeterminowana rezerwacja `Held` przestaje zajmować sztukę po przebiegu polecenia wygaszającego | `ReleaseExpiredHolds` | brak testu |
+| 17 | Przeniesienie egzemplarza dolicza go do ilości wpisanej w oddziale docelowym, także przy dwóch przeniesieniach naraz; oddział, z którego wychodzi ostatnia sztuka, nie zyskuje nieistniejącej | `ServiceUnitObserver::updating()`, `ServiceUnit::save()` i `delete()` | `tests/Feature/Organizations/ServiceUnitMoveKeepsTypedStockTest::test_moved_units_are_added_to_the_quantity_typed_in_the_target_branch`, `tests/Concurrency/ServiceUnitMoveRaceTest` (tylko MySQL, poza CI) |
 
 ## Testy obszaru
 
@@ -74,7 +75,7 @@ bash scripts/test-concurrency.sh
 - `.env.testing` to SQLite: testy sekwencyjne przechodzą także bez blokad wierszy.
 - `tests/Concurrency` pomija się bez MySQL i nie jest częścią CI; uruchamia się je skryptem wyżej.
   Obejmują: dwa checkouty (terminy i oddziały), zmianę oddziału w trakcie checkoutu i dodawania
-  do koszyka, dwa pierwsze egzemplarze naraz.
+  do koszyka, dwa pierwsze egzemplarze naraz, przeniesienie równoległe z innym przeniesieniem albo usunięciem, zamówienie równoległe z przeniesieniem, usunięciem i dodaniem egzemplarza.
 
 ## Kto dostarcza treść
 

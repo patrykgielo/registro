@@ -31,6 +31,14 @@ use Illuminate\Support\Facades\DB;
  * location). Recalculating only the new pair would leave the old location's
  * anchor permanently overstated by one unit it no longer has.
  *
+ * A quantity somebody TYPED for a branch without units is turned into
+ * unnumbered units before the COUNT above may overwrite it: in created() for
+ * the first unit added there, in updating() for the first unit moved there.
+ * "Typed" is recognised by a quantity without units, so that state must never
+ * be visible for any other reason: ServiceUnit::save() (for a move) and
+ * ServiceUnit::delete() put the write and its recalculation in one
+ * transaction.
+ *
  * Deliberately mirrors Service::recalculateQuantityTotal()'s own SUM-based
  * "recompute the whole thing", not an incremental +1/-1 — the established
  * pattern in this codebase for anchor mirrors, and immune to drift from a
@@ -38,8 +46,13 @@ use Illuminate\Support\Facades\DB;
  * this observer, etc. always self-heals on the next unit save that touches
  * that pair).
  *
+ * A move and a deletion lock the product row themselves, before the stock
+ * rows (ClickUp 123k99d4uyw). The `insertOrIgnore` below is safe there: any
+ * other recalculation of this product takes a shared lock on the product row
+ * (foreign key check) before it touches a stock row, so it waits for us first.
+ *
  * WARNING for anyone touching a unit's `status`/`location_id` from inside a
- * transaction that holds `Service::lockForUpdate()` (rental-availability.md,
+ * LONGER transaction that holds `Service::lockForUpdate()` (rental-availability.md,
  * kontrakt-dostepnosci.md Zasada 4): DON'T. `updated()` below re-triggers
  * `insertOrIgnore` on `service_location_stocks` whenever either field
  * changes — the exact S-lock-under-lockForUpdate deadlock generator Zasada 4
@@ -47,8 +60,7 @@ use Illuminate\Support\Facades\DB;
  * happens by construction: Invariant A ("egzemplarz wypożyczony pozostaje
  * available") means issue/return never change status or location_id, so
  * this observer never fires on the availability hot path at all — only on
- * created() and on a genuine transfer/status-flip from the panel, neither of
- * which ever holds that lock. If a future step (e.g. issuing/returning from
+ * created() and on a genuine transfer/status-flip from the panel. If a future step (e.g. issuing/returning from
  * the panel) ever needs to flip status/location_id inside a lock-held
  * transaction, materialize the anchor FIRST via
  * App\Actions\Inventory\SyncServiceLocationStock::forService(), before
@@ -68,12 +80,34 @@ use Illuminate\Support\Facades\DB;
  */
 class ServiceUnitObserver
 {
+    private const PLACEHOLDER_CHUNK = 500;
+
     public function created(ServiceUnit $unit): void
     {
         DB::transaction(function () use ($unit) {
             $this->materializePlaceholdersForFirstUnit($unit);
             $this->recalculateAnchor($unit->organization_id, $unit->service_id, $unit->location_id);
         });
+    }
+
+    public function updating(ServiceUnit $unit): void
+    {
+        if (! $unit->isDirty('location_id')) {
+            return;
+        }
+
+        DB::transaction(function () use ($unit) {
+            $this->materializeTypedQuantityBeforeMove($unit);
+        });
+    }
+
+    /**
+     * Locks the product before the unit disappears, for the reasons given in
+     * materializeTypedQuantityBeforeMove().
+     */
+    public function deleting(ServiceUnit $unit): void
+    {
+        $this->lockService($unit);
     }
 
     public function updated(ServiceUnit $unit): void
@@ -189,31 +223,13 @@ class ServiceUnitObserver
      * section already established for a different pair of paths: do not
      * assume a concurrency bug's symptom will always be silent corruption.
      *
-     * Lock ORDER evaluated, not just the lock itself: cart/checkout paths
-     * (CartService, RentalAvailabilityService) lock `services` FIRST, then
-     * read `service_location_stocks` capacity inside that lock
-     * (kontrakt-dostepnosci.md, "Po dodaniu kotwicy"). `recalculateAnchor()`
-     * below — UNCHANGED by this fix, already true before it — does the
-     * OPPOSITE order: `service_location_stocks` (this lock, then its own
-     * UPDATE) THEN `services` (via `recalculateQuantityTotal()`'s raw
-     * UPDATE). This is a genuine, PRE-EXISTING AB-BA risk between an admin
-     * editing "Egzemplarze" and a customer checking out the SAME service at
-     * the SAME location concurrently — this fix does not introduce it (the
-     * anchor row was already being locked, implicitly, by
-     * `recalculateAnchor()`'s own `UPDATE ... WHERE service_id = ? AND
-     * location_id = ?` in the exact same relative position; making the
-     * acquisition explicit and earlier does not change which resource is
-     * locked first relative to `services`) and does not worsen it. Left
-     * unfixed here deliberately: closing it would mean reordering
-     * `recalculateAnchor()` to lock `services` first on EVERY unit
-     * create/update/delete, which touches the customer checkout hot path
-     * this ticket is not asking to touch, is not provably safe without its
-     * own concurrency harness, and was never observed here — if MySQL's
-     * deadlock detector ever does catch this cycle, the losing transaction
-     * gets `SQLSTATE[40001]: 1213 Deadlock found` (the same safe-failure
-     * mode already documented for a different pair of paths in
-     * rental-availability.md's "Realny deadlock InnoDB" section), not silent
-     * corruption.
+     * **Lock order against a customer's order** (the cart locks `services`
+     * first, then the stock row): creating a unit follows it only implicitly.
+     * The `insertOrIgnore` below takes a shared lock on the product through
+     * the foreign key before it reaches the stock row. Measured for the first
+     * unit added next to a checkout (ServiceUnitMoveRaceTest); not measured
+     * for a status change. Moving and deleting lock the product explicitly,
+     * see lockService().
      */
     private function materializePlaceholdersForFirstUnit(ServiceUnit $unit): void
     {
@@ -271,9 +287,89 @@ class ServiceUnitObserver
             return;
         }
 
+        $this->insertPlaceholders($unit, $missing);
+    }
+
+    /**
+     * ClickUp 123k99d4uyw: the same loss as above, reached by MOVING a unit
+     * into a branch that carries a typed quantity and no units. `updated()`
+     * then counts only the moved unit and overwrites the typed number.
+     *
+     * A moved unit arrives from another branch, so it comes on top of the
+     * typed quantity (5 typed + 2 moved = 7). A created unit is one of the
+     * typed ones (5 stays 5). Hence the FULL quantity is backfilled here.
+     *
+     * Concurrency (tests/Concurrency/ServiceUnitMoveRaceTest.php, MySQL). The
+     * product row is locked before the unit is written, and
+     * ServiceUnit::save() holds it until the recalculation in `updated()` is
+     * committed. Moves and deletions of one product therefore run one after
+     * another:
+     *
+     * - of two units moved in together, one backfills and the other then finds
+     *   units there;
+     * - while the last unit is leaving a branch, that branch has no units and
+     *   still its old quantity. A unit moved in at that moment would take that
+     *   number for a typed one and add a unit that does not exist.
+     *
+     * The product FIRST, the stock rows after it: the cart's order
+     * (kontrakt-dostepnosci.md, "Po dodaniu kotwicy"). In the opposite order
+     * the database cancels a customer's order that meets the move.
+     *
+     * No `insertOrIgnore` of the stock row here: no row means nobody typed a
+     * quantity.
+     *
+     * LIMIT (ClickUp 123k99d4uyd): recalculateAnchor() counts with a plain
+     * SELECT. A caller that opens its own transaction and reads anything in it
+     * BEFORE moving the unit works on an older snapshot and may store a count
+     * that misses a concurrent change. One move per transaction, with the unit
+     * loaded before it: the first recalculation fixes the snapshot for every
+     * later move in the same transaction.
+     */
+    private function materializeTypedQuantityBeforeMove(ServiceUnit $unit): void
+    {
+        $this->lockService($unit);
+
+        $typedQuantity = (int) DB::table('service_location_stocks')
+            ->where('organization_id', $unit->organization_id)
+            ->where('service_id', $unit->service_id)
+            ->where('location_id', $unit->location_id)
+            ->lockForUpdate()
+            ->value('quantity');
+
+        if ($typedQuantity <= 0) {
+            return;
+        }
+
+        $unitsAtTarget = ServiceUnit::withoutGlobalScope('organization')
+            ->where('service_id', $unit->service_id)
+            ->where('location_id', $unit->location_id)
+            ->lockForUpdate()
+            ->count();
+
+        if ($unitsAtTarget > 0) {
+            // The quantity is already a count of units, not a typed number.
+            return;
+        }
+
+        $this->insertPlaceholders($unit, $typedQuantity);
+    }
+
+    private function lockService(ServiceUnit $unit): void
+    {
+        DB::table('services')->where('id', $unit->service_id)->lockForUpdate()->value('id');
+    }
+
+    /**
+     * Unnumbered available units at the unit's (service, location) pair. A raw
+     * insert, so this observer is not triggered again; in chunks, because the
+     * quantity field has no upper limit and one statement may bind at most
+     * 65535 values on MySQL.
+     */
+    private function insertPlaceholders(ServiceUnit $unit, int $count): void
+    {
         $now = now();
 
-        $placeholders = array_fill(0, $missing, [
+        $placeholder = [
             'organization_id' => $unit->organization_id,
             'service_id' => $unit->service_id,
             'location_id' => $unit->location_id,
@@ -284,9 +380,13 @@ class ServiceUnitObserver
             'notes' => null,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
 
-        DB::table('service_units')->insert($placeholders);
+        for ($left = $count; $left > 0; $left -= self::PLACEHOLDER_CHUNK) {
+            DB::table('service_units')->insert(
+                array_fill(0, min($left, self::PLACEHOLDER_CHUNK), $placeholder)
+            );
+        }
     }
 
     private function recalculateAnchor(int $organizationId, int $serviceId, int $locationId): void

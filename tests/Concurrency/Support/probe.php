@@ -41,7 +41,13 @@ declare(strict_types=1);
 | necessary, not just convenient), whose App\Observers\ServiceUnitObserver::
 | materializePlaceholdersForFirstUnit() locks the `service_location_stocks`
 | anchor row and, since the code review fix, the `service_units` COUNT read
-| too.
+| too. 'moveUnit' (ClickUp 123k99d4uyw, requires --unit-id and --location-id;
+| --ambient-transaction optional) moves an existing unit to another branch,
+| which runs ServiceUnitObserver::updating() and updated(). By default it
+| opens no transaction of its own, like the panel. 'deleteUnit' (--unit-id)
+| deletes one. 'createUnit' with --bare opens no transaction either. Every
+| result carries started_at/finished_at, so a test can show that one probe
+| waited for the other.
 |
 | --lock-watch picks WHICH query fires the ready signal + holds --delay-ms
 | (default 'services', unchanged for every existing scenario). 'carts' races
@@ -54,6 +60,8 @@ declare(strict_types=1);
 | plain, unlocked count) at the identical logical point — "how many units
 | exist for this pair" — which is what ServiceUnitFirstUnitRaceTest.php's own
 | falsification (reverting ServiceUnitObserver.php) depends on.
+| 'unit_write' fires right AFTER the UPDATE or DELETE of the unit, before
+| ServiceUnitObserver recalculates the stock.
 |
 | Safety: this process takes its DB_* purely from real OS environment
 | variables the parent test passes via proc_open(..., env: null) (inherited
@@ -82,27 +90,33 @@ $options = getopt('', [
     'organization-id:',
     'location-id:',
     'identifier:',
+    'unit-id:',
+    'ambient-transaction',
+    'bare',
 ]);
 
 $action = (string) ($options['action'] ?? 'convertToOrder');
 $lockWatch = (string) ($options['lock-watch'] ?? 'services');
 
-if (! in_array($action, ['convertToOrder', 'setLocation', 'addItem', 'createUnit'], true)) {
-    fwrite(STDERR, "probe.php: --action must be 'convertToOrder', 'setLocation', 'addItem' or 'createUnit', got '{$action}'\n");
+if (! in_array($action, ['convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit'], true)) {
+    fwrite(STDERR, "probe.php: --action must be 'convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit' or 'deleteUnit', got '{$action}'\n");
     exit(2);
 }
 
-if (! in_array($lockWatch, ['services', 'carts', 'service_units'], true)) {
-    fwrite(STDERR, "probe.php: --lock-watch must be 'services', 'carts' or 'service_units', got '{$lockWatch}'\n");
+if (! in_array($lockWatch, ['services', 'carts', 'service_units', 'unit_write'], true)) {
+    fwrite(STDERR, "probe.php: --lock-watch must be 'services', 'carts', 'service_units' or 'unit_write', got '{$lockWatch}'\n");
     exit(2);
 }
 
 // 'cart-id'/'customer-email' only apply to the Cart-based actions;
-// 'createUnit' does not touch a Cart at all.
+// the unit actions do not touch a Cart at all.
 $requiredOptions = ['ready-file', 'out-file'];
-$requiredOptions = $action === 'createUnit'
-    ? [...$requiredOptions, 'organization-id', 'service-id', 'location-id']
-    : [...$requiredOptions, 'cart-id', 'customer-email'];
+$requiredOptions = match ($action) {
+    'createUnit' => [...$requiredOptions, 'organization-id', 'service-id', 'location-id'],
+    'moveUnit' => [...$requiredOptions, 'unit-id', 'location-id'],
+    'deleteUnit' => [...$requiredOptions, 'unit-id'],
+    default => [...$requiredOptions, 'cart-id', 'customer-email'],
+};
 
 foreach ($requiredOptions as $required) {
     if (! isset($options[$required])) {
@@ -163,10 +177,10 @@ $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
 $hookFired = false;
-$watchedTable = '`'.$lockWatch.'`';
-$requireForUpdate = $lockWatch !== 'service_units';
+$watchedTable = '`'.($lockWatch === 'unit_write' ? 'service_units' : $lockWatch).'`';
+$requireForUpdate = in_array($lockWatch, ['services', 'carts'], true);
 
-Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $readyFile, $delayMs, $watchedTable, $requireForUpdate): void {
+Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $readyFile, $delayMs, $watchedTable, $requireForUpdate, $lockWatch): void {
     if ($hookFired) {
         return;
     }
@@ -192,6 +206,10 @@ Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $ready
         if (! str_contains($sql, 'for update')) {
             return;
         }
+    } elseif ($lockWatch === 'unit_write') {
+        if (! str_starts_with($sql, 'update ') && ! str_starts_with($sql, 'delete ')) {
+            return;
+        }
     } elseif (! str_contains($sql, 'count(')) {
         return;
     }
@@ -205,7 +223,7 @@ Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $ready
     }
 });
 
-$result = ['cart_id' => $cartId, 'pid' => getmypid(), 'action' => $action];
+$result = ['cart_id' => $cartId, 'pid' => getmypid(), 'action' => $action, 'started_at' => microtime(true)];
 
 try {
     if ($action === 'createUnit') {
@@ -230,7 +248,7 @@ try {
         // a savepoint") -- a bulk/batch unit-creation action, or a future
         // ->databaseTransactions(true) panel, both legitimate, undramatic
         // ways to reach it for real.
-        Illuminate\Support\Facades\DB::transaction(function () use ($organizationId, $serviceId, $locationId, $identifier, &$result): void {
+        $create = function () use ($organizationId, $serviceId, $locationId, $identifier, &$result): void {
             $unit = App\Models\ServiceUnit::withoutGlobalScope('organization')->create([
                 'organization_id' => $organizationId,
                 'service_id' => $serviceId,
@@ -240,7 +258,20 @@ try {
             ]);
 
             $result['unit_id'] = $unit->id;
-        });
+        };
+
+        isset($options['bare']) ? $create() : Illuminate\Support\Facades\DB::transaction($create);
+
+        $result['status'] = 'ok';
+    } elseif (in_array($action, ['moveUnit', 'deleteUnit'], true)) {
+        $unit = App\Models\ServiceUnit::withoutGlobalScope('organization')->findOrFail((int) $options['unit-id']);
+        $write = fn () => $action === 'moveUnit'
+            ? $unit->update(['location_id' => $locationId])
+            : $unit->delete();
+
+        isset($options['ambient-transaction'])
+            ? Illuminate\Support\Facades\DB::transaction($write)
+            : $write();
 
         $result['status'] = 'ok';
     } elseif ($action === 'setLocation') {
@@ -300,6 +331,8 @@ try {
     $result['class'] = get_class($e);
     $result['message'] = $e->getMessage();
 }
+
+$result['finished_at'] = microtime(true);
 
 file_put_contents($outFile, json_encode($result, JSON_PRETTY_PRINT));
 

@@ -75,6 +75,18 @@ Step 2 guards against the quietest failure this model allows: the only unit in G
 order for next week, an admin moves it to Warsaw — and the paid reservation loses its coverage
 **without a single message**.
 
+### Available today: changing a unit's branch
+
+1. Open the product and its "Egzemplarze" (units) tab.
+2. Click "Edytuj" (edit) next to the unit, choose the new branch and save.
+
+The stock of both branches is recalculated for you. When the destination branch has only a typed
+number of units, the moved unit is added to it: 5 typed and 2 moved make 7. The typed units then
+appear on the unit list without a number, and you can give them numbers later. From then on you
+change the number of units at that branch by adding or removing units.
+
+A unit in maintenance counts as available once you set its status to "Dostępny" (available).
+
 ## Servicing a single unit
 
 Setting a unit's status to `maintenance` removes **one** unit from that branch's availability.

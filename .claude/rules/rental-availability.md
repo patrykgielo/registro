@@ -241,12 +241,20 @@ w „Stany magazynowe" wyłączają się per (usługa, oddział)
 (`RouteQuantityFieldToPrimaryLocationStock::eligibleForDirectRouting()`). Pierwszy egzemplarz przy
 już istniejącej ręcznej ilości materializuje różnicę jako bezimienne placeholdery zamiast
 zerować kotwicę do 1 — `ServiceUnitObserver::materializePlaceholdersForFirstUnit()`, pełny opis w
-`app/docs/features/lokalizacje/model-danych.md`.
+`app/docs/features/lokalizacje/model-danych.md`. **Przeniesienie egzemplarza** (`updating()`) robi to
+samo, ale dolicza sztukę do wpisanej ilości (5 + 1 = 6). **„Liczba bez egzemplarzy" znaczy „wpisana
+ręcznie"**, więc ten stan nie może być widoczny z innego powodu: akcje panelu nie mają transakcji,
+dlatego `ServiceUnit::save()`/`delete()` łączą zapis z przeliczeniem. Jedna transakcja = jedno
+przeniesienie, egzemplarz wczytany PRZED nią (zwykły `COUNT` w przeliczeniu czyta stary snapshot).
+Każda nowa ścieżka, która zmienia `location_id` albo usuwa egzemplarz z pominięciem zdarzeń modelu
+(`DB::table()`, masowy `update()`/`delete()`, `deleteQuietly()`), nie przelicza stanów: zostawia liczbę
+bez egzemplarzy, którą następne przeniesienie zamieni na nieistniejące sztuki.
 
 **Ten mechanizm ma własną blokadę (code review 2026-09-19) — `lockForUpdate()` na wierszu
 kotwicy PRZED liczeniem egzemplarzy, samo liczenie też blokujące** (ta sama zasada co Zasada 3
 wyżej: czekanie na cudzy lock nie odświeża zwykłego SELECT-a). Dowód dwuprocesowy na prawdziwym
-MySQL: `tests/Concurrency/ServiceUnitFirstUnitRaceTest.php`. Kolejność blokad TEGO obserwatora
-(kotwica → `services`) jest ODWROTNA względem koszyka (`services` → kotwica) — ryzyko AB-BA
-istniało już przed tą poprawką (nie pogorszone, nie naprawione — dotyka gorącej ścieżki
-checkoutu), patrz `ServiceUnitObserver.php`'s własny docblock.
+MySQL: `tests/Concurrency/ServiceUnitFirstUnitRaceTest.php`, `ServiceUnitMoveRaceTest.php`. **Kolejność blokad: `services`, potem
+kotwica**, jak w koszyku. Przeniesienie i usunięcie egzemplarza blokują `services` na początku
+(`lockService()`); kolejność odwrotna przerywała zamówienie klienta błędem 1213 (odtworzone
+2027-01-01). Wydłużasz transakcję? Sprawdź, które blokady zaczynasz trzymać dłużej i w jakiej
+kolejności bierze je koszyk. Dodanie i zmiana statusu nie blokują `services` jawnie (123k99cvd1h).
