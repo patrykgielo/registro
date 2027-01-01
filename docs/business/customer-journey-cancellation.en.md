@@ -65,7 +65,7 @@ lists depending on *who* is cancelling and *which layer* enforces it.
 | Customer (`OrderController::cancel()`) | `pending_payment` only | `abort_unless($order->status === 'pending_payment', 403)` |
 | Admin — Filament UI button (`OrderResource`) | `pending_payment`, `paid`, `confirmed` | `Action::make('cancel')->visible(...)` |
 | Admin — service layer (`OrderService::cancel()`) | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `LogicException` guard inside `cancel()` |
-| System — TTL expiry (`orders:cleanup-expired`, every 5 min) | `pending_payment` past `expires_at` (20 min TTL) | `Order::scopeExpired()` |
+| System — TTL expiry (`orders:cleanup-expired`, every 5 min) | `pending_payment` past `expires_at` (20 min when paying online, 48 h by default when paying at pickup) | `Order::scopeExpired()` |
 
 The service layer (`OrderService::cancel()`) accepts one more state
 (`in_progress`) than the Filament UI currently exposes a button for — this is
@@ -84,9 +84,11 @@ $this->orderService->cancel($order, 'Anulowane przez klienta');
 ```
 
 Fires `OrderCancelled` → `OrderCancelledNotification` (email, queued) to the
-customer. This is deliberately narrow: once an order is `paid`, the customer
+customer. This is deliberately narrow: once an order is `paid` or `confirmed`, the customer
 can no longer self-cancel — kaucja/refund handling at that point needs a
-human, so it becomes an admin action.
+human, so it becomes an admin action. With payment at pickup the customer can
+cancel until the rental company confirms the order; after that the order page
+asks them to contact the company.
 
 ### Admin-initiated
 
@@ -99,8 +101,10 @@ Filament `OrderResource` — the "Anuluj" row/header action, visible when
 
 `orders:cleanup-expired` (scheduled every 5 min, `withoutOverlapping()`,
 `onOneServer()`) finds all `pending_payment` orders past `expires_at` (20 min
-after checkout) and cancels them with reason `'TTL expired'`. Same
-notification fires to the customer.
+after checkout, or the time set by the company for payment at pickup, 48 h by
+default) and cancels them with reason `'TTL expired'`. Same
+notification fires to the customer. A pay-at-pickup order the company has
+confirmed does not expire.
 
 ### Corrected order status diagram (cancellation-relevant transitions)
 
@@ -131,7 +135,8 @@ stateDiagram-v2
     [*] --> pending_payment : CartService::convertToOrder()
 
     pending_payment --> paid : Webhook P24 verify() OK
-    pending_payment --> cancelled : Customer cancel / Admin cancel / TTL 20 min expiry
+    pending_payment --> confirmed : Admin confirms (payment at pickup)
+    pending_payment --> cancelled : Customer cancel / Admin cancel / Expiry (20 min online, 48 h by default at pickup)
 
     paid --> confirmed : Admin confirms
     paid --> cancelled : Admin cancel

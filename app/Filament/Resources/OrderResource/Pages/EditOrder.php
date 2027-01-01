@@ -24,6 +24,17 @@ class EditOrder extends EditRecord
 
     protected static string $resource = OrderResource::class;
 
+    /** The handover button stays hidden until the payment is recorded; this says what to do first. */
+    public function getSubheading(): ?string
+    {
+        return match (true) {
+            ! $this->record->awaitsOfflinePayment() => null,
+            $this->record->status === 'confirmed' => 'Potwierdzone, zapłata przy odbiorze. Gdy klient zapłaci, kliknij „Odnotuj wpłatę”. Wtedy pojawi się „Wydano klientowi”.',
+            $this->record->canBeConfirmed() => 'Zapłata przy odbiorze. Potwierdź zamówienie do '.$this->record->expires_at->format('d.m.Y H:i').', inaczej zostanie automatycznie anulowane.',
+            default => 'Minął czas na potwierdzenie. Zamówienie zostanie automatycznie anulowane.',
+        };
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -31,11 +42,14 @@ class EditOrder extends EditRecord
                 ->label('Potwierdź')
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
-                ->visible(fn (): bool => $this->record->status === 'paid')
+                ->visible(fn (): bool => $this->record->canBeConfirmed())
                 ->requiresConfirmation()
+                ->modalDescription(fn (): string => OrderResource::confirmDescription($this->record))
                 ->action(function (): void {
                     try {
-                        $this->record->status()->transitionTo('confirmed');
+                        app(OrderService::class)->confirm($this->record);
+                        // The service works on its own locked copy; the other buttons read this one.
+                        $this->record->refresh();
                         Notification::make()->success()->title('Zamówienie potwierdzone')->send();
                     } catch (\Exception $e) {
                         Notification::make()->danger()->title('Nie można potwierdzić zamówienia')->body($e->getMessage())->send();
@@ -51,7 +65,7 @@ class EditOrder extends EditRecord
                 ->label('Wydano klientowi')
                 ->icon('heroicon-o-truck')
                 ->color('info')
-                ->visible(fn (): bool => $this->record->status === 'confirmed')
+                ->visible(fn (): bool => $this->record->status === 'confirmed' && ! $this->record->awaitsOfflinePayment())
                 ->form(fn (): array => ServiceUnitAssignmentForms::handoverFields($this->record))
                 ->action(function (array $data): void {
                     try {
@@ -125,7 +139,7 @@ class EditOrder extends EditRecord
                 ->label('Odnotuj wpłatę')
                 ->icon('heroicon-o-banknotes')
                 ->color('success')
-                ->visible(fn (): bool => $this->record->status === 'pending_payment' && $this->record->settlement_method === 'offline')
+                ->visible(fn (): bool => $this->record->canRecordOfflinePayment())
                 ->form([
                     TextInput::make('amount')
                         ->label('Kwota')
@@ -167,6 +181,7 @@ class EditOrder extends EditRecord
                             (int) auth()->id(),
                             (bool) ($data['amount_mismatch_confirmed'] ?? false),
                         );
+                        $this->record->refresh();
                         Notification::make()->success()->title('Wpłata odnotowana')->send();
                     } catch (\Exception $e) {
                         Notification::make()->danger()->title('Nie udało się odnotować wpłaty')->body($e->getMessage())->send();

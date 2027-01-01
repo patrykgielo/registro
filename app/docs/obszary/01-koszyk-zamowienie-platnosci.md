@@ -139,7 +139,7 @@ bash scripts/test-concurrency.sh
 - **Kolejność `catch` w `submit()` ma znaczenie:** brak sprzętu i brak punktu odbioru to nie błąd płatności. Komunikaty o sprzęcie idą do osobnego worka błędów `availability`.
 - **O opłaceniu decyduje powiadomienie serwer–serwer,** nie powrót klienta. Endpoint odpowiada 200 także po błędzie; weryfikacja w bramce odbywa się poza transakcją, status sprawdza się ponownie pod blokadą.
 - **Spóźniona wpłata** przywraca anulowane zamówienie do `paid` i wysyła alarm (`PaymentReconciliationAlertNotification`); taki sam alarm idzie, gdy maszyna stanów odmówi przejścia.
-- **Przy odbiorze** zamówienie zostaje w `pending_payment` bez wiersza płatności, aż administrator wypożyczalni odnotuje wpłatę. `OrderPaid` leci tu po transakcji, a w obsłudze bramki wewnątrz niej.
+- **Przy odbiorze** zamówienie zostaje w `pending_payment`, aż administrator wypożyczalni je potwierdzi (`confirmed`, nadal bez płatności) albo odnotuje wpłatę; bez tego wygasa po czasie blokady. `OrderPaid` leci tu po transakcji, a w obsłudze bramki wewnątrz niej.
 - **Limit wysłań formularza** (`checkout-submit`) liczy tylko próby, które utworzyły zamówienie; znacznik ustawia się na `request()`, nie na obiekcie `FormRequest`.
 - **Formularz ma powtórzone nazwy pól** (e-mail, telefon, NIP) w częściach dla osoby i firmy. Obie są wysyłane, więc muszą dzielić ten sam `x-model`.
 - **`convertToOrder()` ma drugiego wywołującego:** `app/Http/Controllers/Dev/FakePaymentController.php` (trasa tylko poza produkcją), który nie przechodzi przez `SubmitCheckoutRequest`.

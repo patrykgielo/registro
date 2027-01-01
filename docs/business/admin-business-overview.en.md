@@ -38,7 +38,8 @@ terminal (`completed`, `cancelled`, `refunded`).
 
 | Business action | Available when order status is | Result | Customer notified? |
 |---|---|---|---|
-| Confirm order | `paid` | → `confirmed` | Yes — `OrderConfirmedNotification` |
+| Confirm order | `paid`, or `pending_payment` with payment at pickup, before the confirmation deadline | → `confirmed` | Yes — `OrderConfirmedNotification` |
+| Record payment (payment at pickup) | `pending_payment` (before the confirmation deadline) or `confirmed`, with no payment recorded yet | → `paid`; an order already confirmed stays `confirmed` | Yes — `OrderPaidNotification` |
 | Mark in progress | `confirmed` | → `in_progress` | No |
 | Mark completed (item returned) | `in_progress` | → `completed` | No |
 | Cancel order | `pending_payment`, `paid`, or `confirmed` | → `cancelled` (requires a reason) | Yes — `OrderCancelledNotification` |
@@ -50,6 +51,18 @@ forced-offboarding scenarios (e.g. closing a tenant account) and is invoked
 programmatically via `OrderService::cancel()` rather than through the
 standard row action. See [Cancellation](customer-journey-cancellation.md) for
 the full breakdown of who can cancel from where.
+
+### An order paid at pickup
+
+1. Once the order is placed, the equipment is held for the customer and the company gets an email with the confirmation
+   deadline (48 hours by default; set it in System settings, Checkout tab).
+2. Click "Potwierdź" (confirm). The order no longer expires, the equipment waits for the customer, and the customer gets an
+   email. The deadline is also shown on the order list, under the status. Without a confirmation the order is cancelled
+   automatically and the equipment goes back on offer.
+3. When the customer comes, click "Odnotuj wpłatę" (record payment).
+4. The "Wydano klientowi" (handed over) button appears once the payment is recorded.
+
+If the customer pays before the order is confirmed, record the payment right away: that stops the expiry too.
 
 ### Finding orders on the list
 
@@ -75,9 +88,10 @@ flowchart TD
     START([Public checkout]) --> PP[pending_payment]
 
     PP -->|P24 webhook| PAID[paid]
-    PP -->|Admin: Anuluj| CANCELLED[cancelled]
+    PP -->|Admin: Anuluj / not confirmed in time| CANCELLED[cancelled]
+    PP -->|Admin: Potwierdź\n(payment at pickup)| CONF[confirmed]
 
-    PAID -->|Admin: Potwierdź| CONF[confirmed]
+    PAID -->|Admin: Potwierdź| CONF
     PAID -->|Admin: Anuluj| CANCELLED
 
     CONF -->|Admin: Oznacz w toku| IP[in_progress]

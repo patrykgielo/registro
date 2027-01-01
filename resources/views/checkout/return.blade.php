@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
 @php
-    $isSuccess  = $order && in_array($order->status, ['paid', 'confirmed']);
-    $isOfflineAccepted = $order && $order->status === 'pending_payment' && $order->settlement_method === 'offline';
+    $isOfflineAccepted = $order && $order->awaitsOfflinePayment();
+    $isSuccess  = $order && ! $isOfflineAccepted && in_array($order->status, ['paid', 'confirmed']);
     $isPending  = $order && $order->status === 'pending_payment' && ! $isOfflineAccepted;
     $isCancelled = $order && $order->status === 'cancelled';
     $isNull     = $order === null;
@@ -98,13 +98,17 @@
                     <p class="text-text-secondary mb-2">
                         {!! __('checkout.return.reserved', ['number' => '<span class="font-semibold text-text-primary">#'.e($order->order_number).'</span>']) !!}
                     </p>
-                    @if($order->expires_at)
+                    @if($order->status === 'pending_payment' && $order->expires_at)
                         <p class="text-sm text-text-muted mb-2">
                             {!! __('checkout.return.reservation_valid', ['date' => '<time datetime="'.e($order->expires_at->toIso8601String()).'" class="font-medium tabular-nums">'.e($order->expires_at->format('d.m.Y H:i')).'</time>']) !!}
                         </p>
+                    @elseif($order->status === 'confirmed')
+                        <p class="text-sm text-text-muted mb-2">
+                            {{ __('orders.offline_confirmed') }}
+                        </p>
                     @endif
                     <p class="text-sm text-text-muted mb-8">
-                        {{ __('checkout.return.email_sent') }}
+                        {{ __('checkout.return.details_sent') }}
                     </p>
                     <x-ui.button href="{{ route('orders.show', $order) }}" icon-right="arrow-right">
                         {{ __('checkout.return.order_details') }}

@@ -3,6 +3,7 @@
 return [
     'status' => [
         'pending_payment' => 'Awaiting payment',
+        'awaiting_confirmation' => 'Awaiting confirmation',
         'paid' => 'Paid',
         'confirmed' => 'Confirmed',
         'in_progress' => 'Equipment with customer',
@@ -72,7 +73,8 @@ return [
     'prices_gross' => 'Gross prices',
     'status_label' => 'Status',
     'offline_notice' => 'Payment at pickup.',
-    'offline_reservation' => 'The reservation is valid until :date — after that time the order will be cancelled automatically.',
+    'offline_reservation' => 'The rental company has until :date to confirm it. Without confirmation the order will be cancelled automatically.',
+    'offline_confirmed' => 'The rental company has confirmed the order. If you want to cancel it, contact the company.',
     'deposit' => [
         'pending' => 'Pending',
         'collected' => 'Collected',

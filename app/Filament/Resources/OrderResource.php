@@ -312,7 +312,8 @@ class OrderResource extends BaseResource
                         'refunded' => 'primary',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                    ->formatStateUsing(fn (string $state, Order $record): string => match ($record->displayStatus()) {
+                        'awaiting_confirmation' => 'Czeka na potwierdzenie',
                         'pending_payment' => 'Oczekuje na płatność',
                         'paid' => 'Opłacone',
                         'confirmed' => 'Potwierdzone',
@@ -321,6 +322,12 @@ class OrderResource extends BaseResource
                         'cancelled' => 'Anulowane',
                         'refunded' => 'Zwrócone',
                         default => $state,
+                    })
+                    ->description(fn (Order $record): ?string => match (true) {
+                        ! $record->awaitsOfflinePayment() => null,
+                        $record->status === 'confirmed' => 'Zapłata przy odbiorze',
+                        $record->canBeConfirmed() => 'Potwierdź do '.$record->expires_at->format('d.m.Y H:i'),
+                        default => 'Minął czas na potwierdzenie',
                     })
                     ->sortable(),
 
@@ -428,11 +435,16 @@ class OrderResource extends BaseResource
                         ->label('Potwierdź zamówienie')
                         ->icon('heroicon-o-check-circle')
                         ->color('success')
-                        ->visible(fn (Order $record): bool => $record->status === 'paid')
+                        ->visible(fn (Order $record): bool => $record->canBeConfirmed())
                         ->requiresConfirmation()
+                        ->modalDescription(fn (Order $record): string => self::confirmDescription($record))
                         ->action(function (Order $record): void {
                             try {
-                                $record->status()->transitionTo('confirmed');
+                                app(OrderService::class)->confirm($record);
+                                \Filament\Notifications\Notification::make()
+                                    ->success()
+                                    ->title('Zamówienie potwierdzone')
+                                    ->send();
                             } catch (\Exception $e) {
                                 \Filament\Notifications\Notification::make()
                                     ->danger()
@@ -452,7 +464,7 @@ class OrderResource extends BaseResource
                         ->label('Wydano klientowi')
                         ->icon('heroicon-o-truck')
                         ->color('info')
-                        ->visible(fn (Order $record): bool => $record->status === 'confirmed')
+                        ->visible(fn (Order $record): bool => $record->status === 'confirmed' && ! $record->awaitsOfflinePayment())
                         ->form(fn (Order $record): array => ServiceUnitAssignmentForms::handoverFields($record))
                         ->action(function (Order $record, array $data): void {
                             try {
@@ -519,7 +531,7 @@ class OrderResource extends BaseResource
                         ->label('Odnotuj wpłatę')
                         ->icon('heroicon-o-banknotes')
                         ->color('success')
-                        ->visible(fn (Order $record): bool => $record->status === 'pending_payment' && $record->settlement_method === 'offline')
+                        ->visible(fn (Order $record): bool => $record->canRecordOfflinePayment())
                         ->form([
                             TextInput::make('amount')
                                 ->label('Kwota')
@@ -670,6 +682,13 @@ class OrderResource extends BaseResource
                 ])->tooltip('Akcje'),
             ])
             ->toolbarActions([]);
+    }
+
+    public static function confirmDescription(Order $order): string
+    {
+        return $order->awaitsOfflinePayment()
+            ? 'Klient zapłaci przy odbiorze. Potwierdzone zamówienie nie wygasa, a sprzęt czeka na klienta. Klient dostanie e-mail. Przy odbiorze odnotuj wpłatę, wtedy wydasz sprzęt.'
+            : 'Klient dostanie e-mail z potwierdzeniem.';
     }
 
     public static function getRelations(): array

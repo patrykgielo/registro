@@ -68,8 +68,38 @@ class OrderService
     }
 
     /**
+     * The company accepts the order. For pay at pickup this is what ends the hold: a 'confirmed'
+     * order no longer expires and keeps its equipment until pickup.
+     *
+     * The hold is judged after the row lock. A checkout that counted this equipment as free has
+     * already committed by then, so an expired order is refused instead of being booked twice.
+     *
+     * @throws \LogicException when the order cannot be confirmed
+     */
+    public function confirm(Order $order): Order
+    {
+        return DB::transaction(function () use ($order): Order {
+            $locked = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->canBeConfirmed()) {
+                throw new \LogicException(
+                    $locked->status === 'pending_payment' && $locked->isOfflineSettlement()
+                        ? 'Minął czas na potwierdzenie. Zamówienie zostanie automatycznie anulowane, a sprzęt mógł już zarezerwować ktoś inny.'
+                        : "Zamówienie o statusie '{$locked->status}' nie może zostać potwierdzone."
+                );
+            }
+
+            $locked->status()->transitionTo('confirmed');
+
+            return $locked;
+        });
+    }
+
+    /**
      * Records a manually-collected offline payment (cash / bank transfer at
-     * pickup) and transitions the order pending_payment -> paid — the exact
+     * pickup). An order the company has already confirmed keeps its status and
+     * only gains the payment and paid_at. Otherwise it
+     * transitions the order pending_payment -> paid — the exact
      * same legal transition the P24 webhook uses, so downstream logic
      * (reconciliation guard, deposit workflow, protocols) needs no changes.
      *
@@ -95,7 +125,7 @@ class OrderService
      * @throws \InvalidArgumentException when $method is invalid, or the amount doesn't
      *                                   match the order total and the mismatch wasn't
      *                                   explicitly confirmed with a reason
-     * @throws \LogicException when the order is not awaiting payment
+     * @throws \LogicException when the order is not awaiting payment, or its hold has run out
      */
     public function recordOfflinePayment(
         Order $order,
@@ -129,8 +159,12 @@ class OrderService
         $order = DB::transaction(function () use ($order, $amount, $method, $notes, $recordedByUserId): Order {
             $locked = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->status !== 'pending_payment') {
+            if ($locked->status !== 'pending_payment' && ! $locked->awaitsOfflinePayment()) {
                 throw new \LogicException("Zamówienie o statusie '{$locked->status}' nie oczekuje na płatność.");
+            }
+
+            if ($locked->awaitsOfflinePayment() && ! $locked->canRecordOfflinePayment()) {
+                throw new \LogicException('Minął czas na potwierdzenie. Zamówienie zostanie automatycznie anulowane, a sprzęt mógł już zarezerwować ktoś inny. Nie przyjmuj wpłaty do tego zamówienia.');
             }
 
             Payment::create([
@@ -145,7 +179,10 @@ class OrderService
                 'verified_at' => now(),
             ]);
 
-            $locked->status()->transitionTo('paid');
+            if ($locked->status === 'pending_payment') {
+                $locked->status()->transitionTo('paid');
+            }
+
             $locked->update(['paid_at' => now()]);
 
             return $locked;
@@ -207,7 +244,8 @@ class OrderService
      *                                   a submitted identifier that's
      *                                   already taken by another unit of the
      *                                   same tenant
-     * @throws \LogicException when the order isn't 'confirmed'
+     * @throws \LogicException when the order isn't 'confirmed', or is pay at
+     *                         pickup and the payment hasn't been recorded yet
      */
     public function handOver(Order $order, array $unitAssignments, array $unitIdentifiers = []): Order
     {
@@ -216,6 +254,10 @@ class OrderService
 
             if ($locked->status !== 'confirmed') {
                 throw new \LogicException("Zamówienie o statusie '{$locked->status}' nie może zostać wydane.");
+            }
+
+            if ($locked->awaitsOfflinePayment()) {
+                throw new \LogicException('Najpierw odnotuj wpłatę. Klient miał zapłacić przy odbiorze.');
             }
 
             $items = $locked->items()->get()->keyBy('id');
@@ -510,9 +552,19 @@ class OrderService
     {
         $cancelled = 0;
 
-        Order::expired()->get()->each(function (Order $order) use (&$cancelled): void {
-            $this->cancel($order, 'TTL expired');
-            $cancelled++;
+        // Re-read under a lock: staff may confirm the order, or record its payment, between the
+        // list and the cancellation.
+        Order::expired()->pluck('id')->each(function (int $id) use (&$cancelled): void {
+            DB::transaction(function () use ($id, &$cancelled): void {
+                $order = Order::expired()->whereKey($id)->lockForUpdate()->first();
+
+                if ($order === null) {
+                    return;
+                }
+
+                $this->cancel($order, 'TTL expired');
+                $cancelled++;
+            });
         });
 
         return $cancelled;

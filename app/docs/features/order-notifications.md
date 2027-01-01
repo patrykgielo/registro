@@ -28,8 +28,8 @@ send record. Handover and return notifications close that gap.
 | Checkout completed, "pay at pickup" chosen | Customer | `order-accepted-offline` | `OrderAcceptedOfflineNotification('customer')` |
 | Checkout completed, "pay at pickup" chosen | Org owner (admin) | `admin-new-order` | `OrderAcceptedOfflineNotification('admin')` |
 | Payment confirmed (P24 webhook) | Customer | `order-paid` | `OrderPaidNotification('customer')` |
-| Payment confirmed (P24 webhook) | Org owner (admin) | `admin-new-order` | `OrderPaidNotification('admin')` |
-| Admin confirms order (`paid → confirmed`) | Customer | `order-confirmed` | `OrderConfirmedNotification` |
+| Payment confirmed (P24 webhook, or recorded by staff on an order not yet confirmed) | Org owner (admin) | `admin-new-order` | `OrderPaidNotification('admin')` |
+| Admin confirms order (`paid → confirmed`, or `pending_payment → confirmed` for pay at pickup) | Customer | `order-confirmed` | `OrderConfirmedNotification` |
 | Admin hands over equipment (`confirmed → in_progress`, "Wydano klientowi") | Customer | `order-handed-over` | `OrderHandedOverNotification` |
 | Admin accepts return (`in_progress → completed`, "Sprzęt zwrócony") | Customer | `order-returned` | `OrderReturnedNotification` |
 | Order cancelled (`* → cancelled`) | Customer | `order-cancelled` | `OrderCancelledNotification` |
@@ -53,7 +53,8 @@ live on UAT today, the owner had to watch the panel for every single order.
 sentence is equally true regardless of settlement method, and the body itself never
 claimed anything about payment status. A `{{payment_note}}` token (new, see below)
 distinguishes "Zapłacono online" from "Płatność przy odbiorze (gotówka lub przelew)" so the
-owner can tell the two apart without a second template to keep in sync. This is different
+owner can tell the two apart without a second template to keep in sync. Since 2027-01-01 the pay-at-pickup
+note also names the confirmation deadline (`expires_at`), after which the order is cancelled. This is different
 from the customer-facing `order-accepted-offline` vs `order-paid` split (`ORDER_ACCEPTED_OFFLINE`
 docblock, `OrderAcceptedOfflineNotification.php`) — that split exists because the CUSTOMER
 body makes a factual claim ("zostało opłacone") that would be false for an unpaid

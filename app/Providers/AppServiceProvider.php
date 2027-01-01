@@ -647,7 +647,9 @@ class AppServiceProvider extends ServiceProvider
                 ]);
             }
 
-            if ($order->organization?->owner) {
+            // The admin message says "new order, sign in to confirm it". An order the company has
+            // already confirmed (pay at pickup, payment recorded later) needs neither.
+            if ($order->organization?->owner && $order->status !== 'confirmed') {
                 $order->organization->owner->notify(new OrderPaidNotification($order, 'admin'));
             }
         });

@@ -7,6 +7,7 @@
      */
     $statusConfig = [
         'pending_payment' => ['bg-warning/10',   'text-warning',  'ring-warning/20',  __('orders.status.pending_payment')],
+        'awaiting_confirmation' => ['bg-warning/10', 'text-warning', 'ring-warning/20', __('orders.status.awaiting_confirmation')],
         'paid'            => ['bg-success/10',   'text-success',  'ring-success/20',  __('orders.status.paid')],
         'confirmed'       => ['bg-success/10',   'text-success',  'ring-success/20',  __('orders.status.confirmed')],
         'in_progress'     => ['bg-info/10',      'text-info',     'ring-info/20',     __('orders.status.in_progress')],
@@ -95,7 +96,7 @@
                             @foreach($orders as $order)
                                 @php
                                     [$statusBg, $statusText, $statusRing, $statusLabel] =
-                                        $statusConfig[$order->status] ?? $defaultStatus;
+                                        $statusConfig[$order->displayStatus()] ?? $defaultStatus;
                                 @endphp
                                 <tr class="hover:bg-surface-sunken transition-colors duration-150">
                                     <td class="px-5 py-4 font-medium text-text-primary tabular-nums">
@@ -140,7 +141,7 @@
                 @foreach($orders as $order)
                     @php
                         [$statusBg, $statusText, $statusRing, $statusLabel] =
-                            $statusConfig[$order->status] ?? $defaultStatus;
+                            $statusConfig[$order->displayStatus()] ?? $defaultStatus;
                     @endphp
                     <article
                         class="rounded-xl border border-border bg-surface-raised shadow-xs overflow-hidden"

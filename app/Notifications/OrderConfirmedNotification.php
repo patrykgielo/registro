@@ -12,6 +12,7 @@ use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  * Sent to the customer when an admin confirms the order (paid → confirmed).
  * Queue: emails | Unique per order for 5 minutes.
  */
-class OrderConfirmedNotification extends Notification implements ShouldBeUnique, ShouldQueue
+class OrderConfirmedNotification extends Notification implements ShouldBeUnique, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
 

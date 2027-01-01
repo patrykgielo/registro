@@ -69,7 +69,7 @@ warstwa* to egzekwuje.
 | Klient (`OrderController::cancel()`) | tylko `pending_payment` | `abort_unless($order->status === 'pending_payment', 403)` |
 | Administrator — przycisk w UI Filament (`OrderResource`) | `pending_payment`, `paid`, `confirmed` | `Action::make('cancel')->visible(...)` |
 | Administrator — warstwa serwisowa (`OrderService::cancel()`) | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | zabezpieczenie `LogicException` wewnątrz `cancel()` |
-| System — wygaśnięcie TTL (`orders:cleanup-expired`, co 5 min) | `pending_payment` po upływie `expires_at` (TTL 20 min) | `Order::scopeExpired()` |
+| System — wygaśnięcie TTL (`orders:cleanup-expired`, co 5 min) | `pending_payment` po upływie `expires_at` (20 min przy płatności online, domyślnie 48 h przy płatności przy odbiorze) | `Order::scopeExpired()` |
 
 Warstwa serwisowa (`OrderService::cancel()`) dopuszcza o jeden stan więcej
 (`in_progress`) niż obecnie udostępnia przycisk w UI Filament — jest to
@@ -89,9 +89,11 @@ $this->orderService->cancel($order, 'Anulowane przez klienta');
 
 Wywołuje `OrderCancelled` → `OrderCancelledNotification` (e-mail,
 kolejkowany) do klienta. Jest to celowo wąska ścieżka: gdy zamówienie ma już
-status `paid`, klient nie może już samodzielnie anulować — obsługa
+status `paid` albo `confirmed`, klient nie może już samodzielnie anulować — obsługa
 kaucji/zwrotu na tym etapie wymaga człowieka, więc staje się to czynnością
-administratora.
+administratora. Przy płatności przy odbiorze klient może anulować do chwili, gdy
+wypożyczalnia potwierdzi zamówienie; potem strona zamówienia prosi o kontakt
+z wypożyczalnią.
 
 ### Inicjowane przez administratora
 
@@ -105,8 +107,10 @@ Wywoływany jest ten sam łańcuch `OrderCancelled` →
 
 `orders:cleanup-expired` (uruchamiane co 5 min, `withoutOverlapping()`,
 `onOneServer()`) znajduje wszystkie zamówienia w statusie `pending_payment`
-po upływie `expires_at` (20 min po rozpoczęciu checkoutu) i anuluje je z
+po upływie `expires_at` (20 min po rozpoczęciu checkoutu, a przy płatności
+przy odbiorze po czasie ustawionym przez firmę, domyślnie 48 h) i anuluje je z
 powodem `'TTL expired'`. Do klienta wysyłane jest to samo powiadomienie.
+Zamówienie z płatnością przy odbiorze, które wypożyczalnia potwierdziła, nie wygasa.
 
 ### Poprawiony diagram statusów zamówienia (przejścia istotne dla anulowania)
 
@@ -139,7 +143,8 @@ stateDiagram-v2
     [*] --> pending_payment : CartService::convertToOrder()
 
     pending_payment --> paid : Webhook P24 verify() OK
-    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez administratora / Wygaśnięcie TTL 20 min
+    pending_payment --> confirmed : Administrator potwierdza (płatność przy odbiorze)
+    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez administratora / Wygaśnięcie (20 min online, domyślnie 48 h przy odbiorze)
 
     paid --> confirmed : Administrator potwierdza
     paid --> cancelled : Anulowanie przez administratora

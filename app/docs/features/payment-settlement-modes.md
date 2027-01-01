@@ -113,7 +113,8 @@ Cel: klient może zarezerwować sprzęt i zapłacić przy odbiorze; obsługa odn
 **Decyzje właściciela produktu, wiążące dla tej fazy** (nie renegocjowane w trakcie implementacji):
 1. Rezerwacja trzyma sprzęt konfigurowalny czas, domyślnie 48h.
 2. Rezerwacja nieopłacona blokuje sprzęt przez ten czas.
-3. Bez potwierdzania przez obsługę przed zablokowaniem sprzętu.
+3. Bez potwierdzania przez obsługę przed zablokowaniem sprzętu. (Nadal tak jest: sprzęt blokuje się od razu. Od 1.01.2027
+   obsługa potwierdza zamówienie w czasie blokady, patrz Faza 1b.)
 4. Metody rozliczenia ustawia tenant; gdy włączy obie, klient wybiera przy zamówieniu.
 5. Bez zaliczek — częściowa płatność poza zakresem (kwota w akcji „odnotuj wpłatę" jest jawnie
    wpisywana przez obsługę, bez walidacji zgodności z `total_amount` — świadomie, do rozstrzygnięcia
@@ -127,8 +128,8 @@ Cel: klient może zarezerwować sprzęt i zapłacić przy odbiorze; obsługa odn
 | Kolumna `orders.settlement_method` (`online`\|`offline`, domyślnie `online` — każde istniejące zamówienie zachowuje znaczenie „poszło przez P24") | `2026_08_16_120000_add_settlement_method_to_orders_table.php` |
 | TTL odczepiony od `p24_token` | **Nie wymagało zmiany `Order::scopeExpired()`/`OrderItem::scopeBlockingAvailability()`** — oba scope'y i tak czytają wyłącznie `expires_at` w gałęzi „brak `p24_token`"; wystarczyło, że `CartService::convertToOrder()` zaczął PISAĆ inną wartość `expires_at` zależnie od `settlement_method` (20 min dla online — bez zmian; `offlineReservationHoldHours()` dla offline). Zero ryzyka rozjazdu obu scope'ów, bo żaden z nich w ogóle nie wie o `settlement_method`. |
 | `payments.p24_session_id` rozluźnione do `nullable` (nadal UNIQUE); nowe kolumny `method` (`p24`\|`cash`\|`bank_transfer`, domyślnie `p24`), `recorded_by` (FK users, nullOnDelete), `notes` | `2026_08_16_120001_add_offline_settlement_fields_to_payments_table.php` |
-| `OrderService::recordOfflinePayment()` — lockForUpdate, guard `status === 'pending_payment'`, tworzy `Payment(status: success)`, `transitionTo('paid')`, `paid_at`, dispatch `OrderPaid` **poza** transakcją (nie wewnątrz, w przeciwieństwie do istniejącego wzorca w `Przelewy24Service` — patrz `.claude/rules/notifications.md`) | `app/Services/Order/OrderService.php` |
-| Akcja panelu „Odnotuj wpłatę" (`record_offline_payment`) — kwota/metoda/notatka, widoczna dla `pending_payment` + `settlement_method=offline` | `OrderResource.php` (table) **i** `Pages/EditOrder.php` (header) — zduplikowana świadomie, patrz uwaga niżej |
+| `OrderService::recordOfflinePayment()` — lockForUpdate, guard `status === 'pending_payment'` (od Fazy 1b także `confirmed` bez wpłaty; status wtedy zostaje), tworzy `Payment(status: success)`, `transitionTo('paid')`, `paid_at`, dispatch `OrderPaid` **poza** transakcją (nie wewnątrz, w przeciwieństwie do istniejącego wzorca w `Przelewy24Service` — patrz `.claude/rules/notifications.md`) | `app/Services/Order/OrderService.php` |
+| Akcja panelu „Odnotuj wpłatę" (`record_offline_payment`) — kwota/metoda/notatka, widoczna dla `pending_payment` + `settlement_method=offline` (od Fazy 1b: `Order::canRecordOfflinePayment()`) | `OrderResource.php` (table) **i** `Pages/EditOrder.php` (header) — zduplikowana świadomie, patrz uwaga niżej |
 | Nowy event `OrderAcceptedOffline` + notyfikacja `OrderAcceptedOfflineNotification` (tylko klient) — dispatch od razu po checkoucie offline, **przed** jakąkolwiek płatnością | `app/Events/OrderAcceptedOffline.php`, `app/Notifications/OrderAcceptedOfflineNotification.php` |
 | Nowy szablon `order-accepted-offline` (PL+EN) — „zamówienie przyjęte, zapłacisz przy odbiorze", **nie** „zostało opłacone" | seeder (`EmailTemplateSeeder.php`) + migracja produkcyjna (patrz niżej) |
 | Rozgałęzienie w `CheckoutController::submit()` — `$order->isOfflineSettlement()` pomija P24 całkowicie, zwraca `redirect()->route('checkout.return', ['order' => $order->id])` | `app/Http/Controllers/CheckoutController.php` |
@@ -218,6 +219,26 @@ metodę w zakładce Checkout.
 `Livewire::test(...)->call('saveCheckoutSettings')`).
 
 ---
+
+### Faza 1b — firma potwierdza zamówienie z płatnością przy odbiorze ✅ (2027-01-01)
+
+**Problem.** Jedynym sposobem zatrzymania wygasania było odnotowanie wpłaty, a tę klient daje dopiero przy odbiorze.
+Zamówienie na termin dalszy niż czas blokady (48 h) zawsze się anulowało.
+
+**Decyzja właściciela (1.01.2027):** firma potwierdza zamówienie. Ma na to czas blokady; potwierdzone zamówienie nie wygasa.
+
+| Zasada | Gdzie |
+|---|---|
+| `pending_payment → confirmed` tylko dla `settlement_method = offline`; zamówienie online nadal wymaga płatności | `OrderStatusStateMachine::transitions()` |
+| Potwierdzenie po `expires_at` jest odrzucane, także zanim sprzątanie (co 5 min) anuluje zamówienie: sprzęt jest już wolny dla innych | `Order::canBeConfirmed()`, oceniane po założeniu blokady wiersza w `OrderService::confirm()` |
+| Po `expires_at` nie da się też odnotować wpłaty: przywróciłaby blokadę tak samo jak potwierdzenie | `Order::canRecordOfflinePayment()`, `OrderService::recordOfflinePayment()` |
+| Sprzątanie czyta każde zamówienie ponownie pod blokadą, więc nie anuluje zamówienia potwierdzonego w tej samej chwili | `OrderService::cleanupExpired()`, `ConfirmAtExpiryRaceTest` (MySQL) |
+| Wpłata przy odbiorze zapisuje się na potwierdzonym zamówieniu: status zostaje, przybywa `paid_at` i wiersz `payments` | `OrderService::recordOfflinePayment()` |
+| Wydanie sprzętu wymaga odnotowanej wpłaty | `OrderService::handOver()`, `Order::awaitsOfflinePayment()` |
+
+Zakresy `Order::scopeExpired()` i `OrderItem::scopeBlockingAvailability()` się nie zmieniły: `confirmed` blokował sprzęt i nie
+wygasał już wcześniej. Treść maila `order-accepted-offline` na istniejących stackach zmienia migracja
+`2027_01_01_100000_update_order_accepted_offline_email_templates`; własny szablon firmy zostaje.
 
 ### Faza 2 — abstrakcja bramki
 

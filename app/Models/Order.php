@@ -406,6 +406,51 @@ class Order extends Model
     }
 
     /**
+     * Pay-at-pickup order that is still open and has no recorded payment. 'confirmed' alone does
+     * not mean "paid": the company confirms a pay-at-pickup order before the customer pays.
+     */
+    public function awaitsOfflinePayment(): bool
+    {
+        return $this->isOfflineSettlement()
+            && $this->paid_at === null
+            && in_array($this->status, ['pending_payment', 'confirmed'], strict: true);
+    }
+
+    /**
+     * Key for status labels. A pay-at-pickup order waits for the company, not for a payment.
+     */
+    public function displayStatus(): string
+    {
+        return $this->status === 'pending_payment' && $this->isOfflineSettlement()
+            ? 'awaiting_confirmation'
+            : $this->status;
+    }
+
+    /**
+     * Past expires_at a payment would bring the hold back just like a confirmation would:
+     * see canBeConfirmed().
+     */
+    public function canRecordOfflinePayment(): bool
+    {
+        return $this->awaitsOfflinePayment()
+            && ! ($this->status === 'pending_payment' && $this->expires_at?->isPast());
+    }
+
+    /**
+     * A paid order, or a pay-at-pickup one whose hold has not run out. Past expires_at the
+     * equipment is already free for others (OrderItem::scopeBlockingAvailability()), so
+     * confirming then could book the same item twice.
+     */
+    public function canBeConfirmed(): bool
+    {
+        return $this->status === 'paid'
+            || ($this->status === 'pending_payment'
+                && $this->isOfflineSettlement()
+                && $this->expires_at !== null
+                && $this->expires_at->isFuture());
+    }
+
+    /**
      * Clamped `przelewy24.transaction_grace_minutes` config value.
      *
      * Single source of truth shared by scopeExpired() (this class) and

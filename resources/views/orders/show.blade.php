@@ -3,6 +3,7 @@
 @php
     $statusConfig = [
         'pending_payment' => ['bg-warning/10',    'text-warning',   'ring-warning/20',   __('orders.status.pending_payment')],
+        'awaiting_confirmation' => ['bg-warning/10', 'text-warning', 'ring-warning/20', __('orders.status.awaiting_confirmation')],
         'paid'            => ['bg-success/10',    'text-success',   'ring-success/20',   __('orders.status.paid')],
         'confirmed'       => ['bg-success/10',    'text-success',   'ring-success/20',   __('orders.status.confirmed')],
         'in_progress'     => ['bg-info/10',       'text-info',      'ring-info/20',      __('orders.status.in_progress')],
@@ -12,7 +13,7 @@
     ];
 
     [$statusBg, $statusText, $statusRing, $statusLabel] =
-        $statusConfig[$order->status] ?? ['bg-surface-sunken', 'text-text-muted', 'ring-border', __('orders.status.unknown')];
+        $statusConfig[$order->displayStatus()] ?? ['bg-surface-sunken', 'text-text-muted', 'ring-border', __('orders.status.unknown')];
 @endphp
 
 @section('content')
@@ -626,11 +627,13 @@
                             </div>
                         @endif
 
-                        @if($order->status === 'pending_payment' && $order->settlement_method === 'offline')
+                        @if($order->awaitsOfflinePayment())
                             <div class="mt-3 rounded-lg bg-info/10 ring-1 ring-inset ring-info/20 px-3 py-2.5">
-                                <p class="text-xs text-info leading-relaxed">
+                                <p class="text-xs text-text-secondary leading-relaxed">
                                     {{ __('orders.offline_notice') }}
-                                    @if($order->expires_at)
+                                    @if($order->status === 'confirmed')
+                                        {{ __('orders.offline_confirmed') }}
+                                    @elseif($order->expires_at)
                                         {!! __('orders.offline_reservation', ['date' => '<time datetime="'.e($order->expires_at->toIso8601String()).'" class="font-medium tabular-nums">'.e($order->expires_at->format('d.m.Y H:i')).'</time>']) !!}
                                     @endif
                                 </p>

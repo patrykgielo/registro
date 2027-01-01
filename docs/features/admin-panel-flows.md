@@ -74,8 +74,9 @@ flowchart TD
 
     PP -->|P24 webhook| PAID[paid]
     PP -->|Admin: Anuluj| CANCELLED[cancelled]
+    PP -->|"Admin: Potwierdź (pay at pickup)"| CONF[confirmed]
 
-    PAID -->|Admin: Potwierdź| CONF[confirmed]
+    PAID -->|Admin: Potwierdź| CONF
     PAID -->|Admin: Anuluj| CANCELLED
 
     CONF -->|Admin: Oznacz w toku| IP[in_progress]
@@ -132,8 +133,9 @@ Transitions to `in_progress` and `completed` do not fire events and do not notif
 | Action | Visibility condition | Effect |
 |--------|---------------------|--------|
 | EditAction ("Zarządzaj") | Always | Opens edit page |
-| confirm | `status == 'paid'` | State machine → `confirmed` |
-| mark_in_progress | `status == 'confirmed'` | State machine → `in_progress` |
+| confirm | `Order::canBeConfirmed()`: `paid`, or pay at pickup in `pending_payment` before `expires_at` | `OrderService::confirm()` → `confirmed` |
+| record_offline_payment | `Order::canRecordOfflinePayment()` | `OrderService::recordOfflinePayment()` → `paid`; a confirmed order stays `confirmed` |
+| mark_in_progress | `status == 'confirmed'` and no pay-at-pickup payment outstanding | State machine → `in_progress` |
 | complete | `status == 'in_progress'` | State machine → `completed` |
 | collect_deposit | `deposit_status == 'pending'` | Sets `deposit_status = 'collected'`, records timestamp |
 | return_deposit | `deposit_status == 'collected'` | Sets `deposit_status = 'returned'`, records timestamp |
