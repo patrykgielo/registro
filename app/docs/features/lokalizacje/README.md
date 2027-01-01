@@ -170,6 +170,8 @@ found` na drugim `insertOrIgnore` (ten sam bezpieczny tryb awarii co „Realny d
 `services`) zostaje ODWROTNA względem koszyka (`services` → kotwica) — ryzyko istniało już PRZED
 tą poprawką, niepogorszone, nienaprawione w tym kroku (dotyka gorącej ścieżki checkoutu,
 wymagałoby własnego harnessu współbieżności) — patrz `ServiceUnitObserver.php`'s docblock.
+**Od 2027-01-01 (ClickUp 123k99d4uyw)** przeniesienie i usunięcie egzemplarza blokują `services` jako
+pierwsze, jak koszyk; testy: `tests/Concurrency/ServiceUnitMoveRaceTest.php`.
 
 Weryfikacja: `pint --test` 997/997; `php artisan test` (SQLite) 2067 passed/5 skipped/0 failed
 (2051 + 16 nowych testów w domyślnym testsuite, dokładna zgodność —

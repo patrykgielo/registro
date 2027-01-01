@@ -26,7 +26,7 @@ and corrected against current code (`app/StateMachines/OrderStatusStateMachine.p
 | [Customer Journey — Inquiry](customer-journey-inquiry.md) | Asking for a price, asking about a priced product, and the "Zapytaj o sprzęt" block on a page |
 | [Cancellation](customer-journey-cancellation.md) | Customer-initiated and admin-initiated cancellation, for both appointments and orders |
 | [Customer Journey — Choosing a Branch](customer-journey-locations.en.md) | **Partially implemented (phases 0-2).** Branches with address, hours and gallery are live on the website. Branch selection and per-site availability are planned |
-| [Staff Journey — Working at a Branch](staff-journey-locations.en.md) | **Planned (phase 8).** Branch assignment, handover and return, moving equipment between sites |
+| [Staff Journey — Working at a Branch](staff-journey-locations.en.md) | **Planned (phase 8);** changing a unit's branch is available today. Branch assignment, handover and return, moving equipment between sites |
 | [Guest vs Authenticated](guest-vs-authenticated.md) | What a visitor can do before vs after registering — there is no guest checkout |
 | [Purchase Process (funnel view)](purchase-process.md) | End-to-end sales funnel: catalogue → product page → checkout → P24 → confirmation |
 | [Onboarding & Registration](onboarding-registration.md) | Business registration wizard (new tenant), customer registration, roles, trial/subscription |

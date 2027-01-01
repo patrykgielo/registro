@@ -332,6 +332,25 @@ kolejny egzemplarz tej samej pary nigdy nie wyzwala kolejnej rundy (warunek: dok
 `service_units` dla tej pary PO wstawieniu) — inaczej każdy kolejny zapis winduje kotwicę bez
 końca. Surowy `INSERT` (nie Eloquent `create()`), żeby nie retriggerować własnego obserwatora.
 
+**Ten sam przypadek przy PRZENIESIENIU egzemplarza (ClickUp 123k99d4uyw, 2027-01-01).** Oddział
+docelowy może mieć wpisaną ilość i żadnego egzemplarza. `ServiceUnitObserver::updating()` zamienia ją
+wtedy na bezimienne egzemplarze, zanim `updated()` przeliczy kotwicę. Dodany egzemplarz jest jedną
+z wpisanych sztuk (5 zostaje 5), przeniesiony dochodzi z zewnątrz (5 + 1 = 6).
+
+„Wpisaną" ilość poznajemy po tym, że jest liczba, a nie ma egzemplarzy. Ten sam obraz ma przez chwilę
+oddział, z którego właśnie wyszła ostatnia sztuka, a stan nie jest jeszcze przeliczony. Dlatego:
+
+- `ServiceUnit::save()` (przy zmianie oddziału) i `ServiceUnit::delete()` obejmują zapis
+  i przeliczenie jedną transakcją; panel własnej nie otwiera (ADR-016);
+- obserwator **przed** zapisem blokuje wiersz produktu (`services`), a dopiero potem stan. To kolejność
+  koszyka: przeniesienia, usunięcia i zamówienia tego samego produktu czekają na siebie.
+
+Odwrotna kolejność (najpierw stan) daje zakleszczenie, w którym baza przerywa zamówienie klienta;
+odtworzone na MySQL w `tests/Concurrency/ServiceUnitMoveRaceTest.php`. Jedna transakcja = jedno
+przeniesienie, z egzemplarzem wczytanym **przed** nią: przeliczenie używa zwykłego `COUNT`, a pierwszy
+odczyt w transakcji zamraża obraz danych dla wszystkich następnych.
+Testy: `tests/Feature/Organizations/ServiceUnitMoveKeepsTypedStockTest.php`.
+
 **Niezmiennik od tego momentu: gdy para (usługa, oddział) ma choć jeden egzemplarz, pole „Ilość w
 magazynie" i inline-edycja w „Stany magazynowe" przestają być pisarzem tej konkretnej kotwicy** —
 `RouteQuantityFieldToPrimaryLocationStock::eligibleForDirectRouting()` i

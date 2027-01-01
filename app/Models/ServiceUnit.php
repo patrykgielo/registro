@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The egzemplarz (physical unit) of an item_rental Service — Faza 3,
@@ -75,6 +76,29 @@ class ServiceUnit extends Model
                 }
             }
         });
+    }
+
+    /**
+     * Moving a unit and recalculating the stock of both branches is one
+     * transaction. The panel opens none of its own (ADR-016), and a moved unit
+     * whose stock is not recalculated yet makes its old branch look like one
+     * with a typed quantity (ServiceUnitObserver).
+     */
+    public function save(array $options = []): bool
+    {
+        if (! $this->exists || ! $this->isDirty('location_id')) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(fn (): bool => parent::save($options));
+    }
+
+    /**
+     * One transaction with the recalculation, for the reason given in save().
+     */
+    public function delete(): ?bool
+    {
+        return DB::transaction(fn (): ?bool => parent::delete());
     }
 
     /**

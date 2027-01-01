@@ -76,6 +76,18 @@ Krok 2 broni przed najcichszym błędem, jaki ten model dopuszcza: jedyna sztuka
 opłacone zamówienie na przyszły tydzień, admin przenosi ją do Warszawy — i opłacona rezerwacja
 traci pokrycie **bez jednego komunikatu**.
 
+### Dostępne już dziś: zmiana oddziału egzemplarza
+
+1. Otwórz produkt i zakładkę „Egzemplarze".
+2. Przy egzemplarzu kliknij „Edytuj", wybierz nowy oddział i zapisz.
+
+Stany obu oddziałów przeliczają się same. Gdy oddział docelowy ma wpisaną samą liczbę sztuk,
+przeniesiony egzemplarz dolicza się do niej: 5 wpisanych i 2 przeniesione dają 7. Wpisane sztuki
+pojawiają się wtedy na liście egzemplarzy bez numeru, a numer możesz nadać im później. Od tej chwili
+liczbę sztuk w tym oddziale zmieniasz, dodając albo usuwając egzemplarze.
+
+Egzemplarz w serwisie doliczy się do dostępnych, gdy zmienisz mu status na „Dostępny".
+
 ## Serwis pojedynczej sztuki
 
 Ustawienie egzemplarzowi statusu `maintenance` zdejmuje **jedną** sztukę z dostępności oddziału.
