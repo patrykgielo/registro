@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\CancellationReason;
 use App\Models\Order;
 use App\Services\Order\OrderService;
 use App\Support\Settings\SettingsManager;
@@ -58,7 +59,13 @@ class OrderController extends Controller
         abort_unless($order->user_id === auth()->id() && $order->organization_id === $org->id, 403);
         abort_unless($order->status === 'pending_payment', 403);
 
-        $this->orderService->cancel($order, 'Anulowane przez klienta');
+        try {
+            $this->orderService->cancel($order->cancelledBecause(CancellationReason::Customer), 'Anulowane przez klienta');
+        } catch (\LogicException $e) {
+            report($e);
+            // The company confirmed the order, or recorded its payment, after the check above.
+            abort(403);
+        }
 
         return redirect()
             ->route('orders.show', $order)

@@ -388,11 +388,11 @@ P24 will retry the webhook. On subsequent retries the idempotency guard only act
 **Schedule:** every 5 minutes, `withoutOverlapping()`, `onOneServer()`
 **Location:** `routes/console.php:104–110`
 
-`OrderService::cleanupExpired()` fetches all `pending_payment` orders where `expires_at < now()` and transitions each to `cancelled` with reason `'TTL expired'`. `OrderCancelled` event fires → `OrderCancelledNotification` is queued to the customer on the `emails` queue.
+`OrderService::cleanupExpired()` fetches all `pending_payment` orders where `expires_at < now()` and transitions each to `cancelled` (reason code `company_timeout` for pay at pickup, `payment_timeout` online). One failing order does not stop the others. `OrderCancelled` event fires → `OrderCancelledNotification` is queued to the customer and `AdminOrderCancelledNotification` to the company's owner, both on the `emails` queue.
 
 ### Admin cancellation
 
-`OrderService::cancel()` allows manual cancellation from `pending_payment` or `paid` status. Fires `OrderCancelled` event → queued customer notification.
+`OrderService::cancel()` allows manual cancellation from `pending_payment`, `paid` or `confirmed` status. Fires `OrderCancelled` event → queued customer notification.
 
 ---
 

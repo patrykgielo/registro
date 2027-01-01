@@ -352,6 +352,7 @@ All notifications are queued (`ShouldQueue`) on the `emails` queue. They are dis
 | `OrderPaid` event | `RecordAnalyticsOnOrderPaid` listener | — | Analytics recording, not a notification |
 | `OrderConfirmed` event | `OrderConfirmedNotification` | Customer | Fired from state machine `afterTransitionHooks` on `paid → confirmed`, and on `pending_payment → confirmed` (pay at pickup) |
 | `OrderCancelled` event | `OrderCancelledNotification` | Customer | Includes cancellation reason; fired from state machine hooks on any `→ cancelled` transition |
+| `OrderCancelled` event | `AdminOrderCancelledNotification` | Company owner | Only when the customer or the system cancelled |
 
 ---
 

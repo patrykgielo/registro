@@ -232,6 +232,7 @@ All queued (`ShouldQueue`) on the `emails` queue.
 | `OrderPaid` event | `OrderPaidNotification` | Customer + organisation owner (both `ShouldBeUnique`, 5 min window); not the owner when the order is already confirmed |
 | `OrderConfirmed` event | `OrderConfirmedNotification` | Customer |
 | `OrderCancelled` event | `OrderCancelledNotification` | Customer |
+| `OrderCancelled` event (customer or system cancelled) | `AdminOrderCancelledNotification` | Company owner |
 
 ## DEV mode
 

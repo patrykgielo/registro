@@ -58,6 +58,7 @@ enum TemplateKey: string
     case ORDER_HANDED_OVER = 'order-handed-over';
     case ORDER_RETURNED = 'order-returned';
     case ADMIN_NEW_ORDER = 'admin-new-order';
+    case ADMIN_ORDER_CANCELLED = 'admin-order-cancelled';
 
     // ── Rental lifecycle (Email only) ────────────────────────────
     case RENTAL_CANCELLED = 'rental-cancelled';
@@ -107,6 +108,7 @@ enum TemplateKey: string
             self::ORDER_HANDED_OVER => 'Sprzęt wydany klientowi',
             self::ORDER_RETURNED => 'Sprzęt zwrócony',
             self::ADMIN_NEW_ORDER => 'Nowe zamówienie (admin)',
+            self::ADMIN_ORDER_CANCELLED => 'Zamówienie anulowane (admin)',
             self::RENTAL_CANCELLED => 'Wypożyczenie anulowane',
             self::RENTAL_EXTENSION_REQUESTED => 'Wniosek o przedłużenie (admin)',
             self::RENTAL_EXTENSION_APPROVED => 'Przedłużenie zatwierdzone (klient)',

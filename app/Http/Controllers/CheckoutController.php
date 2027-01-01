@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\CancellationReason;
 use App\Events\OrderAcceptedOffline;
 use App\Exceptions\CartTotalChangedException;
 use App\Exceptions\PaymentGatewayNotConfiguredException;
@@ -229,7 +230,7 @@ class CheckoutController extends Controller
                 'user_id' => auth()->id(),
             ]);
 
-            $this->orderService->cancel($order, 'P24 registration failed', notify: false);
+            $this->orderService->cancel($order->cancelledBecause(CancellationReason::PaymentFailed), 'P24 registration failed', notify: false);
             $this->cart->reactivate($cart);
 
             return redirect()->back()->withErrors([
