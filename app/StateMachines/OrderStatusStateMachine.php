@@ -27,9 +27,13 @@ class OrderStatusStateMachine extends StateMachine
     public function transitions(): array
     {
         return [
-            // pending_payment → paid (P24 webhook success)
+            // pending_payment → paid (P24 webhook success, or cash/transfer recorded by staff)
             // pending_payment → cancelled (TTL expired or user cancel)
-            'pending_payment' => ['paid', 'cancelled'],
+            // pending_payment → confirmed (pay at pickup only: the company accepts the order and
+            // the customer pays later). Use OrderService::confirm(), which also checks the hold.
+            'pending_payment' => $this->model?->isOfflineSettlement()
+                ? ['paid', 'confirmed', 'cancelled']
+                : ['paid', 'cancelled'],
 
             // paid → confirmed (admin action)
             // paid → cancelled (admin action)

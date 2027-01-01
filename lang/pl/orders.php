@@ -3,6 +3,7 @@
 return [
     'status' => [
         'pending_payment' => 'Oczekuje na płatność',
+        'awaiting_confirmation' => 'Czeka na potwierdzenie',
         'paid' => 'Opłacone',
         'confirmed' => 'Potwierdzone',
         'in_progress' => 'Sprzęt u klienta',
@@ -72,7 +73,8 @@ return [
     'prices_gross' => 'Ceny brutto',
     'status_label' => 'Status',
     'offline_notice' => 'Płatność przy odbiorze.',
-    'offline_reservation' => 'Rezerwacja jest ważna do :date — po tym czasie zamówienie zostanie automatycznie anulowane.',
+    'offline_reservation' => 'Wypożyczalnia ma czas na potwierdzenie do :date. Bez potwierdzenia zamówienie zostanie automatycznie anulowane.',
+    'offline_confirmed' => 'Wypożyczalnia potwierdziła zamówienie. Jeśli chcesz zrezygnować, skontaktuj się z nią.',
     'deposit' => [
         'pending' => 'Oczekuje',
         'collected' => 'Pobrana',

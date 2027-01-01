@@ -1603,15 +1603,15 @@ class SystemSettings extends Page implements HasForms
 
                         Toggle::make('checkout.settlement_offline_enabled')
                             ->label('Płatność przy odbiorze (gotówka / przelew)')
-                            ->helperText('Klient rezerwuje sprzęt bez płatności online — wpłatę odnotowuje obsługa w panelu przy odbiorze.')
+                            ->helperText('Klient rezerwuje sprzęt bez płatności online — Ty potwierdzasz zamówienie w panelu, a wpłatę odnotowujesz przy odbiorze.')
                             ->live(),
 
                         TextInput::make('checkout.offline_reservation_hold_hours')
-                            ->label('Czas blokady rezerwacji przy odbiorze (godziny)')
+                            ->label('Czas na potwierdzenie zamówienia z płatnością przy odbiorze (godziny)')
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(168)
-                            ->helperText('Ile godzin sprzęt jest zablokowany dla zamówienia z płatnością przy odbiorze, zanim zostanie automatycznie anulowane. Zakres: 1–168 h (7 dni). Puste pole oznacza 48 godzin.')
+                            ->helperText('Ile godzin masz na potwierdzenie zamówienia z płatnością przy odbiorze. Przez ten czas sprzęt jest zablokowany, a bez potwierdzenia zamówienie zostanie automatycznie anulowane. Potwierdzone zamówienie nie wygasa. Zakres: 1–168 h (7 dni). Puste pole oznacza 48 godzin.')
                             ->visible(fn (Get $get): bool => (bool) $get('checkout.settlement_offline_enabled')),
                     ]),
 

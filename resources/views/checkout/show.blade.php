@@ -1454,11 +1454,11 @@
                         <ol class="space-y-2 text-xs text-text-muted" role="list" x-show="settlementMethod === 'offline'" x-cloak>
                             <li class="flex items-start gap-2">
                                 <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-brand/10 text-brand font-semibold flex items-center justify-center text-[10px]" aria-hidden="true">1</span>
-                                <span>{{ __('checkout.next_offline_1', ['hours' => $offlineReservationHoldHours]) }}</span>
+                                <span>{{ __('checkout.next_offline_1') }}</span>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-brand/10 text-brand font-semibold flex items-center justify-center text-[10px]" aria-hidden="true">2</span>
-                                <span>{{ __('checkout.next_offline_2') }}</span>
+                                <span>{{ __('checkout.next_offline_2', ['hours' => $offlineReservationHoldHours]) }}</span>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-brand/10 text-brand font-semibold flex items-center justify-center text-[10px]" aria-hidden="true">3</span>

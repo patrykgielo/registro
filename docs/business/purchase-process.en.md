@@ -174,7 +174,8 @@ stateDiagram-v2
     [*] --> pending_payment : CartService::convertToOrder() [customer]
 
     pending_payment --> paid : Webhook P24 verify() OK [system]
-    pending_payment --> cancelled : Customer cancel / Admin cancel / TTL 20 min expiry [system]
+    pending_payment --> confirmed : Admin confirms (payment at pickup) [admin]
+    pending_payment --> cancelled : Customer cancel / Admin cancel / Deadline passed [system]
 
     paid --> confirmed : Admin confirms in Filament [admin]
     paid --> cancelled : Admin cancels [admin]
@@ -192,7 +193,8 @@ stateDiagram-v2
     refunded --> [*]
 
     note right of pending_payment
-        expires_at = now() + 20 min
+        expires_at = now() + 20 min,
+        at pickup 48 h by default
         Blocks availability only while
         expires_at > now()
     end note
@@ -212,13 +214,22 @@ stateDiagram-v2
     end note
 ```
 
+## Payment at pickup
+
+The customer does not go to the payment gateway. They see at once that the equipment is reserved and until when the rental
+company has to confirm the order (48 hours by default). The same deadline is in the email and on the order page.
+
+- **The company confirms:** the customer gets an email, the order does not expire and the equipment waits for pickup. The customer pays at pickup.
+- **No confirmation in time:** the order is cancelled automatically and the customer gets an email.
+
 ## Notifications triggered
 
 All queued (`ShouldQueue`) on the `emails` queue.
 
 | Trigger | Notification | Recipients |
 |---------|--------------|-----------|
-| `OrderPaid` event | `OrderPaidNotification` | Customer + organisation owner (both `ShouldBeUnique`, 5 min window) |
+| `OrderAcceptedOffline` event (payment at pickup) | `OrderAcceptedOfflineNotification` | Customer + organisation owner; both see the confirmation deadline |
+| `OrderPaid` event | `OrderPaidNotification` | Customer + organisation owner (both `ShouldBeUnique`, 5 min window); not the owner when the order is already confirmed |
 | `OrderConfirmed` event | `OrderConfirmedNotification` | Customer |
 | `OrderCancelled` event | `OrderCancelledNotification` | Customer |
 

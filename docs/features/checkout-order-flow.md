@@ -210,8 +210,8 @@ Implemented in `OrderStatusStateMachine`. States are string literals stored dire
 |--------|------------|-------------|
 | `pending_payment` | `CartService::convertToOrder()` | Created at checkout submit. `expires_at = now() + 20 min`. Default. |
 | `paid` | P24 webhook `verify()` success | `paid_at` stamped. Fires `OrderPaid` event. |
-| `confirmed` | Admin action (Filament) | Fires `OrderConfirmed` event. |
-| `in_progress` | Scheduled job when `start_date` arrives | Automatically triggered from `confirmed`. |
+| `confirmed` | Admin action (Filament), from `paid`, or from `pending_payment` for pay at pickup | Fires `OrderConfirmed` event. Does not mean paid: see `paid_at`. |
+| `in_progress` | Admin action (Filament): handover, `OrderService::handOver()` | From `confirmed`; a pay-at-pickup order needs its payment recorded first. |
 | `completed` | Admin action after equipment return | |
 | `refunded` | Admin/refund request path from `completed` | |
 | `cancelled` | User cancel, admin cancel, or TTL expiry | Terminal. `cancelled_at` stamped. Fires `OrderCancelled`. |
@@ -222,12 +222,13 @@ Terminal states: `cancelled` and `refunded` — no outgoing transitions.
 
 ```
 pending_payment  ──[P24 webhook success]──────────────► paid
+pending_payment  ──[admin confirms, pay at pickup only]─► confirmed
 pending_payment  ──[user cancel / admin / TTL]─────────► cancelled (terminal)
 
 paid             ──[admin confirms in Filament]─────────► confirmed
 paid             ──[admin cancels]──────────────────────► cancelled (terminal)
 
-confirmed        ──[scheduled job, start_date reached]──► in_progress
+confirmed        ──[admin hands the equipment over]────► in_progress
 confirmed        ──[admin cancels]──────────────────────► cancelled (terminal)
 
 in_progress      ──[admin, equipment returned]──────────► completed
@@ -252,12 +253,13 @@ stateDiagram-v2
     [*] --> pending_payment : CartService::convertToOrder() [klient]
 
     pending_payment --> paid : Webhook P24 verify() OK [system]
+    pending_payment --> confirmed : Admin potwierdza, płatność przy odbiorze [admin]
     pending_payment --> cancelled : Klient anuluje / Admin anuluje / TTL 20 min wygasa [system]
 
     paid --> confirmed : Admin zatwierdza w Filament [admin]
     paid --> cancelled : Admin anuluje [admin]
 
-    confirmed --> in_progress : Job systemowy — start_date osiągnięty [system]
+    confirmed --> in_progress : Admin wydaje sprzęt [admin]
     confirmed --> cancelled : Admin anuluje [admin]
 
     in_progress --> completed : Admin po zwrocie sprzętu [admin]
@@ -348,7 +350,7 @@ All notifications are queued (`ShouldQueue`) on the `emails` queue. They are dis
 | `OrderPaid` event | `OrderPaidNotification` | Customer | `ShouldBeUnique` with 5 min uniqueness window |
 | `OrderPaid` event | `OrderPaidNotification` | Organisation owner (admin) | `ShouldBeUnique` with 5 min uniqueness window |
 | `OrderPaid` event | `RecordAnalyticsOnOrderPaid` listener | — | Analytics recording, not a notification |
-| `OrderConfirmed` event | `OrderConfirmedNotification` | Customer | Fired from state machine `afterTransitionHooks` on `paid → confirmed` |
+| `OrderConfirmed` event | `OrderConfirmedNotification` | Customer | Fired from state machine `afterTransitionHooks` on `paid → confirmed`, and on `pending_payment → confirmed` (pay at pickup) |
 | `OrderCancelled` event | `OrderCancelledNotification` | Customer | Includes cancellation reason; fired from state machine hooks on any `→ cancelled` transition |
 
 ---
@@ -361,9 +363,9 @@ Available admin actions by current status:
 
 | Current status | Admin actions |
 |----------------|--------------|
-| `pending_payment` | Cancel order |
+| `pending_payment` | Cancel order; pay at pickup: Confirm order → `confirmed`, Record payment → `paid` |
 | `paid` | Confirm order → `confirmed`; Cancel order → `cancelled` |
-| `confirmed` | (system transitions to `in_progress`); Cancel order → `cancelled` |
+| `confirmed` | Pay at pickup, not yet paid: Record payment (status stays `confirmed`); once paid: Hand over → `in_progress`; Cancel order → `cancelled` |
 | `in_progress` | Mark completed → `completed` |
 | `completed` | Process refund → `refunded` |
 | `cancelled` | No further actions (terminal) |

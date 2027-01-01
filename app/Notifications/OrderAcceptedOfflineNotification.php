@@ -78,9 +78,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                             'customer_name' => $customerName,
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
-                            'payment_note' => $language === 'en'
-                                ? 'Pay at pickup (cash or bank transfer)'
-                                : 'Płatność przy odbiorze (gotówka lub przelew)',
+                            'payment_note' => $this->adminPaymentNote($order, $language),
                             'admin_url' => TenantUrl::admin($order->organization, '/orders'),
                             'app_name' => $settings->appName(),
                         ],
@@ -128,5 +126,19 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
 
             throw $e;
         }
+    }
+
+    /** No full stop at the end: the text version of the message adds one. */
+    private function adminPaymentNote(Order $order, string $language): string
+    {
+        $deadline = $order->expires_at?->format('d.m.Y H:i');
+
+        if ($language === 'en') {
+            return 'Pay at pickup (cash or bank transfer)'
+                .($deadline ? ". Confirm the order by {$deadline}, otherwise it will be cancelled automatically" : '');
+        }
+
+        return 'Płatność przy odbiorze (gotówka lub przelew)'
+            .($deadline ? ". Potwierdź zamówienie do {$deadline}, inaczej zostanie automatycznie anulowane" : '');
     }
 }

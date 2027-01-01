@@ -40,7 +40,8 @@ osiągnięciu stanu końcowego (`completed`, `cancelled`, `refunded`).
 
 | Akcja biznesowa | Dostępna, gdy status zamówienia to | Rezultat | Klient powiadomiony? |
 |---|---|---|---|
-| Potwierdź zamówienie | `paid` | → `confirmed` | Tak — `OrderConfirmedNotification` |
+| Potwierdź zamówienie | `paid` albo `pending_payment` z płatnością przy odbiorze, przed terminem potwierdzenia | → `confirmed` | Tak — `OrderConfirmedNotification` |
+| Odnotuj wpłatę (płatność przy odbiorze) | `pending_payment` (przed terminem potwierdzenia) lub `confirmed`, bez odnotowanej wpłaty | → `paid`, a zamówienie już potwierdzone zostaje w `confirmed` | Tak — `OrderPaidNotification` |
 | Oznacz jako w toku | `confirmed` | → `in_progress` | Nie |
 | Oznacz jako zakończone (przedmiot zwrócony) | `in_progress` | → `completed` | Nie |
 | Anuluj zamówienie | `pending_payment`, `paid` lub `confirmed` | → `cancelled` (wymaga podania powodu) | Tak — `OrderCancelledNotification` |
@@ -52,6 +53,17 @@ wymuszonego offboardingu (np. zamykania konta tenanta) i jest wywoływana
 programowo przez `OrderService::cancel()`, a nie przez standardową akcję
 wiersza. Zobacz [Cancellation](customer-journey-cancellation.md) po pełny
 opis tego, kto może anulować i skąd.
+
+### Zamówienie z płatnością przy odbiorze
+
+1. Po złożeniu zamówienia sprzęt jest zablokowany dla klienta, a firma dostaje e-mail z terminem potwierdzenia
+   (domyślnie 48 godzin; czas ustawia się w Ustawieniach systemu, zakładka Checkout).
+2. Kliknij „Potwierdź”. Zamówienie przestaje wygasać, sprzęt czeka na klienta, a klient dostaje e-mail. Termin jest też na
+   liście zamówień, pod statusem. Bez potwierdzenia zamówienie anuluje się samo, a sprzęt wraca do oferty.
+3. Gdy klient przyjdzie, kliknij „Odnotuj wpłatę”.
+4. Przycisk „Wydano klientowi” pojawia się po odnotowaniu wpłaty.
+
+Jeśli klient zapłacił, zanim zamówienie potwierdzono, odnotuj wpłatę od razu: to także zatrzymuje wygasanie.
 
 ### Jak znaleźć zamówienia na liście
 
@@ -75,9 +87,10 @@ flowchart TD
     START([Public checkout]) --> PP[pending_payment]
 
     PP -->|P24 webhook| PAID[paid]
-    PP -->|Admin: Anuluj| CANCELLED[cancelled]
+    PP -->|Admin: Anuluj / brak potwierdzenia w terminie| CANCELLED[cancelled]
+    PP -->|Admin: Potwierdź\n(płatność przy odbiorze)| CONF[confirmed]
 
-    PAID -->|Admin: Potwierdź| CONF[confirmed]
+    PAID -->|Admin: Potwierdź| CONF
     PAID -->|Admin: Anuluj| CANCELLED
 
     CONF -->|Admin: Oznacz w toku| IP[in_progress]

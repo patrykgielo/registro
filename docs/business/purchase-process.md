@@ -174,7 +174,8 @@ stateDiagram-v2
     [*] --> pending_payment : CartService::convertToOrder() [klient]
 
     pending_payment --> paid : Webhook P24 verify() OK [system]
-    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez admina / wygaśnięcie TTL 20 min [system]
+    pending_payment --> confirmed : Admin potwierdza (płatność przy odbiorze) [admin]
+    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez admina / wygaśnięcie terminu [system]
 
     paid --> confirmed : Admin potwierdza w Filamencie [admin]
     paid --> cancelled : Admin anuluje [admin]
@@ -192,7 +193,8 @@ stateDiagram-v2
     refunded --> [*]
 
     note right of pending_payment
-        expires_at = now() + 20 min
+        expires_at = now() + 20 min,
+        przy odbiorze domyślnie 48 h
         Blokuje dostępność tylko dopóki
         expires_at > now()
     end note
@@ -212,13 +214,22 @@ stateDiagram-v2
     end note
 ```
 
+## Płatność przy odbiorze
+
+Klient nie przechodzi do bramki płatności. Od razu widzi, że sprzęt jest zarezerwowany i do kiedy wypożyczalnia ma
+potwierdzić zamówienie (domyślnie 48 godzin). Ten sam termin jest w e-mailu i na stronie zamówienia.
+
+- **Wypożyczalnia potwierdza:** klient dostaje e-mail, zamówienie nie wygasa, a sprzęt czeka do odbioru. Klient płaci przy odbiorze.
+- **Brak potwierdzenia w terminie:** zamówienie anuluje się samo, a klient dostaje e-mail.
+
 ## Wywoływane powiadomienia
 
 Wszystkie kolejkowane (`ShouldQueue`) na kolejce `emails`.
 
 | Wyzwalacz | Powiadomienie | Odbiorcy |
 |-----------|----------------|----------|
-| zdarzenie `OrderPaid` | `OrderPaidNotification` | Klient + właściciel organizacji (oba `ShouldBeUnique`, okno 5 min) |
+| zdarzenie `OrderAcceptedOffline` (płatność przy odbiorze) | `OrderAcceptedOfflineNotification` | Klient + właściciel organizacji; obaj widzą termin potwierdzenia |
+| zdarzenie `OrderPaid` | `OrderPaidNotification` | Klient + właściciel organizacji (oba `ShouldBeUnique`, okno 5 min); właściciel nie, gdy zamówienie jest już potwierdzone |
 | zdarzenie `OrderConfirmed` | `OrderConfirmedNotification` | Klient |
 | zdarzenie `OrderCancelled` | `OrderCancelledNotification` | Klient |
 

@@ -95,7 +95,14 @@ towards the demand of other lines on the cart page and at checkout; a change of 
 pending_payment → paid → confirmed → in_progress → completed
                 ↓                ↘
             cancelled (terminal)  refunded (terminal)
+
+pending_payment → confirmed   (settlement_method = 'offline' only)
 ```
+
+- **`confirmed` does not mean paid.** The company confirms a pay-at-pickup order before the customer pays
+  (`OrderService::confirm()`), so its `paid_at` is null until staff record the payment. Ask
+  `Order::awaitsOfflinePayment()`, not the status. Recording the payment then keeps the status and sets `paid_at`;
+  `handOver()` refuses an order that still awaits it. See payment-settlement-modes.md → Faza 1b.
 
 - `pending_payment` has `expires_at` TTL — expired orders are cleaned up by scheduled job.
   20 min fixed for `settlement_method = 'online'` (unchanged); tenant-configurable

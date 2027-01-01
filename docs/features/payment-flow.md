@@ -158,6 +158,7 @@ stateDiagram-v2
 
     pending_payment --> pending_payment : webhook failed\n(Payment.status = failed)
     pending_payment --> paid : webhook verified\n(Payment.status = success)
+    pending_payment --> confirmed : admin confirms\n(pay at pickup only)
     pending_payment --> cancelled : TTL expired (every 5 min)\nOR admin cancel
 
     paid --> confirmed : admin confirms
@@ -175,7 +176,7 @@ stateDiagram-v2
 |---|---|
 | `pending_payment` | Default; order created, awaiting P24 webhook |
 | `paid` | Webhook verified successfully |
-| `confirmed` | Admin manually confirmed after reviewing a paid order |
+| `confirmed` | Admin confirmed a paid order, or a pay-at-pickup order that is still unpaid (`paid_at` is null until staff record the payment) |
 | `in_progress` | Scheduled job transitions when `start_date` arrives |
 | `completed` | Admin marks after item returned |
 | `cancelled` | TTL expired OR admin cancel (from `pending_payment` or `paid`) |
