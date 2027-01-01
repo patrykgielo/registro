@@ -165,9 +165,14 @@ prawdy, zamiast ufać każdemu call site z osobna.
 **Gojenie starych wierszy:** `CartService::syncItemLocationsToCart(Cart $cart, ?int $locationId)`
 uruchamiana na początku `addItem()`/`updateQuantity()`/`convertToOrder()` — nadpisuje `location_id`
 każdego `CartItem`, którego wartość nie zgadza się z celem (w tym `NULL` z koszyków sprzed tej
-poprawki). `convertToOrder()` celuje w ROZWIĄZANY, aktywny `$pickupLocation?->id` (nie surowy
-`$cart->location_id`) — koszyk wskazujący właśnie dezaktywowany oddział musi walidować się jak
-zamówienie bez punktu odbioru (globalna pula), nie jak zamknięty oddział z zerowym stanem.
+poprawki). `convertToOrder()` celuje w ROZWIĄZANY, aktywny `$pickupLocation?->id`.
+**Koszyk w wyłączonym oddziale nie staje się zamówieniem** (2027-01-01): nigdy bez oddziału i nigdy
+w innym wybranym za klienta; klient wybiera w koszyku (`CartService::closedBranch()`).
+`convertToOrder()` czyta oddział pod `sharedLock()`, więc wyłączenie i zamówienie się nie mijają
+(`BranchSwitchedOffRaceTest`). Porządek blokad: koszyk → usługi → oddział → wiersze stanu. Oddział
+po usługach, bo każdy zapis pozycji, wypożyczenia i stanu i tak bierze go wtedy blokadą dzieloną
+(klucz obcy), czego nie widać w kodzie. Kto blokuje oddział do zapisu, nie sięga potem po usługi.
+Pusty koszyk bez nowego wyboru ZACHOWUJE wyłączony oddział: `NULL` przestałby prosić o wybór.
 `setLocation()` (zmiana oddziału) stempluje NOWĄ lokalizację na KAŻDYM ocalałym wierszu, nie tylko
 tych ze zmienioną ilością — inaczej stary wiersz zostaje przypięty do poprzedniego oddziału.
 

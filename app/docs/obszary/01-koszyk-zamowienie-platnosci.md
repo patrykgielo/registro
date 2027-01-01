@@ -68,6 +68,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 16 | Statystyka tylko zlicza: `cart.abandoned` raz na przerwę, bez zmiany koszyka | decyzja właściciela 31.12.2026; `MarkCartsAbandonedJob` | `CartActivityTest::test_a_break_is_counted_and_the_customer_keeps_the_cart`, `::test_each_break_is_counted_once` |
 | 17 | Pozycja, której nie można zamówić (brak sztuk, termin już się zaczął, wycofana, bez ceny), zostaje w koszyku z informacją i zamyka drogę do kasy; nic nie znika samo | decyzja właściciela 31.12.2026; `lineProblems()` | `CartStepChecksTest` |
 | 18 | Dane klienta z profilu i z poprzedniego wysłania trafiają do skryptu formularza bez zmian, cokolwiek zawierają | `@js($formState)` w `checkout/show.blade.php`; `frontend-quality.md` | `CheckoutFormStateTest`, `ViewScriptDataTest` |
+| 19 | W wyłączonym oddziale nie powstaje zamówienie: koszyk od razu prosi o wybór innego (także jedynego, który został), a oddział nie zmienia się sam | decyzja właściciela 1.01.2027; `closedBranch()`, `convertToOrder()` pod blokadą oddziału | `SwitchedOffBranchCartTest`, `tests/Concurrency/BranchSwitchedOffRaceTest` (tylko MySQL) |
 
 ## Testy obszaru
 
@@ -128,7 +129,7 @@ bash scripts/test-concurrency.sh
 - **Status `abandoned` jest historyczny:** nic go już nie ustawia. Przerwę w używaniu koszyka zapisuje samo `abandoned_at`, dla statystyki.
 - **Koszyk i zamówienie oceniają pozycje tą samą metodą** (`judgeLines()`): strona koszyka bez blokad, zamówienie pod blokadą. Nowy powód odmowy dopisuje się tam, nie w kontrolerze ani w widoku.
 - **Koszyk nie blokuje sprzętu.** Blokuje dopiero zamówienie: opłacone i dalej, oraz `pending_payment` przed terminem ważności.
-- **Kolejność blokad:** najpierw wiersz koszyka, potem usługi rosnąco po id. Sam odczyt bez blokady pod MySQL potrafi zwrócić stan sprzed cudzego zatwierdzenia.
+- **Kolejność blokad:** najpierw wiersz koszyka, potem usługi rosnąco po id, potem oddział (blokada dzielona; każdy zapis z kluczem obcym do oddziału bierze ją sam, po usłudze). Sam odczyt bez blokady pod MySQL potrafi zwrócić stan sprzed cudzego zatwierdzenia.
 - **`unit_price` to cena dnia albo tygodnia;** rozstrzyga `price_snapshot['unit']`. Tę samą regułę liczy PHP (`calculatePricing()`) i JavaScript na stronie produktu; opis pozycji składa `RentalLinePrice`.
 - **Ilość N w koszyku to N pozycji zamówienia** po jednej sztuce. Podział sumy przez ilość jest dokładny, bo stawki mają dwa miejsca po przecinku, a mnożniki są całkowite; ułamkowa stawka jednostkowa to złamie.
 - **`discount_amount` i `tax_amount` są zapisywane jako 0.** Ceny są brutto.

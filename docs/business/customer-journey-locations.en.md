@@ -98,7 +98,8 @@ In the settings of the "Oddziały" section choose one of the options:
 - **"Wybrane ręcznie"** (picked by hand): only the listed branches appear. Add a new branch to the list yourself. Sections added
   earlier work this way too, until you switch them to "Wszystkie aktywne".
 
-A branch with "Aktywna" (active) unticked leaves the page in both cases and comes back when you tick it again.
+A branch with "Aktywna" (active) unticked leaves the page in both cases and comes back when you tick it again. Customers
+whose cart is to be picked up there choose another branch in the cart. Orders placed earlier stay as they are.
 
 Add photos to all branches or to none: the cards then have equal heights.
 
@@ -112,6 +113,7 @@ Add photos to all branches or to none: the cards then have equal heights.
 | Catalogue | Card shows availability **at the selected branch**, not the sum across all |
 | Product page | Calendar and counter refer to the selected branch, plus "Also available in: Gdansk (2 units)" |
 | Cart | Carries one pickup branch; switching with a non-empty cart is an **explicit prompt**, not an error |
+| Cart, when the company switches its branch off | A message that this branch is not taking orders right now, and a list of the others to choose from. After choosing one, the customer sees what is available there, confirms and goes to checkout |
 | Checkout | Pickup address = branch address; validation rejects a branch outside the company |
 | After purchase | Handover protocol and e-mails carry the branch address |
 

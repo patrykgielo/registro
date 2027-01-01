@@ -75,6 +75,15 @@ Nothing is removed for the customer. The page reads without locks and in a const
 period (`availabilityForServices()`); the binding check is still the one under lock in `convertToOrder()`. When that one
 refuses, the customer goes to the cart, where the line can be removed.
 
+**Branch switched off.** When the company switches off the branch the cart is to be picked up in
+(`CartService::closedBranch()`), the cart page names it and lists the active branches, also when only one is left and the
+site has no branch switcher. The customer chooses one through `location.select`, whose confirmation page shows what is
+available there. Until then `checkout.show` redirects to the cart, nothing can be added and no quantity can grow
+(`PickupLocationRequiredException`); lines are not judged by the closed branch's stock, other reasons stay marked. An
+empty cart is moved without asking (`restampEmptyCart()`) to the selected or only branch; with several left and none
+selected it keeps the closed one and shows the same list. `convertToOrder()` refuses such a cart whatever the number of active branches, and reads
+the branch under a shared lock, so a switch-off and an order never pass each other.
+
 **Current price.** The cart page and the checkout call `CartService::refreshPrices()`, which stores the current rate and
 returns the previous amount per piece. `CartPriceChanges` keeps it in the session until the order is placed, so both pages
 say what the price was.

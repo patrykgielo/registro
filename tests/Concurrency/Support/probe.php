@@ -62,6 +62,9 @@ declare(strict_types=1);
 | falsification (reverting ServiceUnitObserver.php) depends on.
 | 'unit_write' fires right AFTER the UPDATE or DELETE of the unit, before
 | ServiceUnitObserver recalculates the stock.
+| 'location_write' does the same for the UPDATE of a branch ('switchOffBranch',
+| requires --location-id: the company switches a branch off). 'location_read'
+| fires when convertToOrder() has just taken its shared lock on the branch.
 |
 | Safety: this process takes its DB_* purely from real OS environment
 | variables the parent test passes via proc_open(..., env: null) (inherited
@@ -98,13 +101,13 @@ $options = getopt('', [
 $action = (string) ($options['action'] ?? 'convertToOrder');
 $lockWatch = (string) ($options['lock-watch'] ?? 'services');
 
-if (! in_array($action, ['convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit'], true)) {
-    fwrite(STDERR, "probe.php: --action must be 'convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit' or 'deleteUnit', got '{$action}'\n");
+if (! in_array($action, ['convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit', 'switchOffBranch'], true)) {
+    fwrite(STDERR, "probe.php: --action must be 'convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit' or 'switchOffBranch', got '{$action}'\n");
     exit(2);
 }
 
-if (! in_array($lockWatch, ['services', 'carts', 'service_units', 'unit_write'], true)) {
-    fwrite(STDERR, "probe.php: --lock-watch must be 'services', 'carts', 'service_units' or 'unit_write', got '{$lockWatch}'\n");
+if (! in_array($lockWatch, ['services', 'carts', 'service_units', 'unit_write', 'location_write', 'location_read'], true)) {
+    fwrite(STDERR, "probe.php: --lock-watch must be 'services', 'carts', 'service_units', 'unit_write', 'location_write' or 'location_read', got '{$lockWatch}'\n");
     exit(2);
 }
 
@@ -115,6 +118,7 @@ $requiredOptions = match ($action) {
     'createUnit' => [...$requiredOptions, 'organization-id', 'service-id', 'location-id'],
     'moveUnit' => [...$requiredOptions, 'unit-id', 'location-id'],
     'deleteUnit' => [...$requiredOptions, 'unit-id'],
+    'switchOffBranch' => [...$requiredOptions, 'location-id'],
     default => [...$requiredOptions, 'cart-id', 'customer-email'],
 };
 
@@ -177,7 +181,11 @@ $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
 $hookFired = false;
-$watchedTable = '`'.($lockWatch === 'unit_write' ? 'service_units' : $lockWatch).'`';
+$watchedTable = '`'.match ($lockWatch) {
+    'unit_write' => 'service_units',
+    'location_write', 'location_read' => 'locations',
+    default => $lockWatch,
+}.'`';
 $requireForUpdate = in_array($lockWatch, ['services', 'carts'], true);
 
 Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $readyFile, $delayMs, $watchedTable, $requireForUpdate, $lockWatch): void {
@@ -206,8 +214,12 @@ Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $ready
         if (! str_contains($sql, 'for update')) {
             return;
         }
-    } elseif ($lockWatch === 'unit_write') {
+    } elseif (in_array($lockWatch, ['unit_write', 'location_write'], true)) {
         if (! str_starts_with($sql, 'update ') && ! str_starts_with($sql, 'delete ')) {
+            return;
+        }
+    } elseif ($lockWatch === 'location_read') {
+        if (! str_contains($sql, 'lock in share mode') && ! str_contains($sql, 'for share')) {
             return;
         }
     } elseif (! str_contains($sql, 'count(')) {
@@ -272,6 +284,11 @@ try {
         isset($options['ambient-transaction'])
             ? Illuminate\Support\Facades\DB::transaction($write)
             : $write();
+
+        $result['status'] = 'ok';
+    } elseif ($action === 'switchOffBranch') {
+        $location = App\Models\Location::withoutGlobalScope('organization')->findOrFail($locationId);
+        Illuminate\Support\Facades\DB::transaction(fn () => $location->update(['is_active' => false]));
 
         $result['status'] = 'ok';
     } elseif ($action === 'setLocation') {
