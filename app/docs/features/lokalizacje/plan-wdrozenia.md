@@ -623,7 +623,8 @@ nie numerem seryjnym producenta. `model-danych.md` poprawione (Faza 3 krok 1).
 > **Oddziały nieaktywne:** `SubmitCheckoutRequest`'s `Rule::exists` filtruje `is_active = true` —
 > ta sama postawa co `RentalBookingController`/`LocationSelectionController`. Oddział wyłączony
 > między dodaniem do koszyka a checkoutem odrzuca zamówienie (422), nie cicho podstawia inny
-> oddział.
+> oddział. Od 1.01.2027 klient dowiaduje się o tym już w koszyku i tam wybiera inny oddział
+> (`cart-order-system.md`, „Branch switched off").
 >
 > **Zero-regresji (odkrycie, nie założenie):** ŻADNA ścieżka provisioningu nowego tenanta
 > (`registro:tenant-provision`) nie tworzy `Location` automatycznie — tylko jednorazowy backfill
@@ -695,7 +696,8 @@ nie numerem seryjnym producenta. `model-danych.md` poprawione (Faza 3 krok 1).
 >    zamiast tylko pierwszego. Skutek uboczny nazwany wprost w komentarzu: dla tenanta, którego
 >    aktywna liczba spadła do jednego przez dezaktywację INNEGO oddziału niż ten na koszyku,
 >    `selectionRequired()` też spada do fałszu i zamówienie przechodzi z pustym punktem odbioru —
->    spójne z obsługą tenanta 0-/1-lokalizacyjnego, nie luka. Dwa nowe testy w
+>    spójne z obsługą tenanta 0-/1-lokalizacyjnego, nie luka (**nieaktualne od 1.01.2027**: takie
+>    zamówienie jest odrzucane, klient wybiera oddział w koszyku). Dwa nowe testy w
 >    `CartServicePickupLocationTest` (wyścig z dezaktywacją → odrzucenie przy nadal niejednoznacznym
 >    tenancie; spadek do jednej aktywnej → przejście z `pickup_location_id = null`), oba
 >    sfalsyfikowane ręcznie.

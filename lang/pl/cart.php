@@ -32,6 +32,15 @@ return [
         'price_changed' => 'Cena tej pozycji zmieniła się. Poprzednio: :amount.',
         'price_changed_named' => '„:service”: cena zmieniła się z :from na :to.',
     ],
+    'branch_closed' => [
+        'title' => 'Oddział „:name” nie przyjmuje teraz zamówień',
+        'choose' => 'Wybierz oddział, w którym odbierzesz sprzęt. Zanim potwierdzisz zmianę, pokażemy, co jest w nim dostępne.',
+        'choose_empty' => 'Wybierz oddział, w którym odbierzesz sprzęt.',
+        'blocked' => 'Aby przejść do kasy, wybierz oddział odbioru.',
+        'not_added' => 'Sprzęt nie został dodany do koszyka. Najpierw wybierz oddział odbioru.',
+        'not_increased' => 'Ilość się nie zmieniła. Najpierw wybierz oddział odbioru.',
+        'not_ordered' => 'Zamówienie nie zostało złożone. Najpierw wybierz oddział odbioru.',
+    ],
     'location_change' => [
         'title' => 'Zmienić oddział odbioru?',
         'intro_with_current' => 'Masz pozycje w koszyku z odbiorem w oddziale „:current”. Przełączenie na oddział :new zmieni miejsce odbioru całego zamówienia — sprawdziliśmy dostępność Twoich pozycji w nowym oddziale poniżej.',

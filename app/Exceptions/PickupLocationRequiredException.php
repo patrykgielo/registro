@@ -12,19 +12,20 @@ use RuntimeException;
  * `pickup_location_id` validation (the FIRST line of defence, checked
  * against the cart's location_id before this method is even reached).
  *
- * This one only fires on the genuine TOCTOU race the request-level check
- * cannot close — and ONLY for a genuinely ambiguous (2+ active locations)
- * tenant, never a 0-/1-location one (see the call site's own docblock for
- * that distinction). Two independent races land here, not one (code review
- * 2026-09-10):
+ * addItem() and updateQuantity() throw it when the cart's branch is switched
+ * off (CartService::closedBranch()).
+ *
+ * In convertToOrder() it only fires on the genuine TOCTOU race the
+ * request-level check cannot close. Two independent races land there, not
+ * one (code review 2026-09-10):
  *   1. The cart's Location is DELETED in the narrow window between
  *      SubmitCheckoutRequest validating and this method's own locked
  *      re-fetch of $cart — nullOnDelete turns `carts.location_id` itself to
- *      NULL.
+ *      NULL. Refused only when there are 2+ active locations to choose from.
  *   2. The cart's Location is DEACTIVATED in that same window — the FK is
  *      untouched (still points at a real row), but CartService::
  *      convertToOrder()'s own `->active()` filter treats it the same as
- *      "not found".
+ *      "not found", also when a single active location is left.
  * See CartService::convertToOrder()'s own docblock at the call site for the
  * full mechanism of both.
  */

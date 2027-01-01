@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Exceptions\CartItemOwnershipException;
+use App\Exceptions\PickupLocationRequiredException;
 use App\Exceptions\RentalUnavailableException;
 use App\Http\Requests\Cart\AddToCartRequest;
 use App\Models\CartItem;
 use App\Models\Service;
 use App\Services\Cart\CartService;
 use App\Support\Cart\CartPriceChanges;
+use App\Support\LocationContext;
 use App\Support\TenantFeature;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +26,7 @@ class CartController extends Controller
     /**
      * Display the current user's cart.
      */
-    public function show(Request $request): View
+    public function show(Request $request, LocationContext $locations): View
     {
         $org = TenantFeature::currentTenant();
 
@@ -34,10 +36,12 @@ class CartController extends Controller
 
         CartPriceChanges::remember($this->cart->refreshPrices($cart));
         $priceChanges = CartPriceChanges::toShow($cart);
+        $closedBranch = $this->cart->closedBranch($cart);
         $lineProblems = $this->cart->lineProblems($cart);
+        $branchChoices = $closedBranch === null ? collect() : $locations->activeLocations();
         $depositTotal = $this->cart->depositTotal($cart->items);
 
-        return view('cart.show', compact('cart', 'depositTotal', 'lineProblems', 'priceChanges'));
+        return view('cart.show', compact('branchChoices', 'cart', 'closedBranch', 'depositTotal', 'lineProblems', 'priceChanges'));
     }
 
     /**
@@ -70,6 +74,8 @@ class CartController extends Controller
             $redirect = $e->concernsHiddenProduct() ? redirect()->route('cart.show') : redirect()->back();
 
             return $redirect->withErrors($e->messages(), 'availability');
+        } catch (PickupLocationRequiredException) {
+            return redirect()->route('cart.show')->with('info', __('cart.branch_closed.not_added'));
         }
 
         return redirect()->back()->with('success', __('flash.cart.added'));
@@ -120,6 +126,8 @@ class CartController extends Controller
         } catch (RentalUnavailableException $e) {
             // See add() above — same dedicated 'availability' bag, same reasoning.
             return redirect()->back()->withErrors($e->messages(), 'availability');
+        } catch (PickupLocationRequiredException) {
+            return redirect()->route('cart.show')->with('info', __('cart.branch_closed.not_increased'));
         }
 
         return redirect()->route('cart.show');

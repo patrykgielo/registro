@@ -52,7 +52,16 @@ class CheckoutController extends Controller
 
         CartPriceChanges::remember($this->cart->refreshPrices($cart));
 
-        // The cart page names the lines; the customer removes them there before the next step.
+        // The cart page says what is wrong; the customer chooses another branch or corrects the lines there first.
+        if ($this->cart->closedBranch($cart) !== null) {
+            $redirect = redirect()->route('cart.show');
+
+            // Errors here come from a form sent just now: without a word the customer could think the order was placed.
+            return $request->session()->has('errors')
+                ? $redirect->with('info', __('cart.branch_closed.not_ordered'))
+                : $redirect;
+        }
+
         if ($this->cart->lineProblems($cart) !== []) {
             return redirect()->route('cart.show');
         }

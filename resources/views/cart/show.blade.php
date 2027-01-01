@@ -28,6 +28,8 @@
             {{-- ── Cart items list ── --}}
             <div class="lg:col-span-2 space-y-4">
 
+                @includeWhen($closedBranch !== null, 'cart.partials.branch-closed')
+
                 @if($lineProblems !== [])
                     <x-ui.alert variant="warning" :title="__('cart.blocked_title')">{{ __('cart.blocked') }}</x-ui.alert>
                 @endif
@@ -276,7 +278,7 @@
                     @endif
 
                     <div class="mt-6">
-                        @if($lineProblems === [])
+                        @if($closedBranch === null && $lineProblems === [])
                             <x-ui.button
                                 href="{{ route('checkout.show') }}"
                                 size="lg"
@@ -290,7 +292,7 @@
                             <x-ui.button size="lg" class="w-full justify-center opacity-50 pointer-events-none" aria-disabled="true" aria-describedby="checkout-blocked">
                                 {{ __('cart.checkout') }}
                             </x-ui.button>
-                            <p id="checkout-blocked" class="mt-2 text-sm text-text-secondary text-center">{{ __('cart.blocked') }}</p>
+                            <p id="checkout-blocked" class="mt-2 text-sm text-text-secondary text-center">{{ $closedBranch !== null ? __('cart.branch_closed.blocked') : __('cart.blocked') }}</p>
                         @endif
                     </div>
 
@@ -309,6 +311,12 @@
         </div>
 
     @else
+
+        @if($closedBranch !== null)
+            <div class="max-w-2xl mx-auto">
+                @include('cart.partials.branch-closed')
+            </div>
+        @endif
 
         {{-- ── Empty state ── --}}
         <div class="max-w-md mx-auto text-center py-16">

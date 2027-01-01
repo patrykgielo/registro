@@ -97,7 +97,8 @@ W ustawieniach sekcji „Oddziały” wybierz jedną z opcji:
 - **Wybrane ręcznie**: widać tylko oddziały z listy. Nowy oddział dopisz do niej samodzielnie. Tak działają też sekcje dodane
   wcześniej, dopóki nie przełączysz ich na „Wszystkie aktywne”.
 
-Oddział z odznaczonym polem „Aktywna” znika ze strony w obu przypadkach i wraca po ponownym zaznaczeniu.
+Oddział z odznaczonym polem „Aktywna” znika ze strony w obu przypadkach i wraca po ponownym zaznaczeniu. Klienci, którzy mają
+koszyk z odbiorem w tym oddziale, wybierają inny w koszyku. Złożone wcześniej zamówienia zostają bez zmian.
 
 Dodaj zdjęcia wszystkim oddziałom albo żadnemu: karty mają wtedy równą wysokość.
 
@@ -111,6 +112,7 @@ Dodaj zdjęcia wszystkim oddziałom albo żadnemu: karty mają wtedy równą wys
 | Katalog | Kafelek pokazuje dostępność **w wybranym oddziale**, nie sumę ze wszystkich |
 | Strona sprzętu | Kalendarz i licznik dotyczą wybranego oddziału. Dodatkowo: „Dostępne też w: Gdańsk (2 szt.)" |
 | Koszyk | Niesie jeden oddział odbioru; zmiana oddziału z niepustym koszykiem to **jawne pytanie**, nie błąd |
+| Koszyk, gdy firma wyłączy jego oddział | Informację, że ten oddział nie przyjmuje teraz zamówień, i listę pozostałych do wyboru. Po wybraniu widzi, co jest tam dostępne, potwierdza i przechodzi do kasy |
 | Checkout | Adres odbioru = adres oddziału; walidacja odrzuca oddział spoza firmy |
 | Po zakupie | Protokół wydania i e-maile zawierają adres oddziału |
 

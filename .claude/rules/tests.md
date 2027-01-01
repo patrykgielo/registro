@@ -475,7 +475,7 @@ something to work with; the blocker class this layer targets is entirely an edit
 `kontrakt-dostepnosci.md` Zasada 6 ("dowód, nie deklaracja"): every other oversell test in this repo
 (`tests/Unit`, `tests/Feature`) is sequential and runs on SQLite — it would still pass with the lock
 discipline in `CartService::convertToOrder()` completely removed, because SQLite has no InnoDB-style
-row locking to defeat. The test files in `tests/Concurrency/` (cart checkout, location change, first unit, unit move) are the
+row locking to defeat. The test files in `tests/Concurrency/` (cart checkout, location change, branch switched off, first unit, unit move) are the
 only tests in the repo that
 actually prove the locks do something, using two real OS processes (two real InnoDB sessions) against
 a throwaway `mysql:8.0` container — never `registro-mysql`, the dev database.
@@ -516,6 +516,10 @@ diff` on `app/` clean afterward):**
 | unmodified (both `Service::lockForUpdate()` **and** `forUpdate: true`) | no oversell — exactly one order created, confirmed twice |
 | `forUpdate: true` → `forUpdate: false`, lock kept | **oversell** — both checkouts succeeded, two orders for one unit |
 | `Service::lockForUpdate()` → plain `findOrFail()`, `forUpdate: true` kept | no oversell — one order created, confirmed twice (deterministic, not luck) |
+
+**Since 2027-01-01** `convertToOrder()` locks all products of the cart first, before the branch. To repeat the
+third row, remove that query AND the one in `judgeLines()`; removing one leaves the products locked. Putting the
+products after the branch again gives `1213 Deadlock found` in `BranchSwitchedOffRaceTest` (measured twice).
 
 **Verdict — narrower than the docblock's "both required" framing:** for this exact scenario,
 `forUpdate: true` (the locking read on `rentals`/`order_items`) is the layer that actually closes

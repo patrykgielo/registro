@@ -32,6 +32,15 @@ return [
         'price_changed' => 'The price of this item has changed. Previously: :amount.',
         'price_changed_named' => '“:service”: the price has changed from :from to :to.',
     ],
+    'branch_closed' => [
+        'title' => 'The “:name” branch is not taking orders right now',
+        'choose' => 'Choose the branch where you will pick up the equipment. Before you confirm the change, we will show you what is available there.',
+        'choose_empty' => 'Choose the branch where you will pick up the equipment.',
+        'blocked' => 'To go to checkout, choose a pickup branch.',
+        'not_added' => 'The equipment was not added to your cart. Choose a pickup branch first.',
+        'not_increased' => 'The quantity has not changed. Choose a pickup branch first.',
+        'not_ordered' => 'The order was not placed. Choose a pickup branch first.',
+    ],
     'location_change' => [
         'title' => 'Change the pickup branch?',
         'intro_with_current' => 'You have items in your cart for pickup at the “:current” branch. Switching to the :new branch will change the pickup location of the whole order — we have checked the availability of your items at the new branch below.',

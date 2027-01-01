@@ -333,19 +333,13 @@ class CartServicePickupLocationTest extends TestCase
     }
 
     /**
-     * Code review 2026-09-10 — the named, correct side effect: deactivating
-     * a DIFFERENT location than the one this cart points to can drop the
-     * tenant's active count to exactly ONE without ever touching this
-     * cart's own (now inactive) location. The order must still succeed,
-     * with a null pickup point — identical to a genuine 0-/1-location
-     * tenant, not a rejection. Not the same test as the one above: there,
-     * 2 OTHER active locations remain (ambiguous); here, 0 remain besides
-     * the one just deactivated.
+     * Owner's decision 2027-01-01 (ClickUp 123k99d4wqp), replacing the earlier rule that the order went through
+     * without a pickup branch: the customer chooses the remaining branch, also when it is the only one.
      */
-    public function test_convert_to_order_succeeds_with_null_pickup_when_deactivation_drops_active_count_to_one(): void
+    public function test_convert_to_order_throws_when_deactivation_leaves_a_single_other_branch(): void
     {
         $location = Location::factory()->for($this->org, 'organization')->create(['is_active' => true]);
-        $other = Location::factory()->for($this->org, 'organization')->create(['is_active' => true]);
+        Location::factory()->for($this->org, 'organization')->create(['is_active' => true]);
         $service = Service::factory()->itemRental()->create([
             'organization_id' => $this->org->id,
             'quantity_total' => 5,
@@ -357,13 +351,14 @@ class CartServicePickupLocationTest extends TestCase
         $this->cartWithItem($cart, $service);
         $this->assertSame($location->id, $cart->fresh()->location_id);
 
-        // $other stays active — org drops to exactly 1 active location, not 0.
         DB::table('locations')->where('id', $location->id)->update(['is_active' => false]);
 
-        $order = $this->cartService->convertToOrder($cart->fresh(), $this->validCheckoutData());
-
-        $this->assertNull($order->pickup_location_id);
-        $this->assertNull($order->pickup_location_name);
+        try {
+            $this->cartService->convertToOrder($cart->fresh(), $this->validCheckoutData());
+            $this->fail('The order went through without a pickup branch.');
+        } catch (PickupLocationRequiredException) {
+            $this->assertDatabaseCount('orders', 0);
+        }
     }
 
     // -------------------------------------------------------------------------

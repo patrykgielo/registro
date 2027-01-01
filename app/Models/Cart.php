@@ -75,9 +75,7 @@ class Cart extends Model
      * whole cart, distinct from `CartItem::location()`'s AVAILABILITY
      * dimension per line (Faza 4 krok 4.8) — see this column's own
      * migration docblock for how the two relate. Stamped by
-     * CartService::getOrCreateCart() only at cart-creation time; changing
-     * it later is Faza 6 krok 6.2's `CartService::setLocation()`, not yet
-     * built.
+     * CartService::getOrCreateCart(); changed by CartService::setLocation().
      *
      * @return BelongsTo<Location, $this>
      */

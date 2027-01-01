@@ -57,17 +57,17 @@ class CartService
      * both reach the INSERT, the loser's QueryException is caught and it
      * re-fetches the row the winner just created.
      *
-     * `location_id` (Faza 6 krok 6.1) is stamped ONLY on a brand-new INSERT,
+     * `location_id` (Faza 6 krok 6.1) is stamped on a brand-new INSERT,
      * from LocationContext::selectedId() — the ambient session selection at
-     * the moment this cart is first created. Deliberately NOT re-stamped on
-     * the `$existing` branch above: an existing cart already has whatever
+     * the moment this cart is first created. A cart WITH items is deliberately
+     * not re-stamped: it already has whatever
      * location it was created with (or backfilled to, for carts predating
      * this column — see 2026_09_10_090001's own migration), and silently
      * overwriting that here — behind the customer's back, mid-session, with
      * no revalidation of the cart's own items against the new location's
      * stock — is precisely the job Faza 6 krok 6.2's
-     * `CartService::setLocation()` is built for. This is a one-time stamp
-     * at creation, not a live sync.
+     * `CartService::setLocation()` is built for. An EMPTY cart has nothing to
+     * revalidate, so restampEmptyCart() may move it.
      *
      * `$recordActivity: true` is for a request in which the customer USES the cart (adds, changes or removes a
      * line, opens or submits the checkout). It restarts the 7 days for which the cart waits (`carts:delete-expired`)
@@ -86,6 +86,10 @@ class CartService
                 ->first();
 
             if ($existing !== null) {
+                if ($existing->items->isEmpty()) {
+                    $this->restampEmptyCart($existing);
+                }
+
                 if ($recordActivity) {
                     $existing->touch();
                 }
@@ -163,6 +167,7 @@ class CartService
      *
      * @throws RentalUnavailableException when the product cannot be ordered online
      *                                    (Service::isOrderableOnline()) or requested quantity exceeds available stock
+     * @throws PickupLocationRequiredException when the cart's branch is switched off: the customer chooses another first
      */
     public function addItem(Cart $cart, Service $service, Carbon $start, Carbon $end, int $quantity, ?int $locationId = null): CartItem
     {
@@ -176,6 +181,10 @@ class CartService
             // `Cart::where('id', $cart->id)->lockForUpdate()->firstOrFail()`,
             // now shared by all four cart write paths).
             $cart = Cart::where('id', $cart->id)->lockForUpdate()->firstOrFail();
+
+            if ($this->closedBranch($cart) !== null) {
+                throw PickupLocationRequiredException::make();
+            }
 
             $locationId = $cart->location_id ?? $locationId;
 
@@ -272,8 +281,7 @@ class CartService
      * Takes the target location as an explicit parameter rather than always
      * reading `$cart->location_id` itself — convertToOrder() must sync
      * against its own RESOLVED, active-filtered `$pickupLocation`, not the
-     * cart's raw column value (which can still point at a location that was
-     * deactivated moments ago; see that method's own call site for why).
+     * cart's raw column value.
      * addItem()/updateQuantity() pass `$cart->location_id` straight through,
      * since neither has (or needs) a separate resolution step.
      *
@@ -327,12 +335,9 @@ class CartService
      * @throws CartTotalChangedException when `shown_total` is given and the cart costs something else at today's rates
      * @throws RentalUnavailableException when any item no longer has enough stock, its product can no longer
      *                                    be ordered online, or its stored total is not above zero
-     * @throws PickupLocationRequiredException when the cart's location_id does not
-     *                                         resolve to a Location still belonging
-     *                                         to this cart's own organization (see
-     *                                         the resolution below for when this
-     *                                         can happen despite SubmitCheckoutRequest's
-     *                                         own upstream validation)
+     * @throws PickupLocationRequiredException when the cart's branch no longer takes orders, or the cart has none
+     *                                         and there are several to choose from (see the resolution below for
+     *                                         when this can happen despite SubmitCheckoutRequest's own validation)
      */
     public function convertToOrder(Cart $cart, array $checkoutData): Order
     {
@@ -350,6 +355,12 @@ class CartService
             if ($cart->status !== 'active') {
                 throw CartNotActiveException::make();
             }
+
+            // Products before the branch, in the order every other writer takes them: a line, a rental and a stock
+            // row are written with the product locked, and their foreign key then takes a shared lock on the branch.
+            // The other way round, an admin saving the branch at that moment closes a circle and the database
+            // cancels one of the three (BranchSwitchedOffRaceTest).
+            Service::whereIn('id', $cart->items()->pluck('service_id')->unique())->orderBy('id')->lockForUpdate()->get(['id']);
 
             // Faza 6 krok 6.3/6.4 — resolved from the JUST-LOCKED, freshly re-fetched
             // $cart above (not from LocationContext directly, and not from the
@@ -373,10 +384,14 @@ class CartService
             //      closes THIS race — without it, an order could be created
             //      with pickup_location_id pointing at a branch that is no
             //      longer selling anything.
-            $pickupLocation = $this->activePickupLocation($cart);
+            // Shared lock: the branch cannot be switched off between this read and the end of the transaction, and
+            // two checkouts in one branch do not wait for each other.
+            $pickupLocation = $this->activePickupLocation($cart, lock: true);
 
-            // Only genuinely ambiguous (2+ active locations, still nothing
-            // resolved) blocks the order. Code review (2026-09-10): this check
+            // Refused in two cases. The cart HAS a branch that no longer takes orders: the customer chooses another
+            // one in the cart, also when a single branch is left; such a cart never becomes an order in a branch
+            // picked for the customer or in none (owner's decision 2027-01-01). Or the cart has NO branch and there
+            // are 2+ to choose from. Code review (2026-09-10): the second check
             // is `$pickupLocation === null && selectionRequired()`, NOT a call
             // to `LocationContext::mustPrompt()` itself — the two are only
             // FUNCTIONALLY equivalent here, not the same implementation:
@@ -388,39 +403,19 @@ class CartService
             // sources `pickup_location_id` from this exact cart, and
             // CartService::getOrCreateCart() sources `carts.location_id` from
             // `LocationContext::selectedId()` at creation — but a future change
-            // to either resolution path could make them diverge silently. A 0-
-            // or 1-location tenant simply creates the order with
+            // to either resolution path could make them diverge silently. A cart
+            // without a branch of a 0- or 1-location tenant creates the order with
             // `pickup_location_id = null` below — the feature stays invisible
             // to a tenant that has not adopted it.
-            //
-            // Correct, worth naming (code review 2026-09-10): the SAME branch
-            // also covers a tenant whose active count just dropped to exactly
-            // one by deactivating a DIFFERENT location than the one this cart
-            // points to (LocationObserver::updating() only blocks dropping to
-            // ZERO, never to one — see that method's own docblock). If that
-            // drop makes selectionRequired() false, this guard does NOT throw
-            // even though $pickupLocation is null (filtered out by ->active()
-            // above) — the order proceeds with pickup_location_id = null,
-            // identical to how a genuine 0-/1-location tenant is handled. Not
-            // a gap: a tenant effectively down to one active location has
-            // nothing ambiguous left to resolve.
             // The list was cached earlier in the request; a branch may have been switched off since.
             $this->locationContext->refresh();
 
-            if ($pickupLocation === null && $this->locationContext->selectionRequired()) {
+            if ($pickupLocation === null && ($cart->location_id !== null || $this->locationContext->selectionRequired())) {
                 throw PickupLocationRequiredException::make();
             }
 
             // Faza 6 krok 6.2 fix — see syncItemLocationsToCart() docblock.
-            // Deliberately targets the RESOLVED, active-filtered
-            // `$pickupLocation` computed above, not the cart's raw
-            // `location_id` column: a cart still pointing at a location that
-            // was JUST deactivated (the "drops to exactly one" branch
-            // above) must validate its items against the SAME pool the
-            // order itself falls back to (global, `pickup_location_id =
-            // null`) — not against a now-closed branch's stock, which this
-            // method already treats as "nothing to resolve" one guard
-            // earlier. Must run before $items is queried below: a cart item
+            // Must run before $items is queried below: a cart item
             // added before this fix existed (or before a later
             // setLocation() branch switch) can still carry a stale/NULL
             // location_id, and this method's own per-item validation below
@@ -625,11 +620,16 @@ class CartService
         }
 
         // Same order as convertToOrder(), so that both blame the same line when two compete for one piece.
-        return $this->judgeLines(
+        $problems = $this->judgeLines(
             $cart->items->sortBy([['service_id', 'asc'], ['id', 'asc']]),
             $this->activePickupLocation($cart)?->id,
             forUpdate: false,
         );
+
+        // Stock of a switched-off branch says nothing: it is judged again in the branch the customer chooses.
+        return $this->closedBranch($cart) === null
+            ? $problems
+            : array_filter($problems, fn (CartLineProblem $problem): bool => $problem->reason !== CartLineProblemReason::Unavailable);
     }
 
     /**
@@ -741,13 +741,43 @@ class CartService
         return $available;
     }
 
+    /**
+     * The branch the cart is to be picked up in, when the company has switched it off; null otherwise. Until the
+     * customer chooses another one (`location.select`), nothing can be added and the checkout stays closed.
+     */
+    public function closedBranch(Cart $cart): ?Location
+    {
+        $branch = $cart->location;
+
+        return $branch !== null && ! $branch->is_active ? $branch : null;
+    }
+
+    /**
+     * Gives an empty cart the branch the customer has selected (or the only one there is) when its own was switched
+     * off or it has none. With several branches and no selection the switched-off one STAYS: without it the cart
+     * would no longer ask for a choice, and could end up as an order without a pickup branch.
+     */
+    private function restampEmptyCart(Cart $cart): void
+    {
+        $selectedId = $this->locationContext->selectedId();
+
+        if ($selectedId === null || ($cart->location_id !== null && $this->closedBranch($cart) === null)) {
+            return;
+        }
+
+        // Not a use of the cart, so `updated_at` stays.
+        Cart::withoutTimestamps(fn () => $cart->update(['location_id' => $selectedId]));
+        $cart->unsetRelation('location');
+    }
+
     /** The cart's own branch, or null when it has none or the branch no longer sells. */
-    private function activePickupLocation(Cart $cart): ?Location
+    private function activePickupLocation(Cart $cart, bool $lock = false): ?Location
     {
         return $cart->location_id !== null
             ? Location::withoutGlobalScope('organization')
                 ->where('organization_id', $cart->organization_id)
                 ->active()
+                ->when($lock, fn ($query) => $query->sharedLock())
                 ->find($cart->location_id)
             : null;
     }
@@ -958,6 +988,7 @@ class CartService
      * @throws CartItemOwnershipException when item does not belong to the cart
      * @throws RentalUnavailableException when the product cannot be ordered online or a quantity that is not lower
      *                                    exceeds available stock
+     * @throws PickupLocationRequiredException when the quantity would grow and the cart's branch is switched off
      */
     public function updateQuantity(Cart $cart, CartItem $item, int $quantity): CartItem
     {
@@ -982,6 +1013,10 @@ class CartService
             // not touch $item's own attributes).
             $this->syncItemLocationsToCart($cart, $cart->location_id);
             $item->refresh();
+
+            if ($quantity > $item->quantity && $this->closedBranch($cart) !== null) {
+                throw PickupLocationRequiredException::make();
+            }
 
             $service = Service::lockForUpdate()->findOrFail($item->service_id);
 
