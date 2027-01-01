@@ -6,6 +6,7 @@ namespace App\Filament\Resources\ServiceResource\RelationManagers;
 
 use App\Actions\Inventory\SyncServiceLocationStock;
 use App\Enums\ServiceType;
+use App\Filament\Support\RefusesClosedBranch;
 use App\Models\Service;
 use App\Models\ServiceLocationStock;
 use App\Models\ServiceUnit;
@@ -14,6 +15,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  */
 class LocationStocksRelationManager extends RelationManager
 {
+    use RefusesClosedBranch;
+
     protected static string $relationship = 'locationStocks';
 
     protected static ?string $title = 'Stany magazynowe';
@@ -61,6 +65,10 @@ class LocationStocksRelationManager extends RelationManager
         SyncServiceLocationStock::forService($service);
 
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereHas(
+                'location',
+                fn (Builder $location): Builder => $location->whereNull('closed_at'),
+            ))
             ->columns([
                 Tables\Columns\TextColumn::make('location.name')
                     ->label('Oddział'),

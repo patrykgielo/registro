@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Locations\Tables;
 
+use App\Filament\Resources\Locations\Actions\ReopenBranchAction;
 use App\Filament\Resources\Locations\LocationResource;
 use App\Models\Location;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
@@ -17,7 +15,7 @@ use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Builder;
 
 class LocationsTable
 {
@@ -35,7 +33,10 @@ class LocationsTable
                     ->label('Nazwa')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->description(fn (Location $record): ?string => $record->closed_at === null
+                        ? null
+                        : 'Zamknięty '.$record->closed_at->translatedFormat('j F Y')),
 
                 TextColumn::make('city')
                     ->label('Miasto')
@@ -78,6 +79,17 @@ class LocationsTable
                     ->placeholder('Wszystkie')
                     ->trueLabel('Tylko aktywne')
                     ->falseLabel('Tylko nieaktywne'),
+
+                TernaryFilter::make('closed')
+                    ->label('Zamknięte')
+                    ->placeholder('Ukryte')
+                    ->trueLabel('Tylko zamknięte')
+                    ->falseLabel('Razem z otwartymi')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNotNull('closed_at'),
+                        false: fn (Builder $query): Builder => $query,
+                        blank: fn (Builder $query): Builder => $query->whereNull('closed_at'),
+                    ),
             ])
             ->recordActions([
                 Action::make('promoteToPrimary')
@@ -85,7 +97,7 @@ class LocationsTable
                     ->icon('heroicon-o-star')
                     ->color('warning')
                     ->requiresConfirmation()
-                    ->visible(fn (Location $record): bool => (int) $record->primary_slot !== 1)
+                    ->visible(fn (Location $record): bool => (int) $record->primary_slot !== 1 && ! $record->isClosed())
                     ->action(function (Location $record): void {
                         Location::promoteToPrimary($record);
 
@@ -97,26 +109,14 @@ class LocationsTable
 
                 EditAction::make(),
 
-                DeleteAction::make()
-                    ->before(fn (Location $record, DeleteAction $action) => LocationResource::guardDeletion($record, $action)),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make()
-                        // Same LocationResource::guardDeletion() the row DeleteAction
-                        // uses, called once per selected record instead of
-                        // re-implementing the "last location" / "primary" checks here.
-                        // Deleting the whole org's location set always includes its
-                        // primary row (exactly one always exists — see
-                        // tryb-jednooddzialowy.md), so the primary check alone already
-                        // blocks a "delete everything" selection; no separate
-                        // count-vs-total check is needed.
-                        ->before(function (Collection $records, DeleteBulkAction $action): void {
-                            foreach ($records as $record) {
-                                LocationResource::guardDeletion($record, $action);
-                            }
-                        }),
-                ]),
+                Action::make('closeBranch')
+                    ->label('Zamknij oddział')
+                    ->icon('heroicon-o-lock-closed')
+                    ->color('danger')
+                    ->url(fn (Location $record): string => LocationResource::getUrl('close', ['record' => $record]))
+                    ->visible(fn (Location $record): bool => ! $record->isClosed()),
+
+                ReopenBranchAction::make(),
             ]);
     }
 }

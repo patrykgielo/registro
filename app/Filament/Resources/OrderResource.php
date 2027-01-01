@@ -376,7 +376,8 @@ class OrderResource extends BaseResource
             ])
             ->defaultSort('created_at', 'desc')
             ->filters([
-                $branches->filter('pickup_location_id'),
+                // The same rule the branch's closing page counts by.
+                $branches->filter('pickup_location_id', fn (Builder $query, int $branchId): Builder => $query->atBranch($branchId)),
 
                 Tables\Filters\SelectFilter::make('status')
                     ->label('Status')

@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Actions\Inventory\ClosedBranchGuard;
 use App\Enums\RentalStatus;
 use App\Events\RentalCancelled;
 use App\Traits\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 
 class Rental extends Model
 {
@@ -81,6 +83,39 @@ class Rental extends Model
                 event(new RentalCancelled($rental, $rental->cancellation_reason ?? ''));
             }
         });
+    }
+
+    /** A rental entering a branch needs the branch to be open. */
+    public function save(array $options = [])
+    {
+        if (! $this->entersBranch()) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(function () use ($options) {
+            ClosedBranchGuard::lockOpenBranch($this->service_id, $this->location_id);
+
+            return parent::save($options);
+        });
+    }
+
+    /**
+     * New, moved to another branch, or a finished or cancelled one brought back to life. Editing
+     * the rest of an old rental of a closed branch stays possible.
+     */
+    private function entersBranch(): bool
+    {
+        if ($this->location_id === null) {
+            return false;
+        }
+
+        if (! $this->exists || $this->isDirty('location_id')) {
+            return true;
+        }
+
+        return $this->isDirty('status')
+            && $this->status->blocksAvailability()
+            && ! $this->getOriginal('status')?->blocksAvailability();
     }
 
     public function service(): BelongsTo

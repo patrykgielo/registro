@@ -1043,3 +1043,71 @@
         transition: none;
     }
 }
+
+/* ------------------------------------------------------------------
+ * "Zamknij oddział" (views/filament/resources/locations/close-location.blade.php).
+ * Rows wrap on a phone; every button and list is at least 44 px high.
+ * ------------------------------------------------------------------ */
+.close-branch {
+    --cb-line: var(--gray-200);
+    --cb-muted: var(--gray-600);
+    --cb-done: var(--success-700);
+    display: grid;
+    gap: 1.5rem;
+}
+
+.dark .close-branch {
+    --cb-line: color-mix(in oklab, #fff 12%, transparent);
+    --cb-muted: var(--gray-400);
+    --cb-done: var(--success-300);
+}
+
+.close-branch-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+}
+
+.close-branch-row + .close-branch-row {
+    border-top: 1px solid var(--cb-line);
+}
+
+.close-branch-name {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.close-branch-name small {
+    display: block;
+    color: var(--cb-muted);
+}
+
+.close-branch-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+}
+
+.close-branch-outcome {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+    color: var(--cb-done);
+}
+
+.close-branch-note {
+    font-size: 0.875rem;
+    color: var(--cb-muted);
+}
+
+.close-branch .close-branch-row .fi-btn,
+.close-branch .close-branch-controls .fi-btn,
+.close-branch .close-branch-controls .fi-select-input {
+    min-height: 2.75rem;
+}

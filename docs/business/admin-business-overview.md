@@ -71,13 +71,13 @@ Nad listą zamówień kliknij ikonę filtrów, wybierz wartości i zatwierdź.
 
 | Filtr | Co pokazuje |
 |---|---|
-| Oddział | zamówienia z odbiorem w wybranym oddziale, także wyłączonym |
+| Oddział | zamówienia z odbiorem albo pozycją w wybranym oddziale, także wyłączonym |
 | Status | zamówienia w jednym albo kilku zaznaczonych statusach, np. „Opłacone” i „Sprzęt u klienta” |
 | Od, Do | zamówienia złożone w podanym okresie |
 | Status kaucji | zamówienia z wybranym stanem kaucji |
 
-Filtr i kolumna „Oddział” pojawiają się, gdy firma ma co najmniej dwa oddziały. Kolumna dodaje do nazwy „(wyłączony)”
-albo „(usunięty)”, a przy zamówieniu bez oddziału pokazuje kreskę. Tak samo opisany „Oddział odbioru” jest na górze strony
+Filtr i kolumna „Oddział” pojawiają się, gdy firma ma co najmniej dwa oddziały. Kolumna dodaje do nazwy „(zamknięty)”,
+„(wyłączony)” albo „(usunięty)”, a przy zamówieniu bez oddziału pokazuje kreskę. Tak samo opisany „Oddział odbioru” jest na górze strony
 zamówienia; przy jednym oddziale widać go tylko wtedy, gdy oddział tego zamówienia usunięto. Ustawione filtry są w adresie strony, więc taki widok można zapisać w zakładkach.
 
 ### Poprawiony diagram stanów zamówienia (widok biznesowy)
@@ -212,8 +212,30 @@ Oddział **nie ma własnej podstrony** — istnieje wyłącznie jako karta w sia
 
 **2. Żeby ukryć oddział, odznacz „Aktywna”.** Znika ze strony i z wyboru oddziału, a jego dane zostają w panelu.
 
-**3. Pierwszy oddział zostaje główny automatycznie** i nie da się usunąć ostatniego — system
-pilnuje, żeby firma zawsze miała co najmniej jedną siedzibę.
+**3. Pierwszy oddział zostaje główny automatycznie**, a ostatniego aktywnego nie zamkniesz — firma zawsze ma
+co najmniej jedną siedzibę.
+
+### Jak zamknąć oddział
+
+Oddział, w którym firma przestaje pracować, zamykasz. Jego nazwa zostaje przy dawnych zamówieniach
+i wypożyczeniach, a sprzęt przenosisz do innych oddziałów albo wycofujesz.
+
+1. W **Ustawienia → Lokalizacje** kliknij **Zamknij oddział** w wierszu oddziału. Ten sam przycisk jest
+   na samym dole strony edycji oddziału.
+2. Kliknij **Wstrzymaj nowe zamówienia**. Klienci nie mogą już wybrać tego oddziału, a przyjęte zamówienia
+   działają dalej. Dla oddziału głównego najpierw wskaż inny główny („Ustaw jako główną” na liście).
+3. Dokończ niezakończone zamówienia i wypożyczenia. Strona pokazuje, ile ich jest, i otwiera gotowe listy.
+4. Przy każdym produkcie wybierz oddział, do którego ma trafić, albo **Wycofaj z firmy**, i kliknij
+   **Zatwierdź**. Cały sprzęt w jedno miejsce przenosi przycisk **Przenieś wszystko** (po potwierdzeniu). Przeniesienie działa
+   od razu. Egzemplarze w serwisie i w transporcie zachowują swój status i numery. Sprzęt wycofany znika ze
+   stanu, a egzemplarze zostają w historii.
+5. Kliknij **Zamknij oddział** i potwierdź. Wrócisz na listę lokalizacji.
+
+Zamknięty oddział znika ze strony, z wyboru oddziału w sprzęcie i wypożyczeniach oraz z listy lokalizacji
+(pokazuje go filtr „Zamknięte”). Przy starych zamówieniach i wypożyczeniach ma dopisek „(zamknięty)”.
+
+Zamknięcie cofasz przyciskiem **Otwórz ponownie**. Oddział wraca wyłączony i pusty: włącz go w edycji
+(„Aktywna”) i przenieś sprzęt z powrotem w zakładce „Egzemplarze” albo „Stany magazynowe” produktu.
 
 ### Adres firmy jest dziś w dwóch miejscach
 

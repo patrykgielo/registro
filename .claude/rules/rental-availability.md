@@ -262,4 +262,43 @@ MySQL: `tests/Concurrency/ServiceUnitFirstUnitRaceTest.php`, `ServiceUnitMoveRac
 kotwica**, jak w koszyku. Przeniesienie i usunięcie egzemplarza blokują `services` na początku
 (`lockService()`); kolejność odwrotna przerywała zamówienie klienta błędem 1213 (odtworzone
 2027-01-01). Wydłużasz transakcję? Sprawdź, które blokady zaczynasz trzymać dłużej i w jakiej
-kolejności bierze je koszyk. Dodanie i zmiana statusu nie blokują `services` jawnie (123k99cvd1h).
+kolejności bierze je koszyk. Dodanie, przeniesienie i każdą zmianę
+statusu, także wycofanie, blokuje ją jako pierwszą `ServiceUnit::save()` (Zasada 12).
+
+## 11. Kaskada w bazie nie budzi obserwatora — `quantity_total` przelicza ten, kto usuwa
+
+**Problem:** po usunięciu oddziału baza kasowała jego wiersze stanu i egzemplarze
+(`cascadeOnDelete`), a `services.quantity_total` zostawało stare: dostępność bez wskazanego oddziału
+obiecywała sprzęt, którego nie ma.
+**Przyczyna:** kaskada nie tworzy modeli, więc `ServiceUnitObserver` się nie uruchamia.
+**Rozwiązanie:** `Location::delete()` w jednej transakcji blokuje koszyki oddziału, usługi (po id)
+i **wszystkie** wiersze stanu tych usług, usuwa oddział i przelicza sumy. Obie nieoczywiste blokady są
+zmierzone w `tests/Concurrency/LocationDeletionRaceTest`: bez wierszy innych oddziałów wpisanie zera
+w trakcie usuwania przywraca starą sumę (ilość większą od zera porządkuje dziś także blokada usługi,
+Zasada 12); bez koszyków klient przy kasie dostaje deadlock 1213.
+**Zapobieganie:** nowa kaskada na `service_location_stocks` albo `service_units` = jawne przeliczenie
+w miejscu, które usuwa rodzica. Przeliczaj tylko usługi z ilością > 0 w usuwanym oddziale:
+`quantity_total` usługi z samymi zerami w wierszach bywa jedynym miejscem, gdzie jej stan w ogóle jest
+zapisany.
+
+## 12. Zamknięty oddział: klucz obcy nie chroni przed zapisem, który czekał
+
+**Problem:** sprawdzenie „czy oddział jest otwarty” przed zapisem nie wystarcza. Zapis, który czeka,
+aż zamknięcie się zatwierdzi, przechodzi potem przez klucz obcy bez błędu (wiersz oddziału istnieje).
+**Rozwiązanie:** `ClosedBranchGuard::lockOpenBranch()` — blokada usługi, potem `closed_at` czytane
+`sharedLock()`, w tej samej transakcji co zapis. Wołają je `save()` w `ServiceUnit`,
+`ServiceLocationStock` i `Rental`. `ServiceUnit::save()` blokuje usługę przy każdym zapisie
+zmieniającym stan (nowy, przeniesiony, inny status) i pod blokadą czyta obecny oddział egzemplarza,
+bo formularz mógł go wczytać przed przeniesieniem. `closed_at` sprawdza tylko, gdy egzemplarz wchodzi
+do oddziału (nowy, przeniesiony, przywrócony z wycofanych): wycofanie i edycja notatek w zamkniętym
+oddziale działają. Bez blokady przy wycofaniu formularz obok przeniesienia tego samego produktu kończył
+się błędem 1213 (`CloseBranchRaceTest`). Zamknięcie blokuje wiersz oddziału do zapisu jako **pierwszą**
+instrukcję i niczego więcej nie blokuje. Kolejność: koszyk, usługa, oddział, wiersz stanu.
+
+**Zapobieganie:**
+- Nowy sposób zapisu sprzętu albo wypożyczenia do oddziału idzie przez model. `DB::table()`, masowe
+  `update()`/`insert()` i `saveQuietly()` omijają kontrolę.
+- Nowy ekran Filament zapisujący te modele dostaje `use RefusesClosedBranch;`, inaczej
+  `BranchClosedException` daje stronę błędu zamiast komunikatu.
+- Dowód wyścigu: sygnał `--lock-watch` w `probe.php` nie może zależeć od blokady, którą wyłączasz do
+  próby — inaczej druga strona czeka na zapytaniu, które samo jest badane, i próba niczego nie mówi.

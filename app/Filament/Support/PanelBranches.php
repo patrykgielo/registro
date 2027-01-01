@@ -15,8 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * How the panel names a branch on lists and on an order, in one place: "(wyłączony)" when it is
- * switched off, "(usunięty)" when only the name copied onto the record is left.
+ * How the panel names a branch on lists and on an order, in one place: "(zamknięty)" when it is
+ * closed, "(wyłączony)" when it is switched off, "(usunięty)" when only the name copied onto the
+ * record is left.
  *
  * Make one instance per table or page. It remembers the branches of the current company, so it must
  * never be shared between requests.
@@ -27,15 +28,19 @@ final class PanelBranches
     private ?array $names = null;
 
     /**
-     * Every branch of the current company, switched-off ones too.
+     * Every branch of the current company, switched-off and closed ones too.
      *
      * @return array<int, string>
      */
     public function names(): array
     {
-        return $this->names ??= Location::query()->ordered()->get(['id', 'name', 'is_active'])
+        return $this->names ??= Location::query()->ordered()->get(['id', 'name', 'is_active', 'closed_at'])
             ->mapWithKeys(fn (Location $branch): array => [
-                $branch->id => $branch->name.($branch->is_active ? '' : ' (wyłączony)'),
+                $branch->id => $branch->name.match (true) {
+                    $branch->isClosed() => ' (zamknięty)',
+                    ! $branch->is_active => ' (wyłączony)',
+                    default => '',
+                },
             ])
             ->all();
     }
@@ -76,7 +81,10 @@ final class PanelBranches
             ->visible(fn (): bool => $this->areSeveral());
     }
 
-    public function filter(string $attribute): SelectFilter
+    /**
+     * @param  (Closure(Builder, int): Builder)|null  $narrow  when "in this branch" is more than one column
+     */
+    public function filter(string $attribute, ?Closure $narrow = null): SelectFilter
     {
         return SelectFilter::make($attribute)
             ->label('Oddział')
@@ -85,7 +93,9 @@ final class PanelBranches
             ->query(fn (Builder $query, array $data): Builder => match (true) {
                 blank($data['value'] ?? null) => $query,
                 $this->name($data['value']) === null => $query->whereRaw('1 = 0'),
-                default => $query->where($attribute, $data['value']),
+                default => $narrow === null
+                    ? $query->where($attribute, $data['value'])
+                    : $narrow($query, (int) $data['value']),
             })
             ->indicateUsing(fn (array $state): array => blank($state['value'] ?? null)
                 ? []

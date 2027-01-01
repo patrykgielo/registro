@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Locations;
 
 use App\Filament\Resources\BaseResource;
+use App\Filament\Resources\Locations\Pages\CloseLocation;
 use App\Filament\Resources\Locations\Pages\CreateLocation;
 use App\Filament\Resources\Locations\Pages\EditLocation;
 use App\Filament\Resources\Locations\Pages\ListLocations;
@@ -12,11 +13,10 @@ use App\Filament\Resources\Locations\Schemas\LocationForm;
 use App\Filament\Resources\Locations\Tables\LocationsTable;
 use App\Models\Location;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use UnitEnum;
 
 /**
@@ -64,6 +64,7 @@ class LocationResource extends BaseResource
             'index' => ListLocations::route('/'),
             'create' => CreateLocation::route('/create'),
             'edit' => EditLocation::route('/{record}/edit'),
+            'close' => CloseLocation::route('/{record}/close'),
         ];
     }
 
@@ -78,72 +79,26 @@ class LocationResource extends BaseResource
         return auth()->user()?->hasAnyRole(['admin', 'super-admin']) ?? false;
     }
 
-    /**
-     * Shared by LocationsTable's row DeleteAction, its bulk DeleteBulkAction
-     * (called once per selected record), AND EditLocation's header
-     * DeleteAction — the table isn't the only way to delete a record, so the
-     * guard has to live in one place all three call, not just in the table.
-     *
-     * Blocks two cases, per plan-wdrozenia.md step 1.3 ("przemyśl, co ma się
-     * stać przy próbie usunięcia głównej lokalizacji albo ostatniej
-     * lokalizacji tenanta"):
-     *
-     * 1. Last location of the tenant — tryb-jednooddzialowy.md's "stan
-     *    domyślny" assumes a tenant always has at least a primary branch;
-     *    letting the count reach zero breaks that invariant for every future
-     *    phase that reads it (front-end address block, Faza 2 stock anchor).
-     * 2. The primary location while siblings exist — deleting it would leave
-     *    the tenant with zero rows at `primary_slot = 1` until an admin
-     *    happens to promote another one. Silently auto-promoting whichever
-     *    row happens to be $sort_order-first was considered and rejected:
-     *    it's a decision the product doc treats as explicit and one-click
-     *    ("Zmiana głównej później — ręcznie, jednym kliknięciem"), not
-     *    something to guess on delete. Forcing "Ustaw jako główną" first
-     *    keeps that guarantee explicit.
-     *
-     * Both predicates are Location::isOnlyLocationForOrganization() /
-     * ::isPrimary() — the same methods App\Observers\LocationObserver::
-     * deleting() checks to throw LocationCannotBeDeletedException. This
-     * method exists only to turn that into a friendly halted Filament
-     * notification instead of a raw exception; it is not a second copy of
-     * the rule.
-     */
-    public static function guardDeletion(Location $record, DeleteAction|Action $action): void
+    /** No delete anywhere in the panel: a branch is closed (CloseLocation), so history keeps it. */
+    public static function canDelete(Model $record): bool
     {
-        if ($record->isOnlyLocationForOrganization()) {
-            Notification::make()
-                ->title('Nie można usunąć ostatniej lokalizacji')
-                ->body('Każdy tenant musi mieć co najmniej jedną lokalizację — to na niej opiera się tryb jednooddziałowy.')
-                ->danger()
-                ->send();
+        return false;
+    }
 
-            $action->halt();
-
-            return;
-        }
-
-        if ($record->isPrimary()) {
-            Notification::make()
-                ->title('Nie można usunąć głównej lokalizacji')
-                ->body('Najpierw ustaw inną lokalizację jako główną (akcja „Ustaw jako główną"), dopiero potem usuń tę.')
-                ->danger()
-                ->send();
-
-            $action->halt();
-        }
+    public static function canDeleteAny(): bool
+    {
+        return false;
     }
 
     /**
-     * Faza 6 code review (2026-09-10) — the deactivation-side twin of
-     * guardDeletion() above, same "friendly Filament halt in front of the
-     * model-layer LocationCannotBeDeactivatedException" split. Called from
+     * A friendly Filament halt in front of the model-layer
+     * LocationCannotBeDeactivatedException. Called from
      * EditLocation::handleRecordUpdate() only — a brand new Location being
      * CREATED inactive is deliberately NOT guarded (see
      * App\Observers\LocationObserver::creating()'s own note on why that was
      * tried and reverted: a not-yet-existing row cannot strand an existing
-     * customer cart). Unlike guardDeletion() (a single DeleteAction with a
-     * `before()` hook and `$action->halt()`), a normal form Save has no
-     * equivalent Action to halt, so the caller instead
+     * customer cart). A normal form Save has no Action to halt, so the
+     * caller
      * `throw new \Filament\Support\Exceptions\Halt` itself after this
      * returns true (same pattern EditRental::handleRecordUpdate() already
      * uses for its own availability guard — see that file).

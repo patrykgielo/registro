@@ -381,6 +381,16 @@ class Order extends Model
         return $this->belongsTo(Location::class, 'pickup_location_id');
     }
 
+    /** Orders that touch a branch: picked up there, or with an item standing there. */
+    public function scopeAtBranch(Builder $query, int $branchId): Builder
+    {
+        return $query->where(fn (Builder $either) => $either
+            ->where('pickup_location_id', $branchId)
+            ->orWhereHas('items', fn (Builder $items) => $items
+                ->withoutGlobalScope('organization')
+                ->where('location_id', $branchId)));
+    }
+
     /**
      * @return HasMany<OrderItem, $this>
      */

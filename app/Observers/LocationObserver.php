@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Observers;
 
+use App\Exceptions\BranchClosedException;
 use App\Exceptions\LocationCannotBeDeactivatedException;
 use App\Exceptions\LocationCannotBeDeletedException;
 use App\Models\Location;
@@ -98,6 +99,9 @@ class LocationObserver
      */
     public function updating(Location $location): void
     {
+        // First, before the demotion below commits: a closed branch stays off and never primary.
+        $this->refuseToWakeAClosedBranch($location);
+
         // Faza 6 code review (2026-09-10) — mirrors deleting()'s
         // isOnlyLocationForOrganization() guard, one level softer: HARD
         // deletion of the last location was always blocked, but nothing
@@ -132,11 +136,8 @@ class LocationObserver
     /**
      * Model-layer backstop for "every tenant keeps at least one location,
      * and never deletes the primary while siblings exist"
-     * (tryb-jednooddzialowy.md). Filament's LocationResource::guardDeletion()
-     * checks the same two Location predicates first and halts the UI action
-     * with a friendly notification before delete() is ever called — this is
-     * what protects every OTHER caller (tinker, a future console command or
-     * API endpoint, a seeder) that goes around Filament entirely.
+     * (tryb-jednooddzialowy.md). The panel offers no delete (a branch is
+     * closed instead), so this guards code: a console command, a seeder.
      *
      * Does NOT fire for a location removed by `organizations.id`'s
      * cascadeOnDelete() FK when an organization itself is hard-deleted —
@@ -161,6 +162,24 @@ class LocationObserver
                 "Cannot delete location [{$location->id}]: it is the primary location for organization [{$location->organization_id}]. ".
                 'Promote another location first via Location::promoteToPrimary().'
             );
+        }
+    }
+
+    /**
+     * Reads closed_at from the database, under a write lock: the model in memory may have been
+     * loaded before the branch was closed. Location::save() holds the transaction.
+     */
+    private function refuseToWakeAClosedBranch(Location $location): void
+    {
+        $switchesOn = $location->isDirty('is_active') && $location->is_active;
+        $promotes = $location->isDirty('primary_slot') && (int) $location->primary_slot === 1;
+
+        if (! $switchesOn && ! $promotes) {
+            return;
+        }
+
+        if (DB::table('locations')->where('id', $location->getKey())->lockForUpdate()->value('closed_at') !== null) {
+            throw new BranchClosedException('Zamknięty oddział włączysz dopiero po „Otwórz ponownie”.');
         }
     }
 

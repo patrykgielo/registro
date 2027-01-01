@@ -70,13 +70,13 @@ Click the filter icon above the order list, choose the values and apply them.
 
 | Filter | What it shows |
 |---|---|
-| Oddział (branch) | orders picked up at the chosen branch, including a switched-off one |
+| Oddział (branch) | orders picked up at the chosen branch or with an item standing there, including a switched-off branch |
 | Status | orders in one or several chosen statuses, e.g. "Opłacone" (paid) and "Sprzęt u klienta" (equipment with the customer) |
 | Od, Do (from, to) | orders placed in the given period |
 | Status kaucji (deposit status) | orders with the chosen deposit state |
 
-The branch filter and column appear once the company has at least two branches. The column adds "(wyłączony)" (switched
-off) or "(usunięty)" (deleted) to the name, and shows a dash for an order without a branch. "Oddział odbioru" (pickup
+The branch filter and column appear once the company has at least two branches. The column adds "(zamknięty)" (closed),
+"(wyłączony)" (switched off) or "(usunięty)" (deleted) to the name, and shows a dash for an order without a branch. "Oddział odbioru" (pickup
 branch) at the top of the order page is described the same way; with one branch left it appears only when the order's own
 branch was deleted. The chosen filters are part of the page address, so a
 view can be bookmarked.
@@ -210,8 +210,32 @@ by itself. With "Wybrane ręcznie" (picked by hand) add it to the list. Sections
 
 **2. To hide a branch, untick "Aktywna" (active).** It leaves the page and the branch list, and its data stays in the panel.
 
-**3. The first branch automatically becomes the primary one**, and the last one cannot be
-deleted — the system makes sure a company always has at least one site.
+**3. The first branch automatically becomes the primary one**, and the last active one cannot be
+closed — a company always has at least one site.
+
+### How to close a branch
+
+When the company stops working at a site, you close the branch. Its name stays on past orders and rentals,
+and you move its equipment to other branches or withdraw it.
+
+1. Under **Settings → Locations** click **Zamknij oddział** (close branch) in the branch's row. The same
+   button is at the very bottom of the branch's edit page.
+2. Click **Wstrzymaj nowe zamówienia** (stop new orders). Customers can no longer pick this branch, and
+   accepted orders carry on. For the primary branch, first make another one primary ("Ustaw jako główną"
+   on the list).
+3. Finish the unfinished orders and rentals. The page shows how many there are and opens the ready lists.
+4. For every product choose the branch it should go to, or **Wycofaj z firmy** (withdraw from the company),
+   and click **Zatwierdź** (confirm). **Przenieś wszystko** (move everything) sends all equipment to one
+   place, after you confirm. A move takes effect at once. Units in maintenance or in transit keep their status and numbers.
+   Withdrawn equipment leaves the stock, and the units stay in the history.
+5. Click **Zamknij oddział** and confirm. You return to the location list.
+
+A closed branch disappears from the website, from the branch choice in equipment and rentals, and from the
+location list (the "Zamknięte" filter shows it). Old orders and rentals show it with "(zamknięty)".
+
+To undo the closing, click **Otwórz ponownie** (reopen). The branch comes back switched off and empty: switch
+it on in its edit form ("Aktywna") and move the equipment back in the product's "Egzemplarze" (units) or
+"Stany magazynowe" (stock levels) tab.
 
 ### The company address currently lives in two places
 
