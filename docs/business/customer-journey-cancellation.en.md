@@ -57,21 +57,41 @@ flowchart TD
 
 ## Order cancellation
 
-Order cancellation is more layered — there are three different eligibility
-lists depending on *who* is cancelling and *which layer* enforces it.
+Which order can be cancelled depends on *who* cancels it.
 
-| Actor / layer | Allowed source statuses | Enforced by |
+| Who cancels | Allowed statuses | Where the rule is |
 |---|---|---|
-| Customer (`OrderController::cancel()`) | `pending_payment` only | `abort_unless($order->status === 'pending_payment', 403)` |
-| Admin — Filament UI button (`OrderResource`) | `pending_payment`, `paid`, `confirmed` | `Action::make('cancel')->visible(...)` |
-| Admin — service layer (`OrderService::cancel()`) | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `LogicException` guard inside `cancel()` |
+| Customer (button on the order page) | `pending_payment` only | `CancellationReason::Customer` |
+| Staff ("Anuluj" button in the panel) | `pending_payment`, `paid`, `confirmed` | `CancellationReason::Staff` |
+| Closing the company | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `CancellationReason::Closing` |
 | System — TTL expiry (`orders:cleanup-expired`, every 5 min) | `pending_payment` past `expires_at` (20 min when paying online, 48 h by default when paying at pickup) | `Order::scopeExpired()` |
 
-The service layer (`OrderService::cancel()`) accepts one more state
-(`in_progress`) than the Filament UI currently exposes a button for — this is
-intentional headroom for forced-cancellation paths (e.g. tenant offboarding)
-that call the service directly rather than through the row action. See the
-state machine's own transitions below.
+When the customer and the rental company act at the same moment, the change that
+was saved first counts. If the company has just confirmed the order or recorded
+its payment, the customer can no longer cancel it. If the customer has just
+cancelled, the company sees that the order cannot be confirmed.
+
+### Who reads what
+
+The customer gets an email about the cancellation, in their own language and with
+the reason. The exception: when an online payment did not start at all, the customer
+stays at the checkout and tries again, without an email.
+
+| What happened | The customer reads | Email to the company |
+|---|---|---|
+| The company did not confirm in time | "The rental company did not confirm the order in time" | yes |
+| The customer did not pay online in time | "We did not receive the payment in time" | yes |
+| The customer cancelled | "The order was cancelled at your request" | yes |
+| Staff cancelled | the message from staff, or without one "The rental company cancelled the order" | no |
+| The company stops working in the system | "The rental company no longer takes online orders" | no |
+
+The email to the company goes to the owner's address. It has the number, the
+customer, the amount, the equipment with dates, the reason and a button to the
+order in the panel. The equipment is free again at once.
+
+If the customer was waiting for a decision about an extension, the request is
+closed together with the order. The customer gets one email, about the
+cancellation.
 
 ### Customer-initiated
 
@@ -79,12 +99,11 @@ Route: `POST /moje-zamowienia/{order}/anuluj` (`orders.cancel`) →
 `OrderController::cancel()`
 
 ```php
-abort_unless($order->status === 'pending_payment', 403);
-$this->orderService->cancel($order, 'Anulowane przez klienta');
+$this->orderService->cancel($order->cancelledBecause(CancellationReason::Customer), 'Anulowane przez klienta');
 ```
 
-Fires `OrderCancelled` → `OrderCancelledNotification` (email, queued) to the
-customer. This is deliberately narrow: once an order is `paid` or `confirmed`, the customer
+The customer gets a confirmation and the company's owner a message that the
+customer cancelled. This is deliberately narrow: once an order is `paid` or `confirmed`, the customer
 can no longer self-cancel — kaucja/refund handling at that point needs a
 human, so it becomes an admin action. With payment at pickup the customer can
 cancel until the rental company confirms the order; after that the order page
@@ -93,17 +112,22 @@ asks them to contact the company.
 ### Admin-initiated
 
 Filament `OrderResource` — the "Anuluj" row/header action, visible when
-`status` is `pending_payment`, `paid`, or `confirmed`. Requires a reason
-(modal), calls `OrderService::cancel($record, $data['reason'])`. Same
-`OrderCancelled` → `OrderCancelledNotification` chain fires.
+`status` is `pending_payment`, `paid`, or `confirmed`. The window has two fields:
+
+1. **Powód anulowania (klient go nie zobaczy)** (reason the customer will not see,
+   required): a note saved in the order's history.
+2. **Wiadomość dla klienta (klient zobaczy tę treść)** (message the customer will
+   see, optional): goes into the cancellation email. Write it in the customer's
+   language. Without it the customer reads that the rental company cancelled the
+   order.
 
 ### System-initiated (TTL expiry)
 
 `orders:cleanup-expired` (scheduled every 5 min, `withoutOverlapping()`,
 `onOneServer()`) finds all `pending_payment` orders past `expires_at` (20 min
 after checkout, or the time set by the company for payment at pickup, 48 h by
-default) and cancels them with reason `'TTL expired'`. Same
-notification fires to the customer. A pay-at-pickup order the company has
+default) and cancels them. The customer and the company's owner get an email with
+the reason. A pay-at-pickup order the company has
 confirmed does not expire.
 
 ### Corrected order status diagram (cancellation-relevant transitions)
@@ -141,7 +165,7 @@ stateDiagram-v2
     paid --> confirmed : Admin confirms
     paid --> cancelled : Admin cancel
 
-    confirmed --> in_progress : Scheduled job — start_date reached
+    confirmed --> in_progress : Staff hand over the equipment
     confirmed --> cancelled : Admin cancel
 
     in_progress --> completed : Admin — after item return
@@ -178,7 +202,8 @@ There is no self-service path here — customers do not cancel rentals themselve
 ## Key files
 
 `app/Http/Controllers/AppointmentController.php`, `app/Http/Controllers/OrderController.php`,
-`app/Services/Order/OrderService.php`, `app/StateMachines/OrderStatusStateMachine.php`,
+`app/Services/Order/OrderService.php`, `app/Enums/CancellationReason.php`,
+`app/StateMachines/OrderStatusStateMachine.php`,
 `app/Filament/Resources/OrderResource.php`, `app/Filament/Resources/AppointmentResource.php`,
 `app/Models/Rental.php` + `app/Listeners/SendRentalCancelledNotification.php` (rental path),
 `routes/console.php` (`orders:cleanup-expired` schedule).

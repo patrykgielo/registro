@@ -17,7 +17,7 @@ Customers can request to extend an active rental order item. Admin must approve 
 | `database/migrations/2026_06_11_100001_create_order_item_extension_requests_table.php` | New table |
 | `app/Enums/ExtensionRequestStatus.php` | Pending / Approved / Rejected |
 | `app/Models/OrderItemExtensionRequest.php` | Model with BelongsToOrganization |
-| `app/Services/RentalExtensionService.php` | canRequestExtension, requestExtension, approve, reject |
+| `app/Services/RentalExtensionService.php` | canRequestExtension, requestExtension, approve, reject, closeForCancelledOrder |
 | `app/Filament/Resources/ExtensionRequestResource.php` | Admin inbox (list-only, badge for pending count) |
 | `app/Http/Controllers/RentalExtensionController.php` | AJAX check + form submit |
 | `app/Notifications/RentalExtensionRequestedNotification.php` | ShouldQueue+ShouldBeUnique to admin |
@@ -53,6 +53,11 @@ Customers can request to extend an active rental order item. Admin must approve 
 `requestExtension()` and `approve()` both lock the `Service` row (`Service::lockForUpdate()`) AND re-run the availability count as a locking read (`getAvailableQuantity(..., forUpdate: true)`) inside the same transaction — matching `RentalAvailabilityService::createHold()`'s established pattern. Locking the `Service` row alone is **not** sufficient: under MySQL's default REPEATABLE READ, a transaction queued on that lock can still resolve a plain (non-locking) availability read against a stale snapshot from before the winning transaction committed, allowing both to "see" capacity and both succeed (oversell). Forcing the `rentals`/`order_items` count queries themselves to be locking reads (`forUpdate: true`) is what actually closes the race — see `RentalAvailabilityService::getAvailableQuantity()`'s docblock for the full mechanism. Regression coverage: `RentalExtensionServiceTest::test_approve_rejects_when_a_competing_reservation_commits_after_the_request_was_created()`.
 
 On approval, competing pending requests for the same item are auto-rejected.
+
+When an order is cancelled, `closeForCancelledOrder()` rejects its pending requests. The customer gets
+the message about the order and no second one about the extension. `OrderService::cancel()` calls it
+after its transaction commits: `approve()` locks the request before the order, so doing it inside
+would deadlock (`OrderCancelRaceTest::test_closing_the_requests_does_not_deadlock_with_an_approval`).
 
 ## Order financial mutation — `applyFinancialAdjustment()`
 

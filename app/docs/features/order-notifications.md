@@ -33,13 +33,45 @@ send record. Handover and return notifications close that gap.
 | Admin hands over equipment (`confirmed → in_progress`, "Wydano klientowi") | Customer | `order-handed-over` | `OrderHandedOverNotification` |
 | Admin accepts return (`in_progress → completed`, "Sprzęt zwrócony") | Customer | `order-returned` | `OrderReturnedNotification` |
 | Order cancelled (`* → cancelled`) | Customer | `order-cancelled` | `OrderCancelledNotification` |
+| Order cancelled by the customer or by the cleanup job | Org owner (admin) | `admin-order-cancelled` | `AdminOrderCancelledNotification` |
 
 **No admin copy for handover/return** — unlike `OrderPaid`/`OrderAcceptedOffline`, both
 transitions are triggered by the admin themselves through the Filament UI, so there is no
 new information reaching them that they didn't already cause. This mirrors
-`OrderConfirmed`/`OrderCancelled` (also admin-triggered, customer-only) rather
+`OrderConfirmed` (also admin-triggered, customer-only) rather
 than `OrderPaid`/`OrderAcceptedOffline` (customer-triggered on the storefront, genuinely
-new to the admin — hence the `'admin'` variant on both).
+new to the admin — hence the `'admin'` variant on both). `OrderCancelled` depends on who
+cancelled: see below.
+
+### Why an order was cancelled (2027-01-01)
+
+The caller says who cancels and why with `Order::cancelledBecause()`, then calls
+`OrderService::cancel()`. One enum, `App\Enums\CancellationReason`, decides three things: which
+statuses this side may cancel, what the customer reads, and whether the company gets a message.
+
+| Code | Who | May cancel | Message to the company |
+|---|---|---|---|
+| `company_timeout` | cleanup job, pay at pickup | `pending_payment` past its deadline | yes |
+| `payment_timeout` | cleanup job, online payment | `pending_payment` past its deadline | yes |
+| `payment_failed` | checkout, payment could not be started | `pending_payment` | nobody is told (`notify: false`) |
+| `customer` | the customer on the order page | `pending_payment` | yes |
+| `staff` | the panel | `pending_payment`, `paid`, `confirmed` | no, it was their own click |
+| `closing` | `CancelInFlightObligationsJob` | also `in_progress` | no |
+
+- The status is checked **after the row lock**, on a fresh copy. Whoever comes second gets a
+  `LogicException`; the first change stays (`OrderCancelRaceTest`, two MySQL connections).
+- The second argument of `cancel()` is an internal note. It is kept in `state_histories`
+  (`reason`, with `reason_code`) and is never sent to anyone. Staff write to
+  the customer only in the panel field whose label says that the customer will see it.
+- The sentences are in `lang/{pl,en}/orders.php`, `cancellation.for_customer` and
+  `cancellation.for_company`. They have no full stop at the end: the text version of the template
+  adds one.
+- The message from staff is not kept in the history: it is the customer's correspondence and stays in
+  `email_sends`, which account deletion already cleans.
+- Open extension requests are closed after the cancellation commits (`DB::afterCommit`), not in the
+  same transaction: `RentalExtensionService::approve()` locks the request before the order.
+- A new reason needs a case, its statuses and a sentence in both languages.
+  `OrderCancellationTest::test_every_reason_has_its_own_sentence_in_both_languages` covers every case.
 
 ### Owner notification for offline (pay-at-pickup) orders (2026-09-20, ClickUp 123k99cvc55)
 
@@ -95,7 +127,7 @@ OrderStatusStateMachine::afterTransitionHooks()
                       hook's own comment for why coupling them would silently drop the email
                       the moment anything sets completed_at outside this hook (backfill, import,
                       data migration)
-  └─ 'cancelled'   → event(new OrderCancelled($model))
+  └─ 'cancelled'   → event(new OrderCancelled($model, $reason, $messageForCustomer, $notify))
 
 AppServiceProvider::registerEventListeners()
   └─ OrderPaid       → user->notify(OrderPaidNotification('customer'))
@@ -104,6 +136,7 @@ AppServiceProvider::registerEventListeners()
   └─ OrderHandedOver → user->notify(OrderHandedOverNotification)
   └─ OrderReturned   → user->notify(OrderReturnedNotification)
   └─ OrderCancelled  → user->notify(OrderCancelledNotification)
+                     → org->owner->notify(AdminOrderCancelledNotification)   ← customer or system only
 ```
 
 ---

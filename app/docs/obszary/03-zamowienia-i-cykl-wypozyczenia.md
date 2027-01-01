@@ -31,6 +31,7 @@ Zmiana sposobu liczenia dostępności, także przy przedłużeniu, należy do ob
 | `app/Models/Order.php` | pola niezmienne po utworzeniu, `applyFinancialAdjustment()`, `scopeExpired()`, audyt |
 | `app/Models/OrderItem.php` | pozycje, terminy, przypisany egzemplarz, zakresy blokujące |
 | `app/Services/Order/OrderService.php` | anulowanie, płatność poza systemem, wydanie, zwrot, sprzątanie wygasłych |
+| `app/Enums/CancellationReason.php` | kto i dlaczego anuluje: dozwolone statusy, zdanie dla klienta i dla firmy |
 | `app/Services/Order/OrderProtocolPdfService.php` | kiedy protokół jest dostępny i z czego powstaje |
 | `app/Services/RentalExtensionService.php` | wniosek, zatwierdzenie, odrzucenie przedłużenia |
 | `app/Models/OrderItemExtensionRequest.php`, `app/Enums/ExtensionRequestStatus.php` | wniosek i jego statusy |
@@ -67,7 +68,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 3 | Wniosek o przedłużenie dotyczy tylko własnego zamówienia w bieżącej firmie | `RentalExtensionController` | `RentalExtensionControllerTest::test_store_returns_403_for_another_users_order`, `RentalExtensionCrossTenantSecurityTest::test_store_returns_404_when_order_belongs_to_a_different_tenant` |
 | 4 | Status zmienia się przez `status()->transitionTo()`, tylko dozwolonym przejściem; z `cancelled` do `paid` tylko z udaną płatnością | `OrderStatusStateMachine` | `OrderTest::test_state_machine_forbids_completed_to_paid`, `::test_state_machine_forbids_cancelled_to_paid_without_successful_payment` i pozostałe `test_state_machine_forbids_*` w `OrderTest` |
 | 5 | Kwota i kaucja zamówienia nie zmieniają się zwykłym zapisem; przedłużenie zmienia kwotę z wpisem w audycie | `Order` | `OrderSecurityTest::test_updating_total_amount_throws_logic_exception`, `::test_updating_deposit_amount_throws_logic_exception`, `RentalExtensionServiceTest::test_approve_writes_an_audit_log_entry_for_the_order_financial_change` |
-| 6 | Klient nie anuluje sam zamówienia już opłaconego | `OrderController::cancel()` | `CustomerOrdersTest::test_customer_cannot_cancel_paid_order` |
+| 6 | Klient i automat anulują tylko zamówienie `pending_payment`; potwierdzone albo opłacone w tej samej chwili zostaje | `CancellationReason::cancellableStatuses()`, `OrderService::cancel()` (sprawdzenie po blokadzie wiersza) | `CustomerOrdersTest::test_customer_cannot_cancel_paid_order`, `OrderCancellationTest::test_a_change_made_in_the_meantime_is_not_overwritten`, `OrderCancelRaceTest` (MySQL, `scripts/test-concurrency.sh`) |
 | 7 | Płatność poza systemem tylko dla zamówienia, które na nią czeka (oczekujące albo potwierdzone bez wpłaty), i tylko raz; inna kwota wymaga potwierdzenia i powodu | `OrderService::recordOfflinePayment()` | `OrderServiceTest::test_record_offline_payment_throws_when_order_is_not_pending_payment`, `::test_record_offline_payment_rejects_a_mismatched_amount_without_confirmation`, `::test_record_offline_payment_rejects_a_mismatched_amount_confirmed_but_without_a_reason` |
 | 8 | Zamówienie z rozpoczętą płatnością Przelewy24 nie wygasa w okresie karencji i nadal blokuje sprzęt | `Order::scopeExpired()`, `OrderItem::scopeBlockingAvailability()` | `CleanupExpiredOrdersTest::test_does_not_cancel_order_with_p24_token_past_normal_ttl`, `OrderItemTest::test_scope_blocking_availability_returns_items_from_p24_registered_order_past_normal_ttl_within_grace` |
 | 9 | Egzemplarz nie wychodzi do dwóch nakładających się zamówień ani do zamówienia innej firmy | `OrderService::handOver()` | `OrderServiceUnitAssignmentTest::test_hand_over_rejects_a_unit_already_handed_out_for_an_overlapping_order`, `::test_hand_over_rejects_a_unit_of_a_different_tenant` |
@@ -79,7 +80,9 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 15 | Akcje kaucji w panelu idą po kolei: pobrana, potem zwrócona albo przepadła | `OrderResource`, `EditOrder` | brak testu |
 | 16 | Zamówienie z płatnością przy odbiorze potwierdzone przez firmę nie wygasa i trzyma sprzęt; po terminie nie da się go potwierdzić ani odnotować wpłaty | decyzja właściciela 1.01.2027; `OrderService::confirm()`, `cleanupExpired()` | `ConfirmPayOnPickupOrderTest`, `ConfirmAtExpiryRaceTest` (MySQL, `scripts/test-concurrency.sh`) |
 | 17 | `confirmed` nie znaczy „zapłacone": sprzęt wychodzi dopiero po odnotowaniu wpłaty; nieopłaconego zamówienia online nie da się potwierdzić | `Order::awaitsOfflinePayment()`, `OrderService::handOver()`, `OrderStatusStateMachine` | `ConfirmPayOnPickupOrderTest::test_the_equipment_is_handed_over_only_after_the_payment`, `::test_an_unpaid_online_order_cannot_be_confirmed` |
-| 18 | Niezakończone zamówienie (po punkcie odbioru albo pozycji) i wypożyczenie blokują przeniesienie sprzętu i zamknięcie oddziału; zamówienia bez oddziału nie blokują | `BranchOpenMatters` | `CloseBranchTest::test_open_matters_are_counted_per_branch`, `::test_orders_without_a_branch_do_not_block`, `MoveBranchEquipmentTest::test_nothing_moves_while_something_is_unfinished` |
+| 18 | Notatka pracownika i wewnętrzny powód nie trafiają do klienta; klient czyta zdanie z kodu powodu albo treść z pola „klient zobaczy tę treść” | `OrderCancelledNotification`, `OrderResource::cancelFields()` | `OrderCancellationTest::test_the_customer_reads_the_real_reason`, `::test_the_message_from_staff_reaches_the_customer_as_plain_text` |
+| 19 | Otwarte wnioski o przedłużenie zamykają się dopiero po zatwierdzeniu anulowania | `RentalExtensionService::closeForCancelledOrder()` | `OrderCancellationTest::test_extension_requests_wait_for_the_cancellation_to_be_final`, `OrderCancelRaceTest::test_closing_the_requests_does_not_deadlock_with_an_approval` |
+| 20 | Niezakończone zamówienie (po punkcie odbioru albo pozycji) i wypożyczenie blokują przeniesienie sprzętu i zamknięcie oddziału; zamówienia bez oddziału nie blokują | `BranchOpenMatters` | `CloseBranchTest::test_open_matters_are_counted_per_branch`, `::test_orders_without_a_branch_do_not_block`, `MoveBranchEquipmentTest::test_nothing_moves_while_something_is_unfinished` |
 
 ## Testy obszaru
 
@@ -103,7 +106,8 @@ docker compose exec -T app php artisan test --parallel --filter='RecordOfflinePa
 | Numery egzemplarzy na protokole | z jednostek produktu; numer można uzupełnić przy wydaniu i zwrocie |
 | Miejsce odbioru | kopia na zamówieniu i ustawienia firmy (`SettingsManager::pickupDetailsFor()`) |
 | Dane kontaktowe firmy | ustawienia firmy (`SettingsManager::contactDetailsFor()`) |
-| Powód anulowania w panelu, powód przepadku kaucji, powód odrzucenia przedłużenia | wpisuje personel; przy anulowaniu przez klienta system wpisuje stały tekst |
+| Powód przepadku kaucji, powód odrzucenia przedłużenia | wpisuje personel |
+| Powód anulowania | zdanie dla klienta i firmy z `lang/{pl,en}/orders.php`; w panelu personel wpisuje notatkę dla siebie i, jeśli chce, osobną wiadomość dla klienta |
 | Uwagi do wniosku o przedłużenie | wpisuje klient (opcjonalne) |
 | Etykiety statusów i teksty stron klienta | `lang/pl/orders.php`, `lang/en/orders.php`; etykiety w panelu są w `OrderResource.php` |
 | Protokół PDF | generowany przy każdym pobraniu z aktualnych danych zamówienia; nie jest zapisywany |

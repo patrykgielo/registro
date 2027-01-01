@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\OrderResource\Pages;
 
+use App\Enums\CancellationReason;
 use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\OrderResource\Support\ServiceUnitAssignmentForms;
 use App\Filament\Traits\StaysOnPageAfterSave;
@@ -119,19 +120,20 @@ class EditOrder extends EditRecord
                 ->label('Anuluj')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
-                ->visible(fn (): bool => in_array($this->record->status, ['pending_payment', 'paid', 'confirmed']))
-                ->form([
-                    Textarea::make('reason')
-                        ->label('Powód anulowania')
-                        ->required()
-                        ->maxLength(500),
-                ])
+                ->visible(fn (): bool => in_array($this->record->status, CancellationReason::Staff->cancellableStatuses(), strict: true))
+                ->modalHeading('Anuluj zamówienie')
+                ->modalSubmitActionLabel('Anuluj zamówienie')
+                ->modalCancelActionLabel('Wróć')
+                ->form(OrderResource::cancelFields())
                 ->action(function (array $data): void {
                     try {
-                        app(OrderService::class)->cancel($this->record, $data['reason']);
+                        app(OrderService::class)->cancel($this->record->cancelledBecause(CancellationReason::Staff, $data['customer_message'] ?? null), $data['reason']);
                         Notification::make()->success()->title('Zamówienie anulowane')->send();
                     } catch (\Exception $e) {
                         Notification::make()->danger()->title('Nie można anulować zamówienia')->body($e->getMessage())->send();
+                    } finally {
+                        // cancel() works on its own copy; after a refusal somebody else changed the order.
+                        $this->record->refresh();
                     }
                 }),
 

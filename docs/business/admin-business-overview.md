@@ -44,7 +44,7 @@ osiągnięciu stanu końcowego (`completed`, `cancelled`, `refunded`).
 | Odnotuj wpłatę (płatność przy odbiorze) | `pending_payment` (przed terminem potwierdzenia) lub `confirmed`, bez odnotowanej wpłaty | → `paid`, a zamówienie już potwierdzone zostaje w `confirmed` | Tak — `OrderPaidNotification` |
 | Oznacz jako w toku | `confirmed` | → `in_progress` | Nie |
 | Oznacz jako zakończone (przedmiot zwrócony) | `in_progress` | → `completed` | Nie |
-| Anuluj zamówienie | `pending_payment`, `paid` lub `confirmed` | → `cancelled` (wymaga podania powodu) | Tak — `OrderCancelledNotification` |
+| Anuluj zamówienie | `pending_payment`, `paid` lub `confirmed` | → `cancelled` (wymaga podania powodu; osobno można napisać wiadomość dla klienta) | Tak — `OrderCancelledNotification` |
 | Przetwórz zwrot | `completed` | → `refunded` (stan końcowy) | Brak automatycznego powiadomienia; ręczny proces administracyjny, brak wywołania API zwrotu P24 |
 
 Przycisk anulowania w Filament celowo **nie pojawia się** dla `in_progress`
@@ -258,6 +258,7 @@ personelu/administratora.
 |---|---|---|
 | Zamówienie → confirmed | Klient | `OrderConfirmedNotification` |
 | Zamówienie → cancelled | Klient | `OrderCancelledNotification` |
+| Zamówienie → cancelled przez klienta albo automat | Właściciel firmy | `AdminOrderCancelledNotification` |
 | Zamówienie → in_progress / completed / dowolna akcja na kaucji | Nikt | — |
 | Wizyta → confirmed | Klient | Tylko SMS |
 | Wizyta → cancelled | Klient | E-mail + SMS |

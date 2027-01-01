@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CancellationReason;
 use App\StateMachines\OrderStatusStateMachine;
 use App\Traits\Auditable;
 use App\Traits\BelongsToOrganization;
@@ -104,8 +105,8 @@ class Order extends Model
      * and can never leak into an UPDATE query.
      *
      * Consulted by OrderStatusStateMachine's 'cancelled' afterTransitionHook
-     * to decide whether to fire the customer-facing OrderCancelled
-     * notification. Defaults to true (normal cancellations always notify).
+     * to decide whether to send the OrderCancelled messages (customer and
+     * company). Defaults to true (normal cancellations always notify).
      * Set to false via OrderService::cancel($order, $reason, notify: false)
      * for internal-compensation scenarios (e.g. P24 registration failure)
      * where the customer never actually saw a completed order and a
@@ -113,6 +114,26 @@ class Order extends Model
      * of an immediate, successful retry.
      */
     public bool $notifyOnCancel = true;
+
+    /** Transient, like $notifyOnCancel: a transition hook gets the model and nothing else. */
+    public ?CancellationReason $cancellationReason = null;
+
+    public ?string $cancellationMessage = null;
+
+    /**
+     * Says who cancels, before OrderService::cancel(). The reason decides which statuses may be
+     * cancelled and what the customer and the company read.
+     *
+     * @param  string|null  $messageForCustomer  Sent to the customer as typed. Internal notes go to
+     *                                           cancel() instead.
+     */
+    public function cancelledBecause(CancellationReason $reason, ?string $messageForCustomer = null): static
+    {
+        $this->cancellationReason = $reason;
+        $this->cancellationMessage = $messageForCustomer;
+
+        return $this;
+    }
 
     /**
      * Transient, non-persisted escape hatch — mirrors

@@ -42,7 +42,7 @@ terminal (`completed`, `cancelled`, `refunded`).
 | Record payment (payment at pickup) | `pending_payment` (before the confirmation deadline) or `confirmed`, with no payment recorded yet | → `paid`; an order already confirmed stays `confirmed` | Yes — `OrderPaidNotification` |
 | Mark in progress | `confirmed` | → `in_progress` | No |
 | Mark completed (item returned) | `in_progress` | → `completed` | No |
-| Cancel order | `pending_payment`, `paid`, or `confirmed` | → `cancelled` (requires a reason) | Yes — `OrderCancelledNotification` |
+| Cancel order | `pending_payment`, `paid`, or `confirmed` | → `cancelled` (requires a reason; a message to the customer can be written separately) | Yes — `OrderCancelledNotification` |
 | Process refund | `completed` | → `refunded` (terminal) | No automated notification; manual admin process, no P24 refund API call |
 
 The Filament cancel button intentionally does **not** show for `in_progress`
@@ -257,6 +257,7 @@ to staff/admin from this screen.
 |---|---|---|
 | Order → confirmed | Customer | `OrderConfirmedNotification` |
 | Order → cancelled | Customer | `OrderCancelledNotification` |
+| Order → cancelled by the customer or the system | Company owner | `AdminOrderCancelledNotification` |
 | Order → in_progress / completed / any deposit action | Nobody | — |
 | Appointment → confirmed | Customer | SMS only |
 | Appointment → cancelled | Customer | Email + SMS |

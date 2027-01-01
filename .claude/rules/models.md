@@ -767,8 +767,11 @@ $order->status()->transitionTo('confirmed');           // state machine
 
 **`confirmed` ≠ zapłacone:** zamówienie z płatnością przy odbiorze firma potwierdza przed wpłatą (`OrderService::confirm()`, nie `transitionTo()` wprost). Pytaj `awaitsOfflinePayment()`, nie status. Etykietę statusu bierz z `displayStatus()`. Zmieniasz znaczenie terminu (`expires_at`)? Przejrzyj też teksty kasy sprzed zamówienia (`lang/*/checkout.php`, `:hours`, `:date`): 2027-01-01 obiecywały starą zasadę.
 
-`pending_payment`, `paid`, **`confirmed`** — wszystkie trzy mogą być anulowane przez admina.
-State machine potwierdza: `confirmed → cancelled` jest legalnym przejściem.
+Kto anuluje, mówi `$order->cancelledBecause(CancellationReason::X)` przed `OrderService::cancel()`.
+Statusy dozwolone dla każdej strony są w `CancellationReason::cancellableStatuses()` i sprawdza je
+`cancel()` **po blokadzie wiersza**; nie powtarzaj tej listy obok. Drugi argument `cancel()` to notatka
+wewnętrzna: nie trafia do nikogo. Klient czyta zdanie z kodu albo wiadomość z pola „klient zobaczy tę
+treść”. `cancel()` oddaje nowy, zablokowany egzemplarz: po wywołaniu odśwież swój (`refresh()`).
 
 ### UWAGA: `saveQuietly()` omija immutable guard
 

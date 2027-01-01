@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Enums\CancellationReason;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemExtensionRequest;
 use App\Models\Organization;
 use App\Models\User;
 use App\Notifications\AdminCreatedUserNotification;
+use App\Notifications\AdminOrderCancelledNotification;
 use App\Notifications\NewTenantRegisteredNotification;
 use App\Notifications\OrderAcceptedOfflineNotification;
 use App\Notifications\OrderCancelledNotification;
@@ -87,6 +89,7 @@ class MessageLinksPointAtTheCompanyTest extends TestCase
             [new OrderPaidNotification($order, 'admin'), 'admin_url', $site.'/admin/orders'],
             [new OrderConfirmedNotification($order), 'orders_url', $orders],
             [new OrderCancelledNotification($order), 'orders_url', $orders],
+            [new AdminOrderCancelledNotification($order, CancellationReason::Customer), 'admin_url', $site.'/admin/orders/'.$order->id],
             [new OrderHandedOverNotification($order), 'orders_url', $orders],
             [new OrderReturnedNotification($order), 'orders_url', $orders],
             [new RentalReturnDueSoonNotification($order, $item), 'orders_url', $orders],

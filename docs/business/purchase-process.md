@@ -232,6 +232,7 @@ Wszystkie kolejkowane (`ShouldQueue`) na kolejce `emails`.
 | zdarzenie `OrderPaid` | `OrderPaidNotification` | Klient + właściciel organizacji (oba `ShouldBeUnique`, okno 5 min); właściciel nie, gdy zamówienie jest już potwierdzone |
 | zdarzenie `OrderConfirmed` | `OrderConfirmedNotification` | Klient |
 | zdarzenie `OrderCancelled` | `OrderCancelledNotification` | Klient |
+| zdarzenie `OrderCancelled` (anulował klient albo automat) | `AdminOrderCancelledNotification` | Właściciel firmy |
 
 ## Tryb DEV
 

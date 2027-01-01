@@ -34,6 +34,7 @@ use App\Models\Post;
 use App\Models\ServiceUnit;
 use App\Models\User;
 use App\Notifications\AdminCreatedUserNotification;
+use App\Notifications\AdminOrderCancelledNotification;
 use App\Notifications\AppointmentCancelledNotification;
 use App\Notifications\AppointmentCreatedNotification;
 use App\Notifications\AppointmentRescheduledNotification;
@@ -667,26 +668,31 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
-        // Order Cancelled: notify customer (unless this was an internal
+        // Order Cancelled: notify customer, and the company when it was not its own
+        // decision (unless this was an internal
         // compensation cancel, e.g. P24 registration failure right after
         // checkout — see OrderService::cancel($order, $reason, notify: false))
         Event::listen(OrderCancelled::class, function (OrderCancelled $event) {
             if (! $event->notify) {
-                \Log::info('OrderCancelled: notify=false, skipping customer notification (internal compensation)', [
+                \Log::info('OrderCancelled: notify=false, skipping notifications (internal compensation)', [
                     'order_id' => $event->order->id,
                 ]);
 
                 return;
             }
 
-            $order = $event->order->load('user');
+            $order = $event->order->load(['user', 'organization.owner']);
 
             if ($order->user) {
-                $order->user->notify(new OrderCancelledNotification($order, $event->reason));
+                $order->user->notify(new OrderCancelledNotification($order, $event->reason, $event->messageForCustomer));
             } else {
                 \Log::warning('OrderCancelled: no user attached, skipping customer notification', [
                     'order_id' => $order->id,
                 ]);
+            }
+
+            if ($order->organization?->owner && $event->reason->isNewsToTheCompany()) {
+                $order->organization->owner->notify(new AdminOrderCancelledNotification($order, $event->reason));
             }
         });
 

@@ -496,6 +496,11 @@ afterward (`trap cleanup EXIT`, survives a failing run). Excluded from `phpunit.
 `--testsuite=Concurrency` without the script skips every test immediately, with a message pointing
 back here, rather than silently passing on SQLite or (worse) resolving to the dev connection.
 
+**A deadlock test stops one side BETWEEN its two locks.** Holding a whole finished operation open
+only proves waiting: the lock-order cycle never forms and the test stays green on broken code. Prove
+each race test on a deliberately broken copy (lock removed, order reversed), as
+`OrderCancelRaceTest` was.
+
 **Mechanism:** `tests/Concurrency/Support/probe.php` is a standalone bootstrap script (same two
 lines as `artisan`), spawned via `proc_open()` — a single synchronous PHP process cannot hold one
 transaction's lock while a second transaction blocks on it, so true concurrency needs two real OS
