@@ -49,6 +49,7 @@ Oddział / punkt obsługi. Adres, geolokalizacja, dane kontaktowe, zdjęcie i ga
 | `opening_note` (text) | dopisek do godzin; tu trafia też to, czego ze starego wpisu nie dało się rozłożyć na dni |
 | `photo`, `gallery` (json), `description` | materiał dla bloków CMS |
 | `is_active`, `sort_order` | |
+| `closed_at` | kiedy oddział zamknięto; `NULL` = działa albo tylko wyłączony ([zamykanie](zamykanie-oddzialu.md)) |
 | **`primary_slot`** | shadow column: `1` dla głównej, `NULL` dla reszty |
 
 **UNIQUE `(organization_id, primary_slot)`** — gwarancja DB, że **dokładnie jedna** lokalizacja
@@ -193,7 +194,7 @@ wziął się z tego, że **kwalifikacja pola i suma mirrora liczyły co innego**
 | Element | Co liczył |
 |---|---|
 | `tenantHasExactlyOneActiveLocation()` | tylko lokalizacje `is_active = true` |
-| `recalculateQuantityTotal()` | **wszystkie** wiersze stanu, także na dezaktywowanych |
+| `recalculateQuantityTotal()` | **wszystkie** wiersze stanu, także na dezaktywowanych; po usunięciu oddziału woła ją `Location::delete()`, bo kaskada w bazie nie budzi obserwatora egzemplarzy |
 
 Dezaktywacja oddziału ze stanem sprawiała, że tenant „wyglądał" na jednooddziałowego, pole
 „Ilość w magazynie" wracało jako edytowalne z pełną sumą, a zapis kazał wierszowi głównemu
@@ -340,7 +341,7 @@ z wpisanych sztuk (5 zostaje 5), przeniesiony dochodzi z zewnątrz (5 + 1 = 6).
 „Wpisaną" ilość poznajemy po tym, że jest liczba, a nie ma egzemplarzy. Ten sam obraz ma przez chwilę
 oddział, z którego właśnie wyszła ostatnia sztuka, a stan nie jest jeszcze przeliczony. Dlatego:
 
-- `ServiceUnit::save()` (przy zmianie oddziału) i `ServiceUnit::delete()` obejmują zapis
+- `ServiceUnit::save()` (nowy, przeniesiony albo z innym statusem) i `ServiceUnit::delete()` obejmują zapis
   i przeliczenie jedną transakcją; panel własnej nie otwiera (ADR-016);
 - obserwator **przed** zapisem blokuje wiersz produktu (`services`), a dopiero potem stan. To kolejność
   koszyka: przeniesienia, usunięcia i zamówienia tego samego produktu czekają na siebie.

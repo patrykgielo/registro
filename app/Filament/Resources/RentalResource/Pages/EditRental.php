@@ -4,6 +4,7 @@ namespace App\Filament\Resources\RentalResource\Pages;
 
 use App\Enums\RentalStatus;
 use App\Filament\Resources\RentalResource;
+use App\Filament\Support\RefusesClosedBranch;
 use App\Models\Service;
 use App\Services\RentalAvailabilityService;
 use Filament\Actions;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\DB;
 
 class EditRental extends EditRecord
 {
+    use RefusesClosedBranch;
+
     protected static string $resource = RentalResource::class;
 
     protected function getHeaderActions(): array

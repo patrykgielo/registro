@@ -129,7 +129,10 @@ class PanelWalkthroughTest extends TestCase
     ];
 
     /**
-     * create+delete is skipped for these two even though both have a working `edit` page:
+     * create+delete is skipped for these even though each has a working `edit` page:
+     *
+     * - LocationResource: no delete in the panel at all, a branch is closed instead
+     *   (LocationResourceDeleteGuardTest).
      *
      * - OrderResource: `getPages()` has no `create` key AND `EditOrder` has no `DeleteAction`
      *   header action (verified by reading both files) -- orders are legal records
@@ -146,6 +149,7 @@ class PanelWalkthroughTest extends TestCase
      *   knowledge. Existing-record edit-no-op-save IS still covered below.
      */
     private const EXEMPT_CREATE_DELETE = [
+        \App\Filament\Resources\Locations\LocationResource::class,
         \App\Filament\Resources\OrderResource::class,
         \App\Filament\Resources\CustomerResource::class,
         // canDelete() is `hasRole('super-admin')` only (UserResource.php) -- a tenant admin can

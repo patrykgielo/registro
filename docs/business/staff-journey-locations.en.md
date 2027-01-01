@@ -87,6 +87,8 @@ change the number of units at that branch by adding or removing units.
 
 A unit in maintenance counts as available once you set its status to "Dostępny" (available).
 
+When you close a whole branch, you move its equipment on one page: [How to close a branch](admin-business-overview.en.md#how-to-close-a-branch).
+
 ## Servicing a single unit
 
 Setting a unit's status to `maintenance` removes **one** unit from that branch's availability.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Catalog;
 
+use App\Models\Location;
 use App\Models\Organization;
 use App\Models\ServiceUnit;
 use App\Support\Catalog\CatalogDocument;
@@ -33,6 +34,19 @@ class CatalogProductValidatorTest extends TestCase
         $report = (new CatalogProductValidator)->validate($products, $org ?? $this->org, $skip);
 
         return array_map(fn (array $e) => ($e['index'] ?? '-').':'.$e['field'], $report->errors());
+    }
+
+    public function test_a_closed_branch_is_not_a_place_to_import_into(): void
+    {
+        $closed = Location::factory()->for($this->org, 'organization')->create(['slug' => 'poludnie']);
+        $closed->forceFill(['is_active' => false, 'closed_at' => now()])->save();
+
+        $this->assertSame(
+            ['0:stock.locations.poludnie'],
+            $this->errorFields([$this->product(['stock' => ['locations' => ['poludnie' => 2]]])]),
+        );
+        // And it does not count as a second branch: a plain quantity still has one place to go.
+        $this->assertSame([], $this->errorFields([$this->product(['stock' => ['quantity' => 3]])]));
     }
 
     public function test_a_baseline_product_has_no_errors(): void

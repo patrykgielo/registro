@@ -4,6 +4,7 @@ namespace App\Filament\Resources\RentalResource\Pages;
 
 use App\Enums\RentalStatus;
 use App\Filament\Resources\RentalResource;
+use App\Filament\Support\RefusesClosedBranch;
 use App\Models\Service;
 use App\Services\RentalAvailabilityService;
 use Filament\Notifications\Notification;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 class CreateRental extends CreateRecord
 {
+    use RefusesClosedBranch;
+
     protected static string $resource = RentalResource::class;
 
     /**

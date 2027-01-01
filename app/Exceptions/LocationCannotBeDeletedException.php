@@ -11,10 +11,7 @@ use RuntimeException;
  * primary" invariant (app/docs/features/lokalizacje/tryb-jednooddzialowy.md)
  * at the model layer — see App\Observers\LocationObserver::deleting().
  *
- * Filament's LocationResource::guardDeletion() checks the same two
- * Location predicates first and halts the UI action with a friendly
- * notification before a delete() call ever reaches the model — this
- * exception is the last line of defense for any caller that goes around
- * Filament (tinker, a console command, a future API endpoint, a seeder).
+ * The panel offers no delete (a branch is closed instead), so this is for
+ * code: tinker, a console command, a seeder.
  */
 class LocationCannotBeDeletedException extends RuntimeException {}

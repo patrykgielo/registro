@@ -8,6 +8,7 @@ use App\Filament\Resources\RentalResource\Pages;
 use App\Filament\Support\PanelBranches;
 use App\Models\Location;
 use App\Models\Rental;
+use App\Services\TenantObligationService;
 use BackedEnum;
 use Filament\Actions;
 use Filament\Forms;
@@ -80,6 +81,8 @@ class RentalResource extends BaseResource
                                         ->when($record, fn (Builder $withRecord) => $withRecord->orWhere('id', $record->location_id))
                                 ),
                             )
+                            // A closed branch is offered only as the one this rental already has.
+                            ->getOptionLabelFromRecordUsing(fn (Location $record): string => $record->name.($record->isClosed() ? ' (zamknięty)' : ''))
                             ->searchable()
                             ->preload()
                             ->default(fn () => Location::where('primary_slot', 1)->value('id')),
@@ -225,6 +228,18 @@ class RentalResource extends BaseResource
                     ])
                     ->collapsed(),
             ]);
+    }
+
+    /**
+     * The rental list narrowed to one branch and to every status that still has something to happen.
+     * Uses the list's own filters, so the user sees them and can change them.
+     */
+    public static function unfinishedRentalsUrl(Location $branch): string
+    {
+        return static::getUrl('index', ['filters' => [
+            'location_id' => ['value' => $branch->getKey()],
+            'status' => ['values' => TenantObligationService::openRentalStatuses()],
+        ]]);
     }
 
     public static function table(Table $table): Table

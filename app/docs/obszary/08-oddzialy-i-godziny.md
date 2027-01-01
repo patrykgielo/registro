@@ -1,6 +1,6 @@
 # Obszar 8: Oddziały i godziny
 
-**Poziom ryzyka:** średni ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 30.12.2026.
+**Poziom ryzyka:** średni ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 1.01.2027.
 
 Wypożyczalnia opisuje swoje punkty: adres, kontakt, zdjęcia, godziny i dni wyjątkowe. Klient widzi
 je na stronie i w pasku kontaktu, sprawdza, czy jest otwarte, wyznacza trasę i przy kilku
@@ -8,7 +8,7 @@ oddziałach wybiera swój.
 
 ## Granice
 
-**Należy:** model i zasób panelu oddziału, oddział główny, wyłączanie i usuwanie, wybór oddziału
+**Należy:** model i zasób panelu oddziału, oddział główny, wyłączanie i zamykanie, wybór oddziału
 przez odwiedzającego i jego pamięć w sesji, przełącznik, godziny i ich edytor, święta i wyjątki,
 „czy teraz otwarte", karty oddziałów z „Wyznacz trasę", treść i ustawienia paska kontaktu, dane
 strukturalne oddziału.
@@ -31,9 +31,13 @@ strukturalne oddziału.
 | Plik | Rola |
 |---|---|
 | `app/Models/Location.php` | pola, `scopeActive()`, `scopeOrdered()`, `promoteToPrimary()`, predykaty strażników |
-| `app/Observers/LocationObserver.php` | oddział główny, blokada usunięcia i wyłączenia |
+| `app/Observers/LocationObserver.php` | oddział główny, blokada usunięcia i wyłączenia; zamkniętego nie włączy |
 | `app/Filament/Resources/Locations/LocationResource.php` | dostęp, komunikaty strażników |
 | `app/Filament/Resources/Locations/Schemas/LocationForm.php`, `app/Filament/Resources/Locations/Tables/LocationsTable.php`, `app/Filament/Resources/Locations/Pages/EditLocation.php` | formularz, lista z „Ustaw jako główną", zapis |
+| `app/Filament/Resources/Locations/Pages/CloseLocation.php`, `resources/views/filament/resources/locations/close-location.blade.php` | strona „Zamknij oddział" |
+| `app/Actions/Inventory/CloseBranch.php`, `MoveBranchEquipment.php`, `BranchOpenMatters.php`, `BranchEquipment.php` | reguły zamykania i otwierania, przenoszenie i wycofanie sprzętu, co blokuje |
+| `app/Filament/Resources/Locations/Actions/ReopenBranchAction.php` | „Otwórz ponownie”: to samo okno i powiadomienie na liście, w edycji i na stronie zamykania |
+| `app/Actions/Inventory/ClosedBranchGuard.php` | do zamkniętego oddziału nic nie trafia |
 | `app/Support/LocationContext.php` | jedno miejsce odpowiadające, jaki oddział jest wybrany i czy trzeba wybierać |
 | `app/Http/Middleware/ShareSelectedLocation.php` | czyści nieaktualny wybór z sesji |
 | `app/Http/Controllers/LocationSelectionController.php` | zmiana oddziału (`location.select`) |
@@ -68,11 +72,15 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza), `resou
 | 10 | Witryna nie zgaduje „otwarte": tydzień z choćby jednym nieczytelnym wpisem albo święto bez odpowiedzi nie dają stanu; wyjątek na datę wygrywa | `BranchHours` | `BranchHoursTest::test_a_week_not_wholly_understood_is_shown_as_typed_without_a_state`, `::test_a_holiday_without_a_holiday_row_is_unknown`, `::test_an_exception_always_wins` |
 | 11 | Zapis innego pola nie ogłasza zamkniętych dni i nie gubi starego wpisu o godzinach (trafia do dopisku) | `OpeningHoursEditor` | `OpeningHoursFormTest::test_saving_another_field_states_nothing_about_unread_days`, `::test_entries_nobody_can_read_are_never_saved_as_a_closed_week` |
 | 12 | Tekst wpisany przez firmę nie staje się kodem na stronie (testy obok obejmują pasek kontaktu i dane strukturalne) | widoki Blade, flagi JSON | `ContactBarRenderTest::test_branch_texts_are_escaped`, `LocalBusinessSchemaTest::test_tenant_text_cannot_close_the_script_tag` |
+| 13 | Po usunięciu oddziału w kodzie łączna liczba sztuk jego produktów jest aktualna, a przerwane usunięcie niczego nie zmienia | `Location::delete()` | `LocationDeletionStockTotalTest::test_total_drops_by_the_quantity_typed_for_the_deleted_branch`, `::test_a_failure_after_the_delete_leaves_branch_stock_and_total_as_they_were`; wyścigi: `tests/Concurrency/LocationDeletionRaceTest` (tylko MySQL, poza CI) |
+| 14 | Zamknąć można tylko oddział wyłączony, nie główny, bez niezakończonych zamówień i wypożyczeń i bez sprzętu; warunki sprawdza transakcja zamknięcia | `CloseBranch::close()` | `CloseBranchTest::test_the_refusal_says_what_is_in_the_way`, `::test_equipment_to_decide_blocks`, `CloseLocationPageTest::test_closing_reports_what_came_in_since_the_page_opened`; wyścigi: `tests/Concurrency/CloseBranchRaceTest::test_an_order_being_placed_is_seen_by_the_closing`, `::test_a_unit_being_moved_in_is_seen_by_the_closing` |
+| 15 | Zamkniętego oddziału nie włączy ani nie ustawi głównym nic poza „Otwórz ponownie"; otwarty wraca wyłączony i pusty | `LocationObserver::updating()`, `CloseBranch::reopen()` | `CloseBranchTest::test_a_closed_branch_cannot_be_switched_on_or_made_primary`, `::test_reopening_gives_a_switched_off_empty_branch` |
+| 16 | Stronę i jej akcje ma tylko `admin` i `super-admin`, i tylko dla oddziału własnej firmy | `CloseLocation::canAccess()`, `CloseBranch::authorize()` | `CloseLocationPageTest::test_admin_and_super_admin_open_the_page_and_staff_does_not`, `::test_another_companys_branch_is_not_found`, `::test_a_role_taken_away_stops_the_open_page`, `MoveBranchEquipmentTest::test_an_employee_without_the_role_cannot_move` |
 
 ## Testy obszaru
 
 ```bash
-docker compose exec -T app php artisan test --parallel --filter='Location|OpeningHours|BranchHours|BranchRoute|BranchCard|ContactBar|ContactChrome|LocalBusinessSchema|ContentGrid'
+docker compose exec -T app php artisan test --parallel --filter='Location|CloseBranch|MoveBranch|OpeningHours|BranchHours|BranchRoute|BranchCard|ContactBar|ContactChrome|LocalBusinessSchema|ContentGrid'
 docker compose exec -T app php artisan test --parallel tests/Feature/Localisation
 ```
 
@@ -107,7 +115,7 @@ z kart 1 i 2.
 ## Dokumentacja do aktualizacji przy zmianie
 
 `app/docs/features/lokalizacje/README.md`, `app/docs/features/lokalizacje/tryb-jednooddzialowy.md`,
-`app/docs/features/lokalizacje/model-danych.md`, `app/docs/features/seo-meta-tags.md`,
+`app/docs/features/lokalizacje/model-danych.md`, `app/docs/features/lokalizacje/zamykanie-oddzialu.md`, `app/docs/features/seo-meta-tags.md`,
 `app/docs/features/content-grid-visibility.md`, `app/docs/features/section-library.md`,
 `docs/business/customer-journey-locations.md`, `docs/business/admin-business-overview.md`,
 `docs/business/oferta-na-stronie.md` (i ich `.en.md`).
@@ -128,5 +136,6 @@ z kart 1 i 2.
 - **Trasa** prowadzi do współrzędnych, gdy są obie, inaczej do adresu tekstem; bez jednego i drugiego przycisku nie ma.
 - **Lista w sekcji „Oddziały":** „Wszystkie aktywne" bierze kolejność z panelu; brak klucza `locations_scope` znaczy lista ręczna.
 - **Nowy oddział** dostaje wiersze stanów dla produktów do wypożyczenia: zero, a jedyny oddział firmy przejmuje `quantity_total` produktów bez wierszy (karta 2).
-- **Usunięcie oddziału** kasuje w bazie jego stany i egzemplarze. Rezerwacje, pozycje zamówień i koszyków, koszyki i zapytania tracą `location_id`; zamówienie traci `pickup_location_id`, a zachowuje nazwę i adres punktu odbioru.
+- **Panel nie usuwa oddziału, tylko go zamyka** (`locations.closed_at`, [opis](../features/lokalizacje/zamykanie-oddzialu.md)). Zamknięty zostaje w historii zamówień i wypożyczeń.
+- **Usunięcie oddziału w kodzie** kasuje w bazie jego stany i egzemplarze bez zdarzeń modeli; `quantity_total` przelicza `Location::delete()` w tej samej transakcji (usunięcie zapytaniem to omija). Rezerwacje, pozycje zamówień i koszyków, koszyki i zapytania tracą `location_id`; zamówienie traci `pickup_location_id`, a zachowuje nazwę i adres punktu odbioru.
 - **Trwałe usunięcie firmy** (`forceDelete()`) usuwa oddziały kaskadą w bazie, bez obserwatora; zwykłe, miękkie usunięcie oddziałów nie rusza.

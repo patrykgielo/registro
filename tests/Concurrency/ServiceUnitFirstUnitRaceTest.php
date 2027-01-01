@@ -82,6 +82,9 @@ final class ServiceUnitFirstUnitRaceTest extends TestCase
     }
 
     /**
+     * Since ServiceUnit::save() locks the product (ClosedBranchGuard), that lock alone keeps this
+     * outcome; the falsification below was measured before it existed.
+     *
      * Two units created near-simultaneously for the SAME (service, location)
      * pair, both racing to be "the first". With the fix, exactly ONE
      * backfill round happens; the second probe's genuinely-real second unit

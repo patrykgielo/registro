@@ -234,6 +234,7 @@ przez istniejące zamówienie.
 | [model-danych.md](model-danych.md) | Jakie tabele, jakie relacje i **dlaczego akurat takie** |
 | [kontrakt-dostepnosci.md](kontrakt-dostepnosci.md) | Jak liczy się dostępność i czego **nie wolno** przy niej ruszać |
 | [tryb-jednooddzialowy.md](tryb-jednooddzialowy.md) | Co widzi klient z jedną siedzibą (czyli dziś: każdy) |
+| [zamykanie-oddzialu.md](zamykanie-oddzialu.md) | Jak zamyka się oddział, co się przenosi i czego pilnują blokady |
 
 Dokumentacja biznesowa (ścieżki użytkownika) mieszka zgodnie z konwencją repo w `docs/business/`:
 `customer-journey-locations.md` i `staff-journey-locations.md` (+ wersje `.en.md`).

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Actions\Inventory\ClosedBranchGuard;
 use App\Enums\ServiceUnitStatus;
 use App\Traits\Auditable;
 use App\Traits\BelongsToOrganization;
@@ -78,19 +79,86 @@ class ServiceUnit extends Model
         });
     }
 
+    private const INSERT_CHUNK = 500;
+
     /**
-     * Moving a unit and recalculating the stock of both branches is one
-     * transaction. The panel opens none of its own (ADR-016), and a moved unit
-     * whose stock is not recalculated yet makes its old branch look like one
-     * with a typed quantity (ServiceUnitObserver).
+     * A write that changes stock (a new unit, a moved one, any change of status) runs with the
+     * product locked first. Only a write that puts equipment into a branch (new, moved, no longer
+     * retired) also needs that branch to be open.
+     *
+     * Moving and recalculating the stock of both branches is the same transaction. The panel opens
+     * none of its own (ADR-016), and a moved unit whose stock is not recalculated yet makes its old
+     * branch look like one with a typed quantity (ServiceUnitObserver).
      */
     public function save(array $options = []): bool
     {
-        if (! $this->exists || ! $this->isDirty('location_id')) {
+        $entersBranch = ! $this->exists
+            || $this->isDirty('location_id')
+            || ($this->isDirty('status') && $this->status !== ServiceUnitStatus::Retired);
+
+        if (! $entersBranch && ! $this->isDirty('status')) {
             return parent::save($options);
         }
 
-        return DB::transaction(fn (): bool => parent::save($options));
+        return DB::transaction(function () use ($entersBranch, $options): bool {
+            ClosedBranchGuard::lockProduct($this->service_id);
+
+            if ($this->exists) {
+                $this->rereadBranch();
+            }
+
+            if ($entersBranch) {
+                ClosedBranchGuard::lockOpenBranch($this->service_id, $this->location_id);
+            }
+
+            return parent::save($options);
+        });
+    }
+
+    /**
+     * The model may have been loaded before we waited for the product, and the unit moved since.
+     * The observer recalculates the branches it reads from here, so they must be today's.
+     */
+    private function rereadBranch(): void
+    {
+        $current = DB::table('service_units')->where('id', $this->getKey())->lockForUpdate()->value('location_id');
+
+        if ($current === null) {
+            return;
+        }
+
+        if (! $this->isDirty('location_id')) {
+            $this->attributes['location_id'] = $current;
+        }
+
+        $this->original['location_id'] = $current;
+    }
+
+    /**
+     * Unnumbered available units, standing for a typed quantity. A raw insert, so no observer runs;
+     * in chunks, because the quantity field has no upper limit and one statement may bind at most
+     * 65535 values on MySQL. The caller holds the product lock and recalculates the stock.
+     */
+    public static function insertUnnumbered(int $organizationId, int $serviceId, int $locationId, int $count): void
+    {
+        $now = now();
+
+        $unit = [
+            'organization_id' => $organizationId,
+            'service_id' => $serviceId,
+            'location_id' => $locationId,
+            'identifier' => null,
+            'inventory_number' => null,
+            'status' => ServiceUnitStatus::Available->value,
+            'acquired_at' => null,
+            'notes' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+
+        for ($left = $count; $left > 0; $left -= self::INSERT_CHUNK) {
+            DB::table('service_units')->insert(array_fill(0, min($left, self::INSERT_CHUNK), $unit));
+        }
     }
 
     /**

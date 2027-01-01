@@ -6,7 +6,9 @@ namespace App\Filament\Resources\ServiceResource\RelationManagers;
 
 use App\Enums\ServiceType;
 use App\Enums\ServiceUnitStatus;
+use App\Filament\Support\RefusesClosedBranch;
 use App\Filament\Support\TenantScopedUniqueRule;
+use App\Models\Location;
 use App\Models\Service;
 use App\Models\ServiceUnit;
 use Filament\Actions;
@@ -38,6 +40,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class UnitsRelationManager extends RelationManager
 {
+    use RefusesClosedBranch;
+
     protected static string $relationship = 'serviceUnits';
 
     protected static ?string $title = 'Egzemplarze';
@@ -111,6 +115,8 @@ class UnitsRelationManager extends RelationManager
                             ->when($record, fn (Builder $withRecord) => $withRecord->orWhere('id', $record->location_id))
                     ),
                 )
+                // Only the branch a unit already has can be a closed one.
+                ->getOptionLabelFromRecordUsing(fn (Location $record): string => $record->name.($record->isClosed() ? ' (zamknięty)' : ''))
                 ->required()
                 ->searchable()
                 // Verified, not assumed (UnitsRelationManagerTest::
@@ -191,6 +197,10 @@ class UnitsRelationManager extends RelationManager
 
                 Tables\Columns\TextColumn::make('location.name')
                     ->label('Oddział')
+                    // Retired units stay in a closed branch as history.
+                    ->formatStateUsing(fn (string $state, ServiceUnit $record): string => $record->location?->isClosed()
+                        ? "{$state} (zamknięty)"
+                        : $state)
                     ->sortable(),
 
                 Tables\Columns\TextColumn::make('status')
@@ -218,7 +228,7 @@ class UnitsRelationManager extends RelationManager
 
                 Tables\Filters\SelectFilter::make('location_id')
                     ->label('Oddział')
-                    ->relationship('location', 'name'),
+                    ->relationship('location', 'name', fn (Builder $query): Builder => $query->whereNull('closed_at')),
             ])
             ->headerActions([
                 Actions\CreateAction::make()

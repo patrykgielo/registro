@@ -69,7 +69,10 @@ class LocationForm
                         Forms\Components\Toggle::make('is_active')
                             ->label('Aktywna')
                             ->default(true)
-                            ->helperText('Czy lokalizacja jest obecnie czynna?'),
+                            ->disabled(fn (?Location $record): bool => (bool) $record?->isClosed())
+                            ->helperText(fn (?Location $record): string => $record?->isClosed()
+                                ? 'Oddział jest zamknięty. Włączysz go po „Otwórz ponownie”.'
+                                : 'Czy lokalizacja jest obecnie czynna?'),
                     ])
                     ->columns(2),
 

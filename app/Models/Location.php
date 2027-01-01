@@ -49,6 +49,7 @@ class Location extends Model
         'is_active' => 'boolean',
         'sort_order' => 'integer',
         'primary_slot' => 'integer',
+        'closed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -68,6 +69,25 @@ class Location extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /** Closed with "Zamknij oddział": kept for history, out of daily work (CloseBranch). */
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    /**
+     * LocationObserver reads closed_at under a lock before a branch is switched on or promoted,
+     * so that read and the write have to share a transaction.
+     */
+    public function save(array $options = []): bool
+    {
+        if ($this->exists && $this->isDirty(['is_active', 'primary_slot'])) {
+            return DB::transaction(fn (): bool => parent::save($options));
+        }
+
+        return parent::save($options);
     }
 
     public function scopeActive(Builder $query): Builder
@@ -107,14 +127,65 @@ class Location extends Model
     }
 
     /**
-     * Single source of truth for the "every tenant keeps at least one
-     * location" half of the delete guard — used by both
-     * LocationResource::guardDeletion() (Filament UI notification) and
-     * LocationObserver::deleting() (the model-layer backstop). Scoped
-     * explicitly by `organization_id` rather than relying on the ambient
-     * tenant global scope, so it gives the right answer from any caller
-     * (Filament, tinker, a console command), not just an HTTP request with a
-     * resolved tenant.
+     * Deletes the branch together with its stock and brings the product totals up to date, all or nothing.
+     *
+     * The database cascade removes this branch's `service_location_stocks` and `service_units` without
+     * loading a model, so ServiceUnitObserver never runs and `services.quantity_total` would keep
+     * counting equipment that is gone. This lives in delete() and not in an observer because the
+     * transaction has to enclose the DELETE itself.
+     *
+     * Lock order is the checkout's: carts, products by id, then their stock rows. Carts first, because
+     * the cascade clears `carts.location_id`: taken last, they would deadlock with a customer checking
+     * out. ALL stock rows of those products, not only this branch's: someone typing a quantity for
+     * another branch from then on waits and sums after us, instead of writing back a total that still
+     * includes this branch. Both proven in tests/Concurrency/LocationDeletionRaceTest.
+     *
+     * Only products with a quantity here are recalculated. One with zero here loses nothing, and its
+     * total may legitimately not be reflected in stock rows yet (SyncServiceLocationStock::forLocation()).
+     */
+    public function delete(): ?bool
+    {
+        $serviceIds = ServiceLocationStock::withoutGlobalScope('organization')
+            ->where('location_id', $this->getKey())
+            ->pluck('service_id');
+
+        return DB::transaction(function () use ($serviceIds): ?bool {
+            Cart::withoutGlobalScope('organization')
+                ->where('location_id', $this->getKey())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
+            $services = Service::withoutGlobalScope('organization')
+                ->whereKey($serviceIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id']);
+
+            $stockedHere = ServiceLocationStock::withoutGlobalScope('organization')
+                ->whereIn('service_id', $serviceIds)
+                ->orderBy('service_id')
+                ->lockForUpdate()
+                ->get()
+                ->where('location_id', $this->getKey())
+                ->where('quantity', '>', 0)
+                ->pluck('service_id');
+
+            $deleted = parent::delete();
+
+            if ($deleted) {
+                $services->whereIn('id', $stockedHere)->each->recalculateQuantityTotal();
+            }
+
+            return $deleted;
+        });
+    }
+
+    /**
+     * The "every tenant keeps at least one location" half of
+     * LocationObserver::deleting(). Scoped explicitly by `organization_id`
+     * rather than relying on the ambient tenant global scope, so it gives the
+     * right answer from any caller, not just a request with a resolved tenant.
      */
     public function isOnlyLocationForOrganization(): bool
     {

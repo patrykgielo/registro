@@ -88,6 +88,8 @@ liczbę sztuk w tym oddziale zmieniasz, dodając albo usuwając egzemplarze.
 
 Egzemplarz w serwisie doliczy się do dostępnych, gdy zmienisz mu status na „Dostępny".
 
+Gdy zamykasz cały oddział, sprzęt przenosisz na jednej stronie: opis „Jak zamknąć oddział” w [przeglądzie panelu](admin-business-overview.md).
+
 ## Serwis pojedynczej sztuki
 
 Ustawienie egzemplarzowi statusu `maintenance` zdejmuje **jedną** sztukę z dostępności oddziału.

@@ -62,11 +62,14 @@ wygasanie rezerwacji tymczasowych, publiczne zapytania o dostępność i kalenda
 | 15 | Dodanie pierwszego egzemplarza nie zmniejsza wpisanej wcześniej ilości | `ServiceUnitObserver` | `tests/Feature/Filament/UnitCreationPreservesManualStockQuantityTest::test_adding_the_first_unit_backfills_placeholders_so_the_available_count_stays_at_the_previous_stock` |
 | 16 | Przeterminowana rezerwacja `Held` przestaje zajmować sztukę po przebiegu polecenia wygaszającego | `ReleaseExpiredHolds` | brak testu |
 | 17 | Przeniesienie egzemplarza dolicza go do ilości wpisanej w oddziale docelowym, także przy dwóch przeniesieniach naraz; oddział, z którego wychodzi ostatnia sztuka, nie zyskuje nieistniejącej | `ServiceUnitObserver::updating()`, `ServiceUnit::save()` i `delete()` | `tests/Feature/Organizations/ServiceUnitMoveKeepsTypedStockTest::test_moved_units_are_added_to_the_quantity_typed_in_the_target_branch`, `tests/Concurrency/ServiceUnitMoveRaceTest` (tylko MySQL, poza CI) |
+| 18 | Usunięcie oddziału zdejmuje jego sprzęt z łącznej liczby sztuk | `Location::delete()` | `LocationDeletionStockTotalTest` (karta 8, niezmiennik 13) |
+| 19 | Do zamkniętego oddziału nie trafia egzemplarz, ilość większa od zera ani wypożyczenie, także w trakcie zamykania | `ClosedBranchGuard`, `ServiceUnit`, `ServiceLocationStock`, `Rental::save()` | `CloseBranchTest::test_no_unit_enters_a_closed_branch`, `::test_no_stock_enters_a_closed_branch`, `::test_no_rental_enters_a_closed_branch`; wyścig: `tests/Concurrency/CloseBranchRaceTest::test_a_unit_moved_in_during_the_closing_is_turned_away` |
+| 20 | Przeniesienie całego sprzętu produktu nie gubi i nie dubluje sztuk ani numerów, także przy dwóch naraz i obok ręcznego wypożyczenia | `MoveBranchEquipment` | `MoveBranchEquipmentTest::test_the_numbers_agree_after_a_move`, `::test_a_second_move_of_the_same_product_does_nothing`; wyścigi: `tests/Concurrency/CloseBranchRaceTest::test_the_same_product_moved_twice_at_once_is_not_duplicated`, `::test_a_move_waits_for_a_staff_rental_and_then_refuses`, `::test_a_staff_rental_waits_for_a_move_and_finds_nothing` |
 
 ## Testy obszaru
 
 ```bash
-docker compose exec -T app php artisan test --parallel --filter='Availability|Cart|ServiceUnit|UnitsRelationManager|UnitCreation|LocationStock|QuantityField|QuantityTotal|RentalExtension|RentalBooking|RentalResource|CleanupExpired|OrderItem|OrderTest'
+docker compose exec -T app php artisan test --parallel --filter='Availability|Cart|ServiceUnit|UnitsRelationManager|UnitCreation|LocationStock|CloseBranch|MoveBranch|CloseLocation|LocationDeletion|QuantityField|QuantityTotal|RentalExtension|RentalBooking|RentalResource|CleanupExpired|OrderItem|OrderTest'
 bash scripts/test-concurrency.sh
 ```
 
@@ -75,7 +78,7 @@ bash scripts/test-concurrency.sh
 - `.env.testing` to SQLite: testy sekwencyjne przechodzą także bez blokad wierszy.
 - `tests/Concurrency` pomija się bez MySQL i nie jest częścią CI; uruchamia się je skryptem wyżej.
   Obejmują: dwa checkouty (terminy i oddziały), zmianę oddziału w trakcie checkoutu i dodawania
-  do koszyka, dwa pierwsze egzemplarze naraz, przeniesienie równoległe z innym przeniesieniem albo usunięciem, zamówienie równoległe z przeniesieniem, usunięciem i dodaniem egzemplarza.
+  do koszyka, dwa pierwsze egzemplarze naraz, przeniesienie równoległe z innym przeniesieniem albo usunięciem, zamówienie równoległe z przeniesieniem, usunięciem i dodaniem egzemplarza, usunięcie oddziału w trakcie zmiany stanu w innym oddziale i w trakcie checkoutu, zamykanie oddziału i przenoszenie sprzętu obok zamówienia, przeniesienia i ręcznego wypożyczenia.
 
 ## Kto dostarcza treść
 
@@ -111,12 +114,13 @@ bash scripts/test-concurrency.sh
 - **Trzy metody liczą to samo i zmienia się je razem:** punkt, kalendarz miesiąca, liczenie zbiorcze.
 - **Pojemność zależy od tego, czy podano oddział.** Bez oddziału: `services.quantity_total` i wszystkie rezerwacje. Z oddziałem: wiersz kotwicy i rezerwacje tego oddziału oraz te bez oddziału.
 - **Liczy się po oknie, nie po szczycie:** odejmowane są wszystkie rezerwacje dotykające terminu, więc zakres może wyjść zajęty, choć każdy dzień kalendarza osobno ma wolną sztukę.
-- **`quantity_total` to mirror sumy wierszy stanów.** `recalculateQuantityTotal()` wołają: routing pola ilości, zakładka „Stany magazynowe", obserwator egzemplarzy i import; nowa ścieżka zmieniająca wiersze musi ją zawołać.
+- **`quantity_total` to mirror sumy wierszy stanów.** `recalculateQuantityTotal()` wołają: routing pola ilości, zakładka „Stany magazynowe", obserwator egzemplarzy, import, `MoveBranchEquipment` i `Location::delete()` (kaskada w bazie nie budzi obserwatora); nowa ścieżka zmieniająca wiersze musi ją zawołać.
 - **Od pierwszego egzemplarza w oddziale kotwica = liczba egzemplarzy `Available` w tym oddziale;** ręczna edycja tej pary jest wyłączona. `Maintenance`, `InTransit` i `Retired` zmniejszają pojemność bez zakresu dat. `InTransit` nie da się wybrać w formularzu.
 - **Pole „Ilość w magazynie"** działa tylko przy jednym aktywnym oddziale i wtedy, gdy produkt nie ma stanów poza oddziałem głównym ani egzemplarzy w głównym.
 - **Blokady na ścieżce zapisu to para:** `Service::lockForUpdate()` i `forUpdate: true` w zapytaniu o dostępność. Sama blokada usługi nie odświeża odczytów pod REPEATABLE READ.
 - **Kolejność blokad w koszyku:** wiersz koszyka, potem usługi rosnąco po id, przy każdej jej wiersz kotwicy. Przedłużenie bierze najpierw pozycję zamówienia.
-- **Nie zmieniaj `status` ani `location_id` egzemplarza w transakcji trzymającej blokadę usługi:** obserwator wstawia wtedy wiersz kotwicy (`insertOrIgnore`).
+- **Blokada usługi idzie przed wierszami stanów.** `ServiceUnit::save()` (nowy, przeniesiony, każda zmiana statusu) i `MoveBranchEquipment` biorą ją same; transakcja, która trzyma już wiersz stanu, nie może zmieniać `status` ani `location_id` egzemplarza, bo obserwator wstawia wtedy kotwicę (`insertOrIgnore`).
+- **Zapis do oddziału czyta `closed_at` pod blokadą współdzieloną** (`ClosedBranchGuard`), w tej samej transakcji, po blokadzie usługi. Zapis z pominięciem modelu tej kontroli nie ma.
 - **Filtr oddziału idzie do zewnętrznego WHERE, a `scopeBlockingAvailability()` łączy `orders` JOIN-em,** nie `whereHas`: inaczej `FOR UPDATE` nie obejmie odczytu.
 - **Sam koszyk niczego nie rezerwuje wobec innych klientów;** robi to dopiero zamówienie. Nieopłacone trzyma sztuki do `expires_at` (online 20 minut, z zarejestrowaną transakcją dłużej o `przelewy24.transaction_grace_minutes`; offline tyle godzin, ile ustawiono w firmie).
 - **Wywołujący `getAvailableQuantity()`:** `RentalBookingController`, `CartService` (dodanie, zmiana ilości, checkout, zmiana oddziału), `RentalExtensionService`, `CreateRental`, `EditRental`. `createHold()` i `confirmHold()` są oznaczone `@deprecated`.

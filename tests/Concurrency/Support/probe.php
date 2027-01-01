@@ -49,6 +49,19 @@ declare(strict_types=1);
 | result carries started_at/finished_at, so a test can show that one probe
 | waited for the other.
 |
+| 'deleteLocation' (--location-id) calls Location::delete(); 'editStock' (--service-id, --location-id,
+| --quantity) repeats what the inline edit in LocationStocksRelationManager does: the row is saved on its
+| own, then the total is recalculated. Both belong to LocationDeletionRaceTest, which also watches the
+| locking read on 'service_location_stocks'.
+|
+| Closing a branch (CloseBranchRaceTest): 'moveEquipment' (--user-id, --location-id, --service-id,
+| --new-location-id) runs MoveBranchEquipment::move(); 'closeBranch' (--user-id, --location-id;
+| --pause-first switches the branch off before) runs CloseBranch; 'staffRental' (--organization-id,
+| --service-id, --location-id, --start-date, --end-date, --user-id as the customer) runs the panel's
+| own CreateRental::handleRecordCreation(), --rental-status defaults to confirmed. --lock-watch='branch_lock' fires on the write lock
+| CloseBranch takes on the branch. 'pickup_read' fires when an order reads its branch inside its
+| transaction, with or without a lock, so a test can show what happens when the lock is taken away.
+|
 | --lock-watch picks WHICH query fires the ready signal + holds --delay-ms
 | (default 'services', unchanged for every existing scenario). 'carts' races
 | the cart-row lock addItem()/updateQuantity() take (CartLocationChangeRaceTest's
@@ -96,29 +109,47 @@ $options = getopt('', [
     'unit-id:',
     'ambient-transaction',
     'bare',
+    'user-id:',
+    'pause-first',
+    'rental-status:',
 ]);
 
 $action = (string) ($options['action'] ?? 'convertToOrder');
 $lockWatch = (string) ($options['lock-watch'] ?? 'services');
 
-if (! in_array($action, ['convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit', 'switchOffBranch'], true)) {
-    fwrite(STDERR, "probe.php: --action must be 'convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit' or 'switchOffBranch', got '{$action}'\n");
+$actions = [
+    'convertToOrder', 'setLocation', 'addItem', 'createUnit', 'moveUnit', 'deleteUnit', 'switchOffBranch',
+    'deleteLocation', 'editStock', 'moveEquipment', 'closeBranch', 'staffRental', 'retireUnit',
+];
+
+if (! in_array($action, $actions, true)) {
+    fwrite(STDERR, "probe.php: --action must be one of '".implode("', '", $actions)."', got '{$action}'\n");
     exit(2);
 }
 
-if (! in_array($lockWatch, ['services', 'carts', 'service_units', 'unit_write', 'location_write', 'location_read'], true)) {
-    fwrite(STDERR, "probe.php: --lock-watch must be 'services', 'carts', 'service_units', 'unit_write', 'location_write' or 'location_read', got '{$lockWatch}'\n");
+$watches = [
+    'services', 'carts', 'service_units', 'unit_write', 'location_write', 'location_read',
+    'service_location_stocks', 'branch_lock', 'pickup_read',
+];
+
+if (! in_array($lockWatch, $watches, true)) {
+    fwrite(STDERR, "probe.php: --lock-watch must be one of '".implode("', '", $watches)."', got '{$lockWatch}'\n");
     exit(2);
 }
 
 // 'cart-id'/'customer-email' only apply to the Cart-based actions;
-// the unit actions do not touch a Cart at all.
+// the other actions do not take a Cart.
 $requiredOptions = ['ready-file', 'out-file'];
 $requiredOptions = match ($action) {
     'createUnit' => [...$requiredOptions, 'organization-id', 'service-id', 'location-id'],
     'moveUnit' => [...$requiredOptions, 'unit-id', 'location-id'],
     'deleteUnit' => [...$requiredOptions, 'unit-id'],
-    'switchOffBranch' => [...$requiredOptions, 'location-id'],
+    'switchOffBranch', 'deleteLocation' => [...$requiredOptions, 'location-id'],
+    'editStock' => [...$requiredOptions, 'service-id', 'location-id', 'quantity'],
+    'retireUnit' => [...$requiredOptions, 'unit-id'],
+    'moveEquipment' => [...$requiredOptions, 'user-id', 'location-id', 'service-id', 'new-location-id'],
+    'closeBranch' => [...$requiredOptions, 'user-id', 'location-id'],
+    'staffRental' => [...$requiredOptions, 'user-id', 'organization-id', 'service-id', 'location-id', 'start-date', 'end-date'],
     default => [...$requiredOptions, 'cart-id', 'customer-email'],
 };
 
@@ -183,10 +214,10 @@ $kernel->bootstrap();
 $hookFired = false;
 $watchedTable = '`'.match ($lockWatch) {
     'unit_write' => 'service_units',
-    'location_write', 'location_read' => 'locations',
+    'location_write', 'location_read', 'branch_lock', 'pickup_read' => 'locations',
     default => $lockWatch,
 }.'`';
-$requireForUpdate = in_array($lockWatch, ['services', 'carts'], true);
+$requireForUpdate = in_array($lockWatch, ['services', 'carts', 'service_location_stocks', 'branch_lock'], true);
 
 Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $readyFile, $delayMs, $watchedTable, $requireForUpdate, $lockWatch): void {
     if ($hookFired) {
@@ -216,6 +247,10 @@ Illuminate\Support\Facades\DB::listen(function ($query) use (&$hookFired, $ready
         }
     } elseif (in_array($lockWatch, ['unit_write', 'location_write'], true)) {
         if (! str_starts_with($sql, 'update ') && ! str_starts_with($sql, 'delete ')) {
+            return;
+        }
+    } elseif ($lockWatch === 'pickup_read') {
+        if (! str_contains($sql, 'is_active') || Illuminate\Support\Facades\DB::transactionLevel() === 0) {
             return;
         }
     } elseif ($lockWatch === 'location_read') {
@@ -291,6 +326,67 @@ try {
         Illuminate\Support\Facades\DB::transaction(fn () => $location->update(['is_active' => false]));
 
         $result['status'] = 'ok';
+    } elseif ($action === 'deleteLocation') {
+        App\Models\Location::withoutGlobalScope('organization')->findOrFail($locationId)->delete();
+
+        $result['status'] = 'ok';
+    } elseif ($action === 'retireUnit') {
+        // What the unit's edit form does: load the record, then save the new status.
+        App\Models\ServiceUnit::withoutGlobalScope('organization')->findOrFail((int) $options['unit-id'])
+            ->update(['status' => App\Enums\ServiceUnitStatus::Retired]);
+
+        $result['status'] = 'ok';
+    } elseif ($action === 'editStock') {
+        $stock = App\Models\ServiceLocationStock::withoutGlobalScope('organization')
+            ->where('service_id', $serviceId)
+            ->where('location_id', $locationId)
+            ->firstOrFail();
+        $service = App\Models\Service::withoutGlobalScope('organization')->findOrFail($serviceId);
+
+        $stock->update(['quantity' => $quantity]);
+        Illuminate\Support\Facades\DB::transaction(fn () => $service->recalculateQuantityTotal());
+
+        $result['status'] = 'ok';
+    } elseif (in_array($action, ['moveEquipment', 'closeBranch'], true)) {
+        $actor = App\Models\User::findOrFail((int) $options['user-id']);
+        Illuminate\Support\Facades\Auth::setUser($actor);
+        $branch = App\Models\Location::withoutGlobalScope('organization')->findOrFail($locationId);
+
+        if ($action === 'moveEquipment') {
+            $result['moved'] = app(App\Actions\Inventory\MoveBranchEquipment::class)
+                ->move($actor, $branch, $serviceId, $newLocationId);
+        } else {
+            if (isset($options['pause-first'])) {
+                app(App\Actions\Inventory\CloseBranch::class)->pause($actor, $branch);
+            }
+
+            $result['closed'] = app(App\Actions\Inventory\CloseBranch::class)->close($actor, $branch);
+        }
+
+        $result['status'] = 'ok';
+    } elseif ($action === 'staffRental') {
+        // The panel's own write, not a copy of it.
+        $create = new ReflectionMethod(App\Filament\Resources\RentalResource\Pages\CreateRental::class, 'handleRecordCreation');
+        $rental = $create->invoke(new App\Filament\Resources\RentalResource\Pages\CreateRental, [
+            'organization_id' => $organizationId,
+            'service_id' => $serviceId,
+            'location_id' => $locationId,
+            'customer_id' => (int) $options['user-id'],
+            'quantity' => 1,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'pricing_unit' => 'daily',
+            'unit_price_at_booking' => 100,
+            'total_price' => 100,
+            'status' => (string) ($options['rental-status'] ?? App\Enums\RentalStatus::Confirmed->value),
+            'first_name' => 'Proba',
+            'last_name' => 'Wynajem',
+            'email' => 'proba@example.test',
+            'phone' => '500600700',
+        ]);
+
+        $result['status'] = 'ok';
+        $result['rental_id'] = $rental->getKey();
     } elseif ($action === 'setLocation') {
         $cart = App\Models\Cart::findOrFail($cartId);
         $newLocation = App\Models\Location::findOrFail($newLocationId);
@@ -343,6 +439,15 @@ try {
 } catch (App\Exceptions\RentalUnavailableException $e) {
     $result['status'] = 'unavailable';
     $result['message'] = $e->getMessage();
+} catch (App\Exceptions\BranchClosingException $e) {
+    $result['status'] = 'refused';
+    $result['message'] = $e->getMessage();
+} catch (App\Exceptions\BranchClosedException $e) {
+    $result['status'] = 'closed';
+    $result['message'] = $e->getMessage();
+} catch (Filament\Support\Exceptions\Halt $e) {
+    // The panel refused and showed its message.
+    $result['status'] = 'halted';
 } catch (Throwable $e) {
     $result['status'] = 'error';
     $result['class'] = get_class($e);

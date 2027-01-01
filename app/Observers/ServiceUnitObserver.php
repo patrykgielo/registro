@@ -66,6 +66,13 @@ use Illuminate\Support\Facades\DB;
  * App\Actions\Inventory\SyncServiceLocationStock::forService(), before
  * entering the lock — do not rely on this observer to do it safely mid-lock.
  *
+ * Since closing a branch exists, ServiceUnit::save() itself takes that product
+ * lock for every write that changes stock: a new unit, a move, any change of
+ * status, retiring included (ClosedBranchGuard). MoveBranchEquipment moves many
+ * units under it. That is safe only because the
+ * product lock comes FIRST, before any stock row: another writer of the same
+ * product waits there before it can hold anything we need.
+ *
  * `is_active` on service_location_stocks is DELIBERATELY left untouched by
  * this observer. It is an operator toggle for "does this location stock
  * this product AT ALL" and is not read by any logic today
@@ -80,8 +87,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ServiceUnitObserver
 {
-    private const PLACEHOLDER_CHUNK = 500;
-
     public function created(ServiceUnit $unit): void
     {
         DB::transaction(function () use ($unit) {
@@ -163,11 +168,9 @@ class ServiceUnitObserver
      * below materializes a fresh 0 row and counts up from there, unchanged
      * from before this fix.
      *
-     * Deliberately outside any Service::lockForUpdate() transaction — see
-     * this class's own docblock ("WARNING for anyone touching a unit's
-     * status/location_id..."): a plain INSERT here, same discipline as
-     * recalculateAnchor()'s own insertOrIgnore, kontrakt-dostepnosci.md
-     * Zasada 4.
+     * The product is already locked by ServiceUnit::save() (ClosedBranchGuard),
+     * so the insertOrIgnore below cannot meet another one of this product (see
+     * the class docblock).
      *
      * **Concurrency (code review 2026-09-19, ClickUp 123k99cvc54 follow-up):**
      * everything below the anchor-row `lockForUpdate()` is a locking read on
@@ -191,45 +194,14 @@ class ServiceUnitObserver
      * which would leave this exact race open for a pair whose anchor has
      * never been touched before.
      *
-     * **Precondition for this race, verified not assumed
-     * (tests/Concurrency/ServiceUnitFirstUnitRaceTest.php's own docblock has
-     * the full proof):** a genuinely BARE, unwrapped `ServiceUnit::create()`
-     * (Filament's actual default — no panel here enables
-     * `->databaseTransactions()`) auto-commits the unit's own INSERT before
-     * this method's transaction even starts, which makes two SEPARATE such
-     * calls mathematically unable to both miss each other (each process's
-     * own insert always precedes, and is therefore always visible to, that
-     * SAME process's own count). The race requires a caller with an AMBIENT
-     * transaction already open around the whole create — e.g. a bulk/batch
-     * unit-creation action, or a future `->databaseTransactions(true)` panel
-     * — both legitimate, undramatic ways to reach it, and exactly the
-     * calling convention this class's own top docblock already documents
-     * supporting ("either starts one or ... becomes a savepoint"). The fix
-     * below is correct and required for that case regardless of whether
-     * today's specific panel wiring happens to also reach it.
-     *
-     * **Falsification result, measured, not predicted:** with the
-     * transaction-wrapped scenario above reproduced by
-     * ServiceUnitFirstUnitRaceTest.php, reverting this lock did NOT surface
-     * as silent double-backfill — it surfaced as a REAL
-     * `SQLSTATE[40001]: 1213 Deadlock found` on the second probe's own
-     * `insertOrIgnore` into `service_location_stocks` (two concurrent
-     * `insertOrIgnore`s against the SAME unique key take conflicting
-     * S-locks, kontrakt-dostepnosci.md Zasada 4 — a DIFFERENT mechanism from
-     * the AB-BA lock-order risk discussed below, both landing on the same
-     * "InnoDB refuses rather than corrupts" outcome). The test still fails
-     * either way (an `error` status is not `ok`) — this is the safe-failure
-     * precedent rental-availability.md's own "Realny deadlock InnoDB"
-     * section already established for a different pair of paths: do not
-     * assume a concurrency bug's symptom will always be silent corruption.
+     * Since ServiceUnit::save() locks the product first, two units of one
+     * product no longer reach this point together. The locking reads below stay
+     * as a second line, for a unit written without that method.
      *
      * **Lock order against a customer's order** (the cart locks `services`
-     * first, then the stock row): creating a unit follows it only implicitly.
-     * The `insertOrIgnore` below takes a shared lock on the product through
-     * the foreign key before it reaches the stock row. Measured for the first
-     * unit added next to a checkout (ServiceUnitMoveRaceTest); not measured
-     * for a status change. Moving and deleting lock the product explicitly,
-     * see lockService().
+     * first, then the stock row): creating follows it through the lock above,
+     * moving and deleting through lockService(). ServiceUnitMoveRaceTest
+     * measures them next to a checkout.
      */
     private function materializePlaceholdersForFirstUnit(ServiceUnit $unit): void
     {
@@ -287,7 +259,7 @@ class ServiceUnitObserver
             return;
         }
 
-        $this->insertPlaceholders($unit, $missing);
+        ServiceUnit::insertUnnumbered($unit->organization_id, $unit->service_id, $unit->location_id, $missing);
     }
 
     /**
@@ -321,9 +293,8 @@ class ServiceUnitObserver
      * LIMIT (ClickUp 123k99d4uyd): recalculateAnchor() counts with a plain
      * SELECT. A caller that opens its own transaction and reads anything in it
      * BEFORE moving the unit works on an older snapshot and may store a count
-     * that misses a concurrent change. One move per transaction, with the unit
-     * loaded before it: the first recalculation fixes the snapshot for every
-     * later move in the same transaction.
+     * that misses a concurrent change. MoveBranchEquipment moves many units in one
+     * transaction safely only because its first statement locks the product.
      */
     private function materializeTypedQuantityBeforeMove(ServiceUnit $unit): void
     {
@@ -351,42 +322,12 @@ class ServiceUnitObserver
             return;
         }
 
-        $this->insertPlaceholders($unit, $typedQuantity);
+        ServiceUnit::insertUnnumbered($unit->organization_id, $unit->service_id, $unit->location_id, $typedQuantity);
     }
 
     private function lockService(ServiceUnit $unit): void
     {
         DB::table('services')->where('id', $unit->service_id)->lockForUpdate()->value('id');
-    }
-
-    /**
-     * Unnumbered available units at the unit's (service, location) pair. A raw
-     * insert, so this observer is not triggered again; in chunks, because the
-     * quantity field has no upper limit and one statement may bind at most
-     * 65535 values on MySQL.
-     */
-    private function insertPlaceholders(ServiceUnit $unit, int $count): void
-    {
-        $now = now();
-
-        $placeholder = [
-            'organization_id' => $unit->organization_id,
-            'service_id' => $unit->service_id,
-            'location_id' => $unit->location_id,
-            'identifier' => null,
-            'inventory_number' => null,
-            'status' => ServiceUnitStatus::Available->value,
-            'acquired_at' => null,
-            'notes' => null,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ];
-
-        for ($left = $count; $left > 0; $left -= self::PLACEHOLDER_CHUNK) {
-            DB::table('service_units')->insert(
-                array_fill(0, min($left, self::PLACEHOLDER_CHUNK), $placeholder)
-            );
-        }
     }
 
     private function recalculateAnchor(int $organizationId, int $serviceId, int $locationId): void

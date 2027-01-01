@@ -475,7 +475,7 @@ something to work with; the blocker class this layer targets is entirely an edit
 `kontrakt-dostepnosci.md` Zasada 6 ("dowód, nie deklaracja"): every other oversell test in this repo
 (`tests/Unit`, `tests/Feature`) is sequential and runs on SQLite — it would still pass with the lock
 discipline in `CartService::convertToOrder()` completely removed, because SQLite has no InnoDB-style
-row locking to defeat. The test files in `tests/Concurrency/` (cart checkout, location change, branch switched off, first unit, unit move) are the
+row locking to defeat. The test files in `tests/Concurrency/` (cart checkout, location change, branch switched off, first unit, unit move, branch delete, branch close) are the
 only tests in the repo that
 actually prove the locks do something, using two real OS processes (two real InnoDB sessions) against
 a throwaway `mysql:8.0` container — never `registro-mysql`, the dev database.
