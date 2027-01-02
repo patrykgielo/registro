@@ -343,8 +343,10 @@ oddział, z którego właśnie wyszła ostatnia sztuka, a stan nie jest jeszcze 
 
 - `ServiceUnit::save()` (nowy, przeniesiony albo z innym statusem) i `ServiceUnit::delete()` obejmują zapis
   i przeliczenie jedną transakcją; panel własnej nie otwiera (ADR-016);
-- obserwator **przed** zapisem blokuje wiersz produktu (`services`), a dopiero potem stan. To kolejność
-  koszyka: przeniesienia, usunięcia i zamówienia tego samego produktu czekają na siebie.
+- obie metody **przed** zapisem blokują wiersz produktu (`services`), a dopiero potem stan. To kolejność
+  koszyka: przeniesienia, usunięcia i zamówienia tego samego produktu czekają na siebie;
+- po tym czekaniu obie odczytują oddział egzemplarza jeszcze raz, bo ktoś mógł go właśnie przenieść.
+  Przeliczany jest oddział, w którym egzemplarz stoi teraz, a nie ten z chwili wczytania listy.
 
 Odwrotna kolejność (najpierw stan) daje zakleszczenie, w którym baza przerywa zamówienie klienta;
 odtworzone na MySQL w `tests/Concurrency/ServiceUnitMoveRaceTest.php`. Jedna transakcja = jedno

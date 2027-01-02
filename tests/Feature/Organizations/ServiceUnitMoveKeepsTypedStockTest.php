@@ -211,6 +211,51 @@ class ServiceUnitMoveKeepsTypedStockTest extends TestCase
         $this->assertStock(source: 1, target: 0);
     }
 
+    /**
+     * ClickUp 123k99d4wzj: a list loaded before the move still names the old branch. The unit
+     * leaves the branch it stands in now, and the quantity typed in the old one meanwhile stays.
+     */
+    public function test_deleting_a_unit_that_was_moved_after_it_was_loaded_recalculates_its_present_branch(): void
+    {
+        $unit = $this->unitAt($this->source, 'KOP-01');
+        $this->typeQuantity($this->target, 5);
+        $loadedEarlier = ServiceUnit::withoutGlobalScope('organization')->findOrFail($unit->id);
+
+        $unit->update(['location_id' => $this->target->id]);
+        $this->typeQuantity($this->source, 3);
+        $this->assertStock(source: 3, target: 6);
+
+        $loadedEarlier->delete();
+
+        $this->assertStock(source: 3, target: 5);
+        $this->assertCount(5, $this->unitsAt($this->target));
+    }
+
+    /** Two people delete the same unit; a quantity typed between the two must survive the second. */
+    public function test_deleting_a_unit_that_is_already_gone_changes_nothing(): void
+    {
+        $unit = $this->unitAt($this->source, 'KOP-01');
+        $loadedEarlier = ServiceUnit::withoutGlobalScope('organization')->findOrFail($unit->id);
+
+        $this->assertTrue($unit->delete());
+        $this->typeQuantity($this->source, 3);
+
+        $this->assertFalse($loadedEarlier->delete());
+
+        $this->assertStock(source: 3, target: 0);
+    }
+
+    public function test_deleting_a_unit_ignores_a_branch_that_was_never_saved(): void
+    {
+        $unit = $this->unitAt($this->source, 'KOP-01');
+        $this->typeQuantity($this->target, 5);
+
+        $unit->location_id = $this->target->id;
+        $unit->delete();
+
+        $this->assertStock(source: 0, target: 5);
+    }
+
     public function test_changing_the_branch_in_the_panel_keeps_the_typed_quantity(): void
     {
         $this->actingAsAdmin();
