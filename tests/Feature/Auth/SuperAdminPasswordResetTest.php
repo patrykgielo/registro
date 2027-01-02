@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 /**
@@ -27,8 +28,8 @@ use Tests\TestCase;
  * of the account, so the super-admin is never signed in by it — they sign in with
  * the password they just chose, through the normal login (throttled, audited).
  *
- * Customers and tenant admins keep the old behaviour (PasswordResetRedirectTest
- * pins where they land); this file pins the split.
+ * A company's admin follows the same rule. Customers and staff are still signed in
+ * (PasswordResetRedirectTest pins where they land); this file pins the split.
  */
 class SuperAdminPasswordResetTest extends TestCase
 {
@@ -162,7 +163,9 @@ class SuperAdminPasswordResetTest extends TestCase
             'the old password still works after the reset');
         $this->assertTrue(Auth::attempt(['email' => $super->email, 'password' => self::NEW_PASSWORD]));
         $this->assertAuthenticatedAs($super);
-        $this->get(self::ROOT.'/platform')->assertOk();
+        // The password alone goes no further than setting the phone code up.
+        $this->get(self::ROOT.'/platform')
+            ->assertRedirect(self::ROOT.'/platform/multi-factor-authentication/set-up');
     }
 
     public function test_the_password_reset_event_is_still_dispatched_for_a_super_admin(): void
@@ -279,7 +282,7 @@ class SuperAdminPasswordResetTest extends TestCase
         $response = $this->completeReset($super, $token, self::TENANT);
 
         $this->assertGuest();
-        $this->assertStringEndsWith('/platform/login', (string) $response->headers->get('Location'));
+        $response->assertRedirect(self::ROOT.'/platform/login');
         $this->assertCount(1, $this->auditRows($super, AuditLog::EVENT_PASSWORD_RESET));
     }
 
@@ -312,19 +315,87 @@ class SuperAdminPasswordResetTest extends TestCase
         // auto-discovered (handle* methods), so every login is audited twice today — pre-existing.
         $this->assertNotEmpty($this->auditRows($customer, AuditLog::EVENT_LOGIN));
         $this->assertCount(0, $this->auditRows($customer, AuditLog::EVENT_PASSWORD_RESET),
-            'the sign-in guard is a super-admin rule; customers get no extra audit row');
+            'the sign-in rule is for admins; customers get no extra audit row');
     }
 
-    public function test_a_tenant_admin_is_still_signed_in_and_lands_in_their_panel(): void
+    public function test_a_company_admin_signs_in_again_in_their_own_panel(): void
     {
         $org = $this->tenant();
         $admin = $this->userWithRole('admin');
         $admin->organizations()->attach($org->id, ['role' => 'owner']);
         $token = $this->requestResetToken($admin, self::TENANT);
 
-        $this->completeReset($admin, $token, self::TENANT)->assertRedirect('/admin');
+        $this->completeReset($admin, $token, self::TENANT)
+            ->assertRedirect(self::TENANT.'/admin/login')
+            ->assertSessionHas('status', __('passwords.reset_sign_in'));
 
-        $this->assertAuthenticatedAs($admin);
+        $this->assertGuest();
+        $this->assertTrue(Hash::check(self::NEW_PASSWORD, $admin->fresh()->password));
+        $this->assertCount(0, $this->auditRows($admin, AuditLog::EVENT_LOGIN));
+        $this->assertSame('admin', $this->auditRows($admin, AuditLog::EVENT_PASSWORD_RESET)->sole()->new_values['role']);
+
+        $this->withHeaders(['Sec-Fetch-Dest' => 'document'])
+            ->get(self::TENANT.'/admin/login')
+            ->assertOk()
+            ->assertSee(__('passwords.reset_sign_in'));
+    }
+
+    public function test_a_company_admin_resetting_on_the_main_address_is_sent_to_their_company(): void
+    {
+        $org = $this->tenant();
+        $admin = $this->userWithRole('admin');
+        $admin->organizations()->attach($org->id, ['role' => 'owner']);
+        $token = $this->requestResetToken($admin, self::ROOT);
+
+        $this->completeReset($admin, $token, self::ROOT)->assertRedirect(self::TENANT.'/admin/login');
+
+        $this->assertGuest();
+    }
+
+    public function test_an_admin_without_a_company_is_not_sent_to_an_error(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $token = $this->requestResetToken($admin, self::ROOT);
+
+        $target = (string) $this->completeReset($admin, $token, self::ROOT)->headers->get('Location');
+
+        $this->assertGuest();
+        $this->get($target)->assertOk();
+    }
+
+    public function test_the_browser_that_was_already_signed_in_signs_in_again_too(): void
+    {
+        $this->tenant();
+
+        foreach (['super-admin' => self::ROOT, 'admin' => self::TENANT] as $role => $host) {
+            $user = User::factory()->create();
+            $user->assignRole($role);
+
+            if ($role === 'admin') {
+                $user->organizations()->attach(Organization::where('slug', 'demo')->first()->id, ['role' => 'owner']);
+            }
+
+            $this->actingAs($user)->post($host.'/password/reset', [
+                'token' => Password::broker()->createToken($user),
+                'email' => $user->email,
+                'password' => self::NEW_PASSWORD,
+                'password_confirmation' => self::NEW_PASSWORD,
+            ])->assertRedirectContains('/login')->assertSessionHas('status');
+
+            $this->assertGuest();
+        }
+    }
+
+    public function test_staff_are_still_signed_in_and_land_in_the_panel(): void
+    {
+        $org = $this->tenant();
+        $staff = $this->userWithRole('staff');
+        $staff->organizations()->attach($org->id, ['role' => 'staff']);
+        $token = $this->requestResetToken($staff, self::TENANT);
+
+        $this->completeReset($staff, $token, self::TENANT)->assertRedirect('/admin');
+
+        $this->assertAuthenticatedAs($staff);
         $this->get(self::TENANT.'/admin')->assertOk();
     }
 }

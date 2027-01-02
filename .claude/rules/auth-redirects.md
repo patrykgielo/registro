@@ -139,16 +139,14 @@ logowaniu na `/admin` i `/platform` (rc39, 2026-11-07), a testy wołające `toRe
 przechodzą. Test czegokolwiek, co woła strona Filamenta → przez `Livewire::test()`.
 Strażnik: `PanelLoginLivewireTest`.
 
-## Reset hasła NIE loguje super-admina (2026-11-07)
+## Reset hasła NIE loguje super-admina ani admina firmy (2026-11-07, admin: 2027-01-02)
 
 **Problem:** `ResetsPasswords::resetPassword()` kończy się `guard()->login()`, a `PostAuthDestination` wysyła
 super-admina na `/platform`. **Przyczyna:** reset dowodzi kontroli nad skrzynką, nie kontem — przejęcie skrzynki =
 przejęcie platformy, bez starego hasła (ryzyko wzrosło, gdy #286 dał link do resetu na `/platform/login`).
-**Fix:** `ResetPasswordController::resetPassword()` dla `super-admin` nie woła `login()` (nie "zaloguj i wyloguj"),
-zapisuje `audit_logs` (`password_reset`) i odsyła na login platformy z `passwords.reset_sign_in`.
-**To jest złagodzenie, nie domknięcie.** Kto ma skrzynkę, nadal może ustawić hasło i zalogować się — w dwóch
-krokach zamiast jednego (login jest throttlowany i zostawia ślad w `audit_logs`). Domyka to dopiero 2FA dla `/platform`
-plus mail powiadamiający właściciela platformy o resecie; oba są otwartymi follow-upami.
+**Fix:** `ResetPasswordController::resetPassword()` dla `super-admin` i `admin` nie woła `login()` (nie "zaloguj i wyloguj"),
+zapisuje `audit_logs` (`password_reset`) i odsyła na login (`PostAuthDestination::signInPageFor()`) z `passwords.reset_sign_in`.
+Super-admin potrzebuje jeszcze kodu z telefonu; o resecie dostają mail konto i operator (`password-reset-flow.md`).
 **Stan w kontrolerze:** Laravel cache'uje instancję kontrolera na trasie (`Route::getController()`), więc pole
 ustawione przy jednym resecie żyje do następnego w tym samym procesie — decyzję podejmuj z żądania (rola z
 `broker()->getUser()`), nie z właściwości. Strażnik: `test_a_super_admin_reset_does_not_leak_into_the_next_reset_in_the_same_app`.
@@ -159,12 +157,17 @@ ogóle nie rejestruje `PlatformPanelProvider`, więc `Filament::getPanel('platfo
 `getPanel('platform') ?? getPanel('admin')` (bez `isStrict: false` — brakujące id zwraca `null` także w trybie strict, a tryb luźny mógłby po cichu dopasować przyszły panel o podobnym id) — na stacku dedykowanym login admina to jedyny istniejący.
 Reguła ogólna: kod mówiący „idź do panelu platformy" musi znać oba modele wdrożenia (`architecture-models.md`).
 Strażnik: `SuperAdminPasswordResetPinnedStackTest` (`putenv('TENANT_SLUG')` PRZED `parent::setUp()`, bo rejestracja
-providera dzieje się przy boot; test-kontrola sprawdza, że fixture naprawdę nie ma panelu). Znane i nietknięte:
-`PostAuthDestination` nadal zwraca `/platform` dla super-admina (404 na stacku dedykowanym przy logowaniu przez `/login`).
+providera dzieje się przy boot; test-kontrola sprawdza, że fixture naprawdę nie ma panelu). `PostAuthDestination`
+zwraca tam dla super-admina `/admin`.
 **Zapobieganie:** nowa ścieżka ustawiająca hasło z tokenu (np. Filament `->passwordReset()`, link zaproszeniowy)
 nie może logować tej roli. Komunikat idzie też jako `Filament\Notifications\Notification` — login Filamenta nie
-renderuje flasha `status`. Strażnik: `SuperAdminPasswordResetTest`. Ten sam efekt dla `admin`: decyzja produktowa,
-nie zrobiona.
+renderuje flasha `status`. Strażnik: `SuperAdminPasswordResetTest`.
+
+## Adres panelu platformy: nie `$panel->getUrl()` (2027-01-02)
+
+Panel ma `->domain(config('app.domain'))`, ale `$panel->getUrl()` oddaje `url('/platform')`, czyli **bieżący host**:
+ze strony firmy wychodzi adres, pod którym panelu nie ma (404). Używaj `Filament\Pages\Dashboard::getUrl(panel: 'platform')`,
+`getLoginUrl()` albo `Resource::getUrl(..., panel: 'platform')`; te biorą domenę z trasy. Strażnik: `PlatformMainAddressTest`.
 
 ## Panel login → reset: link, not `->passwordReset()`
 

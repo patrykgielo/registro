@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Filament\Platform\Resources\OrganizationResource;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -56,7 +57,7 @@ class OrganizationClosureRequestedNotification extends Notification implements S
                 ->salutation('Pozdrawiamy, System Registro');
         }
 
-        $platformUrl = url("/platform/organizations/{$this->organization->id}/edit");
+        $platformUrl = OrganizationResource::getUrl('edit', ['record' => $this->organization->id], panel: 'platform');
 
         return $mail
             ->line('Zweryfikuj wniosek i jeśli zasadny — zainicjuj proces graceful offboarding w panelu platformy.')

@@ -28,14 +28,14 @@ risk of the same class being accidentally registered in both.
 
 ```mermaid
 flowchart TD
-    subgraph L1["Layer 1 — Panels (path-based, not domain-based)"]
+    subgraph L1["Layer 1 — Panels (/platform: main address only)"]
         PPlatform["/platform<br/>PlatformPanelProvider<br/>id: platform"]
         PAdmin["/admin<br/>AdminPanelProvider<br/>id: admin (default panel)"]
     end
 
     subgraph L2["Layer 2 — Authorization"]
-        MwPlatform["authMiddleware:<br/>Authenticate + EnsureSuperAdmin"]
-        MwAdmin["middleware: ResolveTenant + RequireTenant<br/>authMiddleware: Authenticate + AdminMaintenanceCheck"]
+        MwPlatform["authMiddleware:<br/>Authenticate + EnsureSuperAdmin + RequireSecondFactor"]
+        MwAdmin["middleware: ResolveTenant + RequireTenant<br/>authMiddleware: Authenticate + AdminMaintenanceCheck<br/>+ RequireSecondFactor (super-admin only)"]
         RoleCheck["Spatie roles<br/>hasRole() / hasAnyRole()"]
         CanMethods["Filament authorization<br/>canViewAny() / canEdit() / canDelete()"]
         ModuleGate["Organization::hasModule()<br/>via BaseResource::shouldRegisterNavigation()"]
@@ -67,8 +67,10 @@ always `null`, so `BaseResource::shouldRegisterNavigation()` shows every Resourc
 
 | Isolation Point | Enforcement Mechanism | Code Location |
 |---|---|---|
-| Panel routing | Separate `PanelProvider` per panel, path-based (`->path('admin')` / `->path('platform')`) | `app/Providers/Filament/AdminPanelProvider.php:52-53`, `app/Providers/Filament/PlatformPanelProvider.php:30-31` |
-| Platform panel access | `EnsureSuperAdmin` in `->authMiddleware()` — `abort(403)` for any user without the `super-admin` role | `app/Providers/Filament/PlatformPanelProvider.php:70-73`, `app/Http/Middleware/EnsureSuperAdmin.php:19-28` |
+| Panel routing | Separate `PanelProvider` per panel, by path (`->path('admin')` / `->path('platform')`); the platform panel also by domain | `app/Providers/Filament/AdminPanelProvider.php:52-53`, `app/Providers/Filament/PlatformPanelProvider.php` (`panel()`) |
+| Platform panel address | `->domain(config('app.domain'))`: the panel and the company data export answer only on the platform's main address, 404 on a company's. Guard: `PlatformMainAddressTest` | `app/Providers/Filament/PlatformPanelProvider.php`, `routes/web.php` |
+| Second factor for a super-admin | `RequireSecondFactor` in both panels' persistent `->authMiddleware()`, plus `SecondFactor::isSatisfiedFor()` on the routes outside the panels; not required on a dedicated stack. See [password-reset-flow.md](../features/password-reset-flow.md) | `app/Http/Middleware/RequireSecondFactor.php`, `app/Support/Auth/SecondFactor.php` |
+| Platform panel access | `EnsureSuperAdmin` in `->authMiddleware()` — `abort(403)` for any user without the `super-admin` role | `app/Providers/Filament/PlatformPanelProvider.php` (`authMiddleware()`), `app/Http/Middleware/EnsureSuperAdmin.php:19-28` |
 | Admin panel tenant resolution | `ResolveTenant` + `RequireTenant` registered in the panel's own `->middleware()`, running *before* `->authMiddleware()` — a tenant-less admin request (including `/admin/login` itself) 404s before Filament's own auth logic runs | `app/Providers/Filament/AdminPanelProvider.php:138-139` |
 | Admin panel maintenance gate | `AdminMaintenanceCheck` in `->authMiddleware()` — during maintenance only `super-admin` passes on the shared stack; on a dedicated tenant stack (`TENANT_SLUG` set) `admin` passes too, because that stack has no super-admin and the admin is who switched it on. `staff` is always blocked (503 page) | `app/Providers/Filament/AdminPanelProvider.php:141-144` |
 | Navigation-level module gating (admin only) | `BaseResource::$module` + `shouldRegisterNavigation()` → `Organization::hasModule()`; returns `true` unconditionally when no tenant is resolved (platform panel / CLI) | `app/Filament/Resources/BaseResource.php:15-38`, `app/Models/Organization.php:292-304` |

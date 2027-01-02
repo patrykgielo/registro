@@ -148,6 +148,8 @@ zadanie.
 
 **Standardowy reset** (dowolny użytkownik): `GET /password/reset` → link
 w e-mailu → `GET /password/reset/{token}` → `POST`, throttling 5/min.
+Klient i pracownik są po tym od razu zalogowani. Właściciel firmy (`admin`)
+i operator logują się nowym hasłem.
 
 **Ustawienie hasła dla pracownika utworzonego przez admina**: admin tworzy
 użytkownika typu staff w Filament → `User::initiatePasswordSetup()`

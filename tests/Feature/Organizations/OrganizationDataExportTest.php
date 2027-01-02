@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -40,6 +41,7 @@ use ZipArchive;
  */
 class OrganizationDataExportTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     private OrganizationDataExportService $service;
@@ -254,7 +256,7 @@ class OrganizationDataExportTest extends TestCase
         $superAdmin = User::factory()->create();
         $superAdmin->assignRole('super-admin');
 
-        $response = $this->actingAs($superAdmin)
+        $response = $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->get(route('platform.organization.data-export', [
                 'organization' => $org->id,
                 'file' => $path,
@@ -272,7 +274,7 @@ class OrganizationDataExportTest extends TestCase
         $superAdmin = User::factory()->create();
         $superAdmin->assignRole('super-admin');
 
-        $this->actingAs($superAdmin)
+        $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->get(route('platform.organization.data-export', [
                 'organization' => $org->id,
                 'file' => $path,
@@ -314,7 +316,7 @@ class OrganizationDataExportTest extends TestCase
         $superAdmin->assignRole('super-admin');
 
         // Super-admin bypasses signature check, so the path guard is the only protection.
-        $response = $this->actingAs($superAdmin)
+        $response = $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->get(route('platform.organization.data-export', [
                 'organization' => $org->id,
                 'file' => "exports/org-{$org->id}/../../.env",

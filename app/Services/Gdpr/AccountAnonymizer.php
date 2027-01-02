@@ -72,6 +72,8 @@ class AccountAnonymizer
             'email_verified_at' => null,
             'password' => Str::random(64),
             'remember_token' => Str::random(60),
+            'app_authentication_secret' => null,
+            'app_authentication_recovery_codes' => null,
             'phone_e164' => null,
             'street_name' => null,
             'street_number' => null,

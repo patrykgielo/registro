@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Platform;
 use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\OrganizationLifecycleLog;
+use App\Support\Auth\SecondFactor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +20,7 @@ class OrganizationDataExportController extends Controller
      *
      * Authorization (either condition must hold):
      *   1. Valid signed URL (issued by organizations:export-data command, valid 7 days)
-     *   2. Authenticated super-admin (for platform-side access)
+     *   2. Authenticated super-admin whose session answered the phone code
      *
      * The `file` query parameter (path on disk 'local') is signed and cannot be tampered.
      * We still validate it stays within the expected org-scoped directory as defense-in-depth.
@@ -27,7 +28,7 @@ class OrganizationDataExportController extends Controller
     public function download(Request $request, Organization $organization): StreamedResponse
     {
         $user = $request->user();
-        $isSuperAdmin = $user?->hasRole('super-admin');
+        $isSuperAdmin = $user?->hasRole('super-admin') && SecondFactor::isSatisfiedFor($user);
 
         if (! $isSuperAdmin && ! $request->hasValidSignature()) {
             abort(403, 'Link wygasł lub jest nieprawidłowy. Poproś o nowy eksport danych.');

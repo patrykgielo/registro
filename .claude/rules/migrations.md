@@ -68,7 +68,12 @@ produkcja) — pierwsza wysyłka tym kluczem skończy się cichym „template no
 `failed_jobs`. Każdy nowy klucz MUSI dostać też osobną migrację danych:
 
 ```php
-DB::table('email_templates')->insertOrIgnore([
+// Jawne exists(), nie insertOrIgnore(): indeks unikalny przepuszcza drugi wiersz z organization_id NULL,
+// a poprawka wpisana w jeden z dwóch może nigdy nie trafić do maila (2027-01-02).
+if (DB::table('email_templates')->where('key', 'nowy-klucz')->where('language', 'pl')->whereNull('organization_id')->exists()) {
+    continue;                    // w pętli po językach
+}
+DB::table('email_templates')->insert([
     'organization_id' => null,   // global row only — never a tenant's own override
     'key' => 'nowy-klucz',
     'language' => 'pl',
@@ -78,7 +83,7 @@ DB::table('email_templates')->insertOrIgnore([
 ```
 
 `down()` usuwa WYŁĄCZNIE `WHERE key = 'nowy-klucz' AND organization_id IS NULL` — nigdy tenant
-override tego samego klucza. Wzorzec + testy pinujące:
+override tego samego klucza. Wzorzec: `2026_12_28_110002_*`. Starsze, jeszcze z `insertOrIgnore`, z testami:
 `2026_08_12_120000_seed_order_handover_return_email_templates.php`,
 `2026_08_14_160000_seed_rental_return_reminder_email_templates.php`,
 `2026_08_16_120002_seed_order_accepted_offline_email_templates.php`.

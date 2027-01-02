@@ -193,6 +193,11 @@ class AuditLogResource extends BaseResource
                         AuditLog::EVENT_PASSWORD_CHANGED => 'Zmiana hasła',
                         AuditLog::EVENT_PASSWORD_RESET => 'Reset hasła',
                         AuditLog::EVENT_ACCOUNT_ANONYMIZED => 'Konto zanonimizowane',
+                        AuditLog::EVENT_SECOND_FACTOR_ENABLED => 'Logowanie dwuetapowe włączone',
+                        AuditLog::EVENT_SECOND_FACTOR_DISABLED => 'Logowanie dwuetapowe wyłączone',
+                        AuditLog::EVENT_SECOND_FACTOR_FAILED => 'Błędny kod logowania',
+                        AuditLog::EVENT_SECOND_FACTOR_RESET => 'Logowanie dwuetapowe zdjęte na serwerze',
+                        AuditLog::EVENT_SECOND_FACTOR_RECOVERY_USED => 'Użyty kod odzyskiwania',
                     ])
                     ->multiple(),
 

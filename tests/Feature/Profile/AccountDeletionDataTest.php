@@ -48,6 +48,7 @@ class AccountDeletionDataTest extends TestCase
         'pending_email', 'pending_email_token', 'pending_email_expires_at',
         'password_setup_token', 'password_setup_expires_at',
         'deletion_requested_at', 'deletion_token',
+        'app_authentication_secret', 'app_authentication_recovery_codes',
     ];
 
     private const REPLACED = ['first_name', 'last_name', 'email', 'password', 'remember_token'];

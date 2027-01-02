@@ -39,6 +39,16 @@ class AuditLog extends Model
 
     public const EVENT_ACCOUNT_ANONYMIZED = 'account_anonymized';
 
+    public const EVENT_SECOND_FACTOR_ENABLED = 'second_factor_enabled';
+
+    public const EVENT_SECOND_FACTOR_DISABLED = 'second_factor_disabled';
+
+    public const EVENT_SECOND_FACTOR_FAILED = 'second_factor_failed';
+
+    public const EVENT_SECOND_FACTOR_RESET = 'second_factor_reset';
+
+    public const EVENT_SECOND_FACTOR_RECOVERY_USED = 'second_factor_recovery_used';
+
     protected $fillable = [
         'organization_id',
         'auditable_type',
@@ -80,6 +90,11 @@ class AuditLog extends Model
             self::EVENT_PASSWORD_CHANGED => 'Zmiana hasła',
             self::EVENT_PASSWORD_RESET => 'Reset hasła',
             self::EVENT_ACCOUNT_ANONYMIZED => 'Konto zanonimizowane',
+            self::EVENT_SECOND_FACTOR_ENABLED => 'Logowanie dwuetapowe włączone',
+            self::EVENT_SECOND_FACTOR_DISABLED => 'Logowanie dwuetapowe wyłączone',
+            self::EVENT_SECOND_FACTOR_FAILED => 'Błędny kod logowania',
+            self::EVENT_SECOND_FACTOR_RESET => 'Logowanie dwuetapowe zdjęte na serwerze',
+            self::EVENT_SECOND_FACTOR_RECOVERY_USED => 'Użyty kod odzyskiwania',
             default => ucfirst($this->event),
         };
     }

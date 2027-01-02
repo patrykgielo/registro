@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\Auth\PostAuthDestination;
-use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Foundation\Auth\ResetsPasswords;
@@ -40,7 +39,8 @@ class ResetPasswordController extends Controller
      * called (signing in and then out would still open a window, and fire Login
      * listeners). They sign in afterwards through the normal, throttled login.
      *
-     * Everyone else is unchanged and still signed in by the trait.
+     * The same holds for a company's admin, whose panel opens all of its customers.
+     * Customers and staff are still signed in by the trait.
      */
     protected function resetPassword($user, $password)
     {
@@ -48,7 +48,7 @@ class ResetPasswordController extends Controller
         $user->cancelEmailChange();
         $user->cancelAccountDeletion();
 
-        if (! $user->hasRole('super-admin')) {
+        if (! $this->mustSignInAgain($user)) {
             $this->resetPasswordAndLogin($user, $password);
 
             return;
@@ -61,12 +61,19 @@ class ResetPasswordController extends Controller
         event(new PasswordReset($user));
 
         $this->auditResetWithoutSignIn($user);
+
+        // Other sessions end by themselves (AuthenticateSession); this one would stay signed in.
+        if ($this->guard()->id() === $user->getAuthIdentifier()) {
+            $this->guard()->logoutCurrentDevice();
+            request()->session()->invalidate();
+            request()->session()->regenerateToken();
+        }
     }
 
     /**
      * Where to send the user once the new password is set.
      *
-     * For everyone but a super-admin ResetsPasswords::resetPassword() has called
+     * For everyone but an admin or a super-admin ResetsPasswords::resetPassword() has called
      * guard()->login($user), so by the time this runs the user is authenticated
      * exactly as a normal login would leave them — PostAuthDestination therefore
      * decides, and login and reset cannot drift apart.
@@ -83,15 +90,22 @@ class ResetPasswordController extends Controller
         // No instance state on purpose: Laravel caches the controller on the Route
         // (Route::getController()), so a property would survive into the next reset in the
         // same process. The role is read again from the request instead.
-        if ($this->broker()->getUser($this->credentials($request))?->hasRole('super-admin')) {
-            return $this->redirectToPlatformLogin();
+        $user = $this->broker()->getUser($this->credentials($request));
+
+        if ($user instanceof User && $this->mustSignInAgain($user)) {
+            return $this->redirectToSignIn($request, $user);
         }
 
         return redirect(PostAuthDestination::for($request, $this->guard()->user()))
             ->with('status', trans($response));
     }
 
-    private function redirectToPlatformLogin()
+    private function mustSignInAgain(User $user): bool
+    {
+        return $user->hasAnyRole(['super-admin', 'admin']);
+    }
+
+    private function redirectToSignIn(Request $request, User $user)
     {
         $message = __('passwords.reset_sign_in');
 
@@ -99,12 +113,7 @@ class ResetPasswordController extends Controller
         // as a Filament notification (since Filament 4.17 held in a cache-backed, session-scoped mailbox and pulled by the layout on the next browser document GET).
         Notification::make()->success()->title($message)->send();
 
-        // A dedicated tenant stack (TENANT_SLUG) does not register the platform panel at all
-        // (bootstrap/providers.php), so the lookup returns null -> fatal on ->getLoginUrl() AFTER the
-        // password was already changed. There the admin panel login is the only one that exists.
-        $panel = Filament::getPanel('platform') ?? Filament::getPanel('admin');
-
-        return redirect($panel->getLoginUrl())
+        return redirect(PostAuthDestination::signInPageFor($request, $user))
             ->with('status', $message);
     }
 
@@ -118,7 +127,10 @@ class ResetPasswordController extends Controller
             'auditable_id' => $user->id,
             'event' => AuditLog::EVENT_PASSWORD_RESET,
             'old_values' => null,
-            'new_values' => ['role' => 'super-admin', 'signed_in' => false],
+            'new_values' => [
+                'role' => $user->hasRole('super-admin') ? 'super-admin' : 'admin',
+                'signed_in' => false,
+            ],
             'user_id' => $user->id,
             // REMOTE_ADDR only: forwarded headers are client-controlled (see security.md, TrustProxies)
             'ip_address' => request()->server('REMOTE_ADDR'),

@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class UserResourceTenantScopeTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -76,7 +78,7 @@ class UserResourceTenantScopeTest extends TestCase
         $staffB->assignRole('staff');
         $staffB->organizations()->attach($orgB->id);
 
-        $response = $this->actingAs($superAdmin)
+        $response = $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->get("http://{$orgA->slug}.registro.local/admin/users");
 
         $response->assertOk();

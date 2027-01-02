@@ -31,6 +31,8 @@ enum TemplateKey: string
     // ── User account (Email only) ────────────────────────────────
     case USER_REGISTERED = 'user-registered';
     case PASSWORD_RESET = 'password-reset';
+    // Goes to the super-admin's account and to whoever runs this Registro installation.
+    case SUPER_ADMIN_PASSWORD_RESET = 'super-admin-password-reset';
 
     // ── Tenant onboarding (Email only) ───────────────────────────
     // TENANT_WELCOME goes to the person who just registered a business.
@@ -92,6 +94,7 @@ enum TemplateKey: string
             self::APPOINTMENT_FOLLOWUP => 'Follow-up po wizycie',
             self::USER_REGISTERED => 'Rejestracja konta',
             self::PASSWORD_RESET => 'Reset hasla',
+            self::SUPER_ADMIN_PASSWORD_RESET => 'Zmiana hasła do panelu platformy',
             self::TENANT_WELCOME => 'Powitanie nowego tenanta',
             self::TENANT_REGISTERED_OPERATOR => 'Nowy tenant (operator platformy)',
             self::EMAIL_CHANGE_REQUESTED => 'Zmiana email (stary adres)',

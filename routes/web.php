@@ -451,7 +451,8 @@ if (! app()->isProduction()) {
 // =============================================================================
 // Platform — Organization Data Export (signed URL, Art. 28(3)(g) RODO)
 // =============================================================================
-// Accessible by: valid signed URL (7 days) OR authenticated super-admin.
+// Accessible by: valid signed URL (7 days) OR authenticated super-admin (with the phone code).
+// On the platform's own address only, like the panel.
 // Authorization is handled in the controller — no auth middleware here,
 // because the org owner may not have a Registro account / be logged in.
 // Throttled: the signed URL streams a ZIP with full org PII.
@@ -464,7 +465,7 @@ if (! app()->isProduction()) {
 // streams full-PII exports has no reason to exist in a client's container.
 // =============================================================================
 if (! config('app.tenant_slug')) {
-    Route::get('/platform/organizations/{organization}/data-export', [\App\Http\Controllers\Platform\OrganizationDataExportController::class, 'download'])
+    Route::domain(config('app.domain'))->get('/platform/organizations/{organization}/data-export', [\App\Http\Controllers\Platform\OrganizationDataExportController::class, 'download'])
         ->name('platform.organization.data-export')
         ->middleware('throttle:10,1440,platform-data-export');
 }

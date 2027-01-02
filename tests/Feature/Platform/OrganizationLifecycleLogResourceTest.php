@@ -10,10 +10,12 @@ use App\Models\OrganizationLifecycleLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 class OrganizationLifecycleLogResourceTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     protected User $superAdmin;
@@ -122,7 +124,7 @@ class OrganizationLifecycleLogResourceTest extends TestCase
 
     public function test_view_page_renders_infolist(): void
     {
-        $this->actingAs($this->superAdmin);
+        $this->actingAsVerifiedSuperAdmin($this->superAdmin);
 
         $log = OrganizationLifecycleLog::record($this->org, 'offboarding_started', $this->superAdmin, ['note' => 'verify']);
 
@@ -132,7 +134,7 @@ class OrganizationLifecycleLogResourceTest extends TestCase
 
     public function test_view_page_renders_infolist_without_context(): void
     {
-        $this->actingAs($this->superAdmin);
+        $this->actingAsVerifiedSuperAdmin($this->superAdmin);
 
         $log = OrganizationLifecycleLog::record($this->org, 'suspended', $this->superAdmin);
 

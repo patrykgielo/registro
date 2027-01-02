@@ -74,6 +74,8 @@ błędu + brak zmiany stanu, nie „sukces". Bramka zależna od stacku czyta `co
 **Zapobieganie:**
 - Pisząc `hasRole('super-admin')` zapytaj: *czy to jedyna droga i czy na stacku tenanta ktoś ją ma?* Jeśli
   nie — dołóż `admin` albo zdecyduj, że to funkcja operatora (CLI), i nie wystawiaj jej w UI klienta.
+- **Rola `super-admin` poza panelem to za mało:** dodaj `SecondFactor::isSatisfiedFor($user)` (kod z telefonu w tej
+  sesji; na stacku dedykowanym zawsze `true`). Panele pilnuje `RequireSecondFactor`, zwykłych tras nikt.
 - `Notification::send(User::role('super-admin')->get(), …)` jest zabronione: pusta kolekcja = brak błędu,
   brak maila. Użyj `Notification::route('mail', $adres)` i sprawdź adres przed zmianą stanu.
 - Test na wzorzec „stack przypięty": `putenv('TENANT_SLUG=…')` przed `parent::setUp()`, `tearDown()` je zdejmuje

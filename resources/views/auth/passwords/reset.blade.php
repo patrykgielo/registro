@@ -7,7 +7,7 @@
 
         <input type="hidden" name="token" value="{{ $token }}">
 
-        {{-- Email Address (disabled, readonly) --}}
+        {{-- Email Address: readonly, never disabled (a disabled field is not sent) --}}
         <x-ios.input
             type="email"
             name="email"
@@ -16,7 +16,6 @@
             :value="$email ?? old('email')"
             icon="envelope"
             :helpText="__('account.passwords.your_email')"
-            disabled
             readonly
             required
             autocomplete="email"

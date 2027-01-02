@@ -2,11 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\SecondFactorChallenge;
 use App\Filament\Pages\MaintenanceSettings;
 use App\Filament\Pages\SystemSettings;
 use App\Filament\Widgets\CacheClearWidget;
 use App\Filament\Widgets\RevenueChartWidget;
 use App\Filament\Widgets\TenantStatsOverviewWidget;
+use App\Http\Middleware\RequireSecondFactor;
 use App\Http\Responses\LoginResponse;
 use App\Support\Settings\SettingsManager;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
@@ -27,6 +29,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -69,6 +72,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->authenticatedRoutes(fn () => Route::get('/second-factor', SecondFactorChallenge::class)->name('second-factor'))
+            ->livewireComponents([SecondFactorChallenge::class])
 
             // 🎨 COLOR SYSTEM - Medical Precision Turquoise
             ->colors([
@@ -169,6 +174,8 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
                 \App\Http\Middleware\AdminMaintenanceCheck::class, // Maintenance: super-admin passes; admin too on a dedicated stack (TENANT_SLUG); staff blocked
             ])
+            // A super-admin here needs the phone code too (see the class); company staff are not affected.
+            ->authMiddleware([RequireSecondFactor::class], isPersistent: true)
 
             // Login screen -> existing /password/reset flow (resources/views/filament/auth/forgot-password-link.blade.php)
             ->renderHook(

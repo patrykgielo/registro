@@ -99,7 +99,7 @@ class AdminPasswordResetEntryTest extends TestCase
             ->assertSee(__('account.login.forgot'));
     }
 
-    public function test_the_whole_reset_for_a_tenant_admin_ends_in_their_panel(): void
+    public function test_the_whole_reset_for_a_tenant_admin_ends_at_their_own_login(): void
     {
         $org = $this->tenant();
         $admin = $this->tenantAdmin($org);
@@ -123,11 +123,29 @@ class AdminPasswordResetEntryTest extends TestCase
             'password_confirmation' => self::NEW_PASSWORD,
         ]);
 
-        // 4. ...and the admin lands in /admin, signed in, on the tenant host
-        $response->assertRedirect('/admin');
+        // 4. ...and the admin signs in with it on the tenant host
+        $response->assertRedirect(self::TENANT.'/admin/login');
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $admin->fresh()->password));
-        $this->assertAuthenticatedAs($admin);
+        $this->assertGuest();
+        $this->assertTrue(auth()->attempt(['email' => $admin->email, 'password' => self::NEW_PASSWORD]));
         $this->get(self::TENANT.'/admin')->assertOk();
+    }
+
+    /** A browser does not send a disabled field, and without the address no password can be set. */
+    public function test_the_form_sends_every_field_the_reset_needs(): void
+    {
+        $page = new \DOMDocument;
+        @$page->loadHTML((string) $this->get(self::ROOT.'/password/reset/some-token?email=jan%40example.test')->assertOk()->getContent());
+        $sent = [];
+
+        foreach ((new \DOMXPath($page))->query('//form//input[@name and not(@disabled)]') as $input) {
+            $sent[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+
+        $this->assertSame('jan@example.test', $sent['email'] ?? null);
+        $this->assertSame('some-token', $sent['token'] ?? null);
+        $this->assertArrayHasKey('password', $sent);
+        $this->assertArrayHasKey('password_confirmation', $sent);
     }
 
     /**

@@ -230,7 +230,7 @@ super-admin. The gate (`HorizonServiceProvider::gate()`) now reads `config('app.
 | Stack | Who may open `/horizon` |
 |---|---|
 | Dedicated (`TENANT_SLUG` set) | `admin` (the tenant owner) and `super-admin` |
-| Shared (no `TENANT_SLUG`) | `super-admin` only, as before |
+| Shared (no `TENANT_SLUG`) | `super-admin` only, with the code from the phone given in this session |
 
 Staff, customers and guests never. Tests: `tests/Feature/Horizon/HorizonGateTest.php` (shared) and
 `HorizonGatePinnedStackTest.php` (pinned). Rule behind it: `.claude/rules/spatie-roles.md`, "Bramka na `super-admin`

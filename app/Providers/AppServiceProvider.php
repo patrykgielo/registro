@@ -46,6 +46,7 @@ use App\Notifications\OrderHandedOverNotification;
 use App\Notifications\OrderPaidNotification;
 use App\Notifications\OrderReturnedNotification;
 use App\Notifications\PasswordResetNotification;
+use App\Notifications\SuperAdminPasswordResetNotification;
 use App\Notifications\TenantWelcomeNotification;
 use App\Notifications\UserRegisteredNotification;
 use App\Observers\AppointmentObserver;
@@ -68,7 +69,9 @@ use App\Support\Email\MailboxKey;
 use App\Support\IpBucket;
 use App\Support\LocationContext;
 use App\Support\Settings\SettingsManager;
+use App\Support\TenantUrl;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -551,6 +554,47 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * The address of whoever runs this installation, '' when none is set. Never found by role:
+     * the operator need not have an account here.
+     *
+     * Falls back to the closure-request address so a fresh install is not silently unmonitored.
+     */
+    private function operatorEmail(): string
+    {
+        foreach (['platform.new_tenant_notification_email', 'account.closure_request_email'] as $setting) {
+            $email = app(SettingsManager::class)->getGlobal($setting);
+
+            if (is_string($email) && trim($email) !== '') {
+                return trim($email);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The password is already changed when this runs, so a mail that cannot be queued is
+     * reported and must not turn the finished reset into an error page.
+     */
+    private function announceSuperAdminPasswordReset(User $user): void
+    {
+        $recipients = collect([$user->email, $this->operatorEmail()])
+            ->filter()
+            ->unique(fn (string $email): string => mb_strtolower($email));
+
+        foreach ($recipients as $email) {
+            // Each on its own: one address that fails must not cost the other its message.
+            rescue(fn () => Notification::route(EmailServiceChannel::class, $email)->notify(
+                SuperAdminPasswordResetNotification::for(
+                    $user,
+                    ipAddress: (string) request()->ip(),
+                    resetUrl: TenantUrl::route(null, 'password.request'),
+                )
+            ));
+        }
+    }
+
+    /**
      * Register event listeners for email notifications.
      *
      * Maps domain events to notification dispatchers.
@@ -571,17 +615,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(TenantRegistered::class, function (TenantRegistered $event) {
             $event->owner->notify(new TenantWelcomeNotification($event->organization));
 
-            $operatorEmail = app(SettingsManager::class)->getGlobal('platform.new_tenant_notification_email');
+            $operatorEmail = $this->operatorEmail();
 
-            // Falls back to the closure-request address so a fresh install is
-            // not silently unmonitored; empty means the operator opted out.
-            if (! is_string($operatorEmail) || trim($operatorEmail) === '') {
-                $fallback = app(SettingsManager::class)->getGlobal('account.closure_request_email');
-                $operatorEmail = is_string($fallback) ? $fallback : '';
-            }
-
-            if (trim((string) $operatorEmail) !== '') {
-                Notification::route(EmailServiceChannel::class, trim((string) $operatorEmail))
+            if ($operatorEmail !== '') {
+                Notification::route(EmailServiceChannel::class, $operatorEmail)
                     ->notify(new NewTenantRegisteredNotification($event->organization, $event->owner));
             }
         });
@@ -601,16 +638,26 @@ class AppServiceProvider extends ServiceProvider
         //     null on a worker, so reading it there would put the platform's name
         //     in a whitelabel tenant's e-mail.
         Event::listen(PasswordResetRequested::class, function (PasswordResetRequested $event) {
+            $link = ['token' => $event->token, 'email' => $event->user->email];
+
             $event->user->notify(new PasswordResetNotification(
                 user: $event->user,
                 token: $event->token,
-                resetUrl: route('password.reset', [
-                    'token' => $event->token,
-                    'email' => $event->user->email,
-                ], absolute: true),
+                // A super-admin sets the password on the platform's address, also when
+                // the reset was asked for on a company's site.
+                resetUrl: $event->user->hasRole('super-admin') && request()->attributes->has('tenant')
+                    ? TenantUrl::route(null, 'password.reset', $link)
+                    : route('password.reset', $link, absolute: true),
                 appName: app(SettingsManager::class)->appName(),
                 expiresInMinutes: (int) config('auth.passwords.users.expire', 60),
             ));
+        });
+
+        // A super-admin's password was reset: the account and the operator are told.
+        Event::listen(PasswordReset::class, function (PasswordReset $event) {
+            if ($event->user instanceof User && $event->user->hasRole('super-admin')) {
+                rescue(fn () => $this->announceSuperAdminPasswordReset($event->user));
+            }
         });
 
         // Admin Created User (password setup email)

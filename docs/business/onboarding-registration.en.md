@@ -144,7 +144,9 @@ in the Platform panel. Inactive orgs are backfilled to
 ## Password reset & setup
 
 **Standard reset** (any user): `GET /password/reset` → email link →
-`GET /password/reset/{token}` → `POST`, throttled 5/min.
+`GET /password/reset/{token}` → `POST`, throttled 5/min. A customer and a staff
+member are then signed in straight away. The business owner (`admin`) and the
+operator sign in with the new password.
 
 **Admin-created staff setup**: admin creates a staff user in Filament →
 `User::initiatePasswordSetup()` generates a 30-minute token → setup email
