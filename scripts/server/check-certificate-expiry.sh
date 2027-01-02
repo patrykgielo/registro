@@ -41,11 +41,11 @@
 # -- one shared cert file answers every server block regardless of what name
 # is presented (edge-tls.conf's own header). On a legacy-free machine
 # (PreProd, instalacja-tenanta-od-zera.md 10.3) CERT_DIR is set to the bare
-# apex (e.g. registroapps.com) purely as certbot's `--cert-name` LABEL --
+# apex (e.g. example.com) purely as certbot's `--cert-name` LABEL --
 # that section explicitly documents the apex itself is NEVER a SAN on the
-# certificate, only `<slug>.registroapps.com` per tenant is. Once per-domain
+# certificate, only `<slug>.example.com` per tenant is. Once per-domain
 # SNI-based cert selection ships (edge-tls.conf's own documented next step),
-# presenting SNI=registroapps.com will hit whatever server block matches
+# presenting SNI=example.com will hit whatever server block matches
 # that exact name, if any -- not necessarily the certificate actually
 # protecting real tenant traffic. Whoever does that wildcard work should
 # revisit this default (point REGISTRO_CERT_CHECK_SNI at a real tenant

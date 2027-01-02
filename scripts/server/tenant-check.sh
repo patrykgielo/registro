@@ -38,7 +38,7 @@ readonly LOG_FILE="${REGISTRO_TENANT_CHECK_LOG:-/var/log/registro-tenant-check.l
 # overwrite it -- see that script's own comment. SIGKILL is the one death
 # none of those checkpoints can catch, which leaves RUNNING stuck forever
 # with the timestamp of whatever run died. A real, in-progress apply is
-# never running this long -- the full happy path (git clone through backup)
+# never running this long -- the full happy path (release files through backup)
 # was timed at well under 3 minutes end to end -- so anything older than
 # this is a crashed run, not a live one.
 readonly STUCK_RUNNING_THRESHOLD_SECONDS=1800
@@ -69,8 +69,7 @@ fi
 for SLUG in "${SLUGS[@]}"; do
     STACK_DIR="${STACKS_ROOT}/${SLUG}"
     # apply.sh's own bookkeeping (lock/log/status/pre-apply dumps) -- kept out
-    # of STACK_DIR itself, which is a live git working tree. See apply.sh's
-    # own STATE_DIR comment for why.
+    # of STACK_DIR itself. See apply.sh's own STATE_DIR comment for why.
     STATE_DIR="${STACKS_ROOT}/.state/${SLUG}"
     ENV_FILE="${STACK_DIR}/.env"
     NGINX_CONTAINER="tenant-${SLUG}-nginx"

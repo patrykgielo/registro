@@ -17,6 +17,9 @@ individually reproduced against real Docker/restic state except the
 port-allocation race under genuine concurrent load (noted as such in its own
 section). See "What was actually run" below for all three rounds. **Not
 deployed anywhere** — no server has `/opt/stacks` yet.
+**Release files:** since 2027-01-02 `apply` copies them from an installed
+[server package](server-package.md). Passages below that mention `git clone` describe how it worked
+when that bug was found or that run was made.
 **Related:** [Tenant Compose Stack](tenant-compose-stack.md) (task 4 — the
 per-tenant compose file `apply` reconciles), [Edge Stack](edge-stack.md) (task 5
 — the ingress `apply`'s edge-sync step attaches to), [Tenant-Stack
@@ -186,14 +189,14 @@ Four keys total, two required unconditionally:
 
 | key | required? | read at | behavior if absent |
 |---|---|---|---|
-| `APP_DOMAIN` | yes, unless `apply.sh` is given an explicit `[hosts]` argument | `apply.sh:205`, `sync-certificate.sh:301` (optional there — only gates whether `www.<domain>` is probed) | `apply.sh` refuses immediately, before touching disk or Docker |
-| `CERT_DIR` | yes, always | `apply.sh:956` (edge-sync step), `sync-certificate.sh:72` | both `die()` immediately |
-| `NGINX_RELOAD_CONTAINER` | no (defaults to `registro-nginx`) — but see the legacy-free case below | `sync-certificate.sh:86` | reload targets `registro-nginx`, which is correct on the legacy shared stack and wrong on a machine that never ran it |
-| `MAIL_FROM_ADDRESS` | no | `sync-certificate.sh:89` | falls back to `admin@${CERT_DIR}` — where Let's Encrypt sends expiry warnings. **Whether that mailbox receives anything is unverified.** Does not block issuance; loses the warning |
+| `APP_DOMAIN` | yes, unless `apply.sh` is given an explicit `[hosts]` argument | `apply.sh`, `sync-certificate.sh` (optional there — only gates whether `www.<domain>` is probed) | `apply.sh` refuses immediately, before touching disk or Docker |
+| `CERT_DIR` | yes, always | `apply.sh` (edge-sync step), `sync-certificate.sh` | both `die()` immediately |
+| `NGINX_RELOAD_CONTAINER` | no (defaults to `registro-nginx`) — but see the legacy-free case below | `sync-certificate.sh` | reload targets `registro-nginx`, which is correct on the legacy shared stack and wrong on a machine that never ran it |
+| `MAIL_FROM_ADDRESS` | no | `sync-certificate.sh` | falls back to `admin@${CERT_DIR}` — where Let's Encrypt sends expiry warnings. **Whether that mailbox receives anything is unverified.** Does not block issuance; loses the warning |
 
-`apply.sh` also requires `${LEGACY_APP_DIR}/.git` to exist (line 486 — a real git checkout, to
-determine the origin to clone tenants from), which is not an `.env` key but is the other genuine
-precondition on this directory. Nothing else in `.env.production.example` — `APP_KEY`,
+`apply.sh` also requires the edge's compose file in that directory (it comes from the
+[server package](server-package.md), or from the clone on a machine with the shared stack) and the
+requested release in `/opt/registro/releases/<tag>/`. It needs no git. Nothing else in `.env.production.example` — `APP_KEY`,
 `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`, every `MAIL_*` besides `MAIL_FROM_ADDRESS`,
 every `P24_*`, ... — is read by either script; those belong to `docker-compose.prod.yml`'s own
 containers.
@@ -393,7 +396,7 @@ open questions" below rests on this file being trustworthy. A stale `OK` is
 worse than no file at all.
 
 **The fix:** `write_status "RUNNING" ""` is now written unconditionally, as the
-very first thing after the per-tenant lock is acquired — before git clone,
+very first thing after the per-tenant lock is acquired — before the release files,
 before `.env.secrets`, before anything. From that point on, the file can only
 read `OK` again if the single, explicit `write_status "OK"` call at the very
 end of a successful run actually executes. Every other exit path — `die()`,
@@ -401,7 +404,7 @@ the new `on_signal` handler (HUP/INT/TERM, mirroring `deploy.sh`'s own
 pattern), and `on_exit`'s catch-all fallback — overwrites it to `FAILED`
 first. An interrupted run, however it dies, is left at `RUNNING` at worst,
 never a false `OK`. `check.sh` treats a `RUNNING` status older than 30 minutes
-(the full happy path, git clone through backup, was timed at well under 3
+(the full happy path, release files through backup, was timed at well under 3
 minutes) as a crashed run, not a live one — the residual case (SIGKILL, which
 cannot be trapped at all) is what that threshold exists for.
 
@@ -507,7 +510,7 @@ here:
   identical re-run does not cleanly retry — it fails again with "column
   already exists" and needs manual schema surgery, not just another `apply`.
   "A re-run is a clean retry" is true of every step **above** the migrate
-  step (git clone, `.env.secrets`, port/subnet allocation, `.env`
+  step (release files, `.env.secrets`, port/subnet allocation, `.env`
   reconciliation) and *false* of the migration itself, which is why its own
   `die()` message points at the pre-migration dump (`PRE_DUMP`) rather than
   promising a clean retry.

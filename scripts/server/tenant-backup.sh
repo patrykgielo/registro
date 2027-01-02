@@ -51,9 +51,8 @@ STACK_DIR="${STACKS_ROOT}/${SLUG}"
 # that interpolation would succeed right now.
 readonly TENANT_PREFIX="tenant-${SLUG}"
 # Same file apply.sh itself logs to -- STACKS_ROOT/.state/<slug>/apply.log,
-# never inside STACK_DIR, which is a live git working tree (see apply.sh's
-# own STATE_DIR comment: anything written into it outside a clone can make a
-# later `git clone`/checkout see a non-empty directory). Cron-triggered
+# never inside STACK_DIR, which holds only the release's files and the tenant's
+# configuration (see apply.sh's own STATE_DIR comment). Cron-triggered
 # backups land in the same file as apply runs for that tenant.
 LOG_FILE="${STACKS_ROOT}/.state/${SLUG}/apply.log"
 COMPOSE_ARGS=(-f "$COMPOSE_FILE" -f "$TENANT_NETWORK_OVERRIDE")

@@ -19,7 +19,7 @@ return new class extends Migration
      * Same reason as every other seed/patch migration for this table
      * (migrations.md → "Nowy email_templates key = też migracja danych"):
      * EmailTemplateSeeder only ever runs once per stack, at first-tenant provisioning.
-     * Every already-provisioned stack — including UAT's `budowlana` — keeps the old,
+     * Every already-provisioned stack keeps the old,
      * unenriched body forever without this migration, and every render leaves the new
      * tokens ({{payment_note}} etc.) untouched literal text the moment the notification
      * code starts sending them (EmailTemplate::substitutePlaceholders() only replaces

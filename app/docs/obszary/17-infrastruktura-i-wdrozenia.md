@@ -1,6 +1,6 @@
 # Obszar 17: Infrastruktura i wdrożenia
 
-**Poziom ryzyka:** krytyczny ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 30.12.2026.
+**Poziom ryzyka:** krytyczny ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 2.01.2027.
 
 Wszystko między zmergowanym commitem a działającą stroną: obrazy, stosy Docker Compose, nginx,
 skrypty serwerowe, kopie, certyfikaty i GitHub Actions. Dzięki temu wypożyczalnia ma swój panel
@@ -35,6 +35,8 @@ i wolumeny).
 | `docker-compose.staging.yml`, `.dev.yml`, `.docs.yml`, `.worktree.yml` | staging, wariant dev, portal dokumentacji, testy w katalogu roboczym |
 | `docker/nginx/**` **(gorący)** | konfiguracje lokalne, produkcyjne (szablony HTTP, TLS, jednej firmy) i brzegu; nagłówki bezpieczeństwa |
 | `scripts/server/apply.sh` | instalacja i każde kolejne wydanie stosu jednej firmy |
+| `scripts/release/build-server-package.sh`, `scripts/server/package.manifest` | paczka wydania na serwer i jedyny spis jej plików |
+| `scripts/server/install-release.sh`, `place-release-files.sh` | instalacja paczki; kopiowanie plików i przejście z klona |
 | `scripts/server/deploy.sh` | `deploy`, `rollback`, `status` stosu wspólnego (wymuszone polecenie SSH) |
 | `scripts/setup-production-server.sh`, `scripts/deploy-init.sh` | przygotowanie maszyny; pierwsza instalacja stosu wspólnego |
 | `scripts/server/tenant-backup.sh`, `tenant-restore.sh` | kopia bazy i plików (restic); odtworzenie próbne albo na żywo |
@@ -70,13 +72,16 @@ bieżące ścieżki serwerowe są w `scripts/server/`. W korzeniu leżą też bi
 | 13 | nginx startuje, gdy kontener za nim nie odpowiada na nazwę (upstream przez zmienną) | `docker/nginx/**` | `19_nginx_no_hardcoded_proxy_upstream.sh` (tylko `default.conf` i `app.staging.conf`); konfiguracje produkcyjne i brzegu: brak testu |
 | 14 | PR do `develop` uruchamia cały zestaw Unit i Feature (poza PR z samą dokumentacją), a bramka wdrożenia używa silników bazy i Redisa z produkcji | `test.yml`, `deploy-production.yml` | `30_deploy_production_db_engine_matches_prod.sh`, `53_ci_pr_docs_only_classifier.sh`, `54_ci_phpunit_shards_partition.sh`, `55_ci_test_workflow_gate_wiring.sh` |
 | 15 | Edycja pliku compose nie zmienia działających kontenerów: po zmianie trzeba je odtworzyć i porównać z `config --services` | `deployment.md` | brak testu |
+| 16 | Serwer dostaje pliki jednego wydania z paczki, nigdy klon; plik spoza `package.manifest` na serwer nie trafi, a niekompletna paczka niczego nie zmienia | `server-package.md` | `77_…`, `78_…`, `80_…`, `81_…` |
+| 17 | Przejście z klona na paczkę nie rusza plików, których git nie śledzi, i nie dotyka klona stosu wspólnego | `server-package.md` | `79_clone_becomes_package_without_data_loss.sh` |
+| 18 | Obraz i paczka nie zawierają dokumentacji, konfiguracji agentów ani nazw naszych maszyn i domen | `server-package.md` | `77_…`, `82_image_context_carries_no_docs_or_tooling.sh` |
 
 Przypadki bez ścieżki leżą w `tests/shell/cases/`.
 
 ## Testy obszaru
 
 ```bash
-bash tests/shell/run.sh          # wszystkie przypadki z tests/shell/cases/ (01–71)
+bash tests/shell/run.sh          # wszystkie przypadki z tests/shell/cases/ (01–82)
 docker compose exec -T app ./vendor/bin/pint --test
 docker compose exec -T app php artisan test --parallel
 bash scripts/test-concurrency.sh # osobny, jednorazowy mysql:8.0
@@ -110,7 +115,7 @@ bash scripts/test-concurrency.sh # osobny, jednorazowy mysql:8.0
 ## Dokumentacja do aktualizacji przy zmianie
 
 - `app/docs/deployment/instalacja-tenanta-od-zera.md` — ścieżka operatora.
-- `app/docs/deployment/tenant-apply.md`, `tenant-compose-stack.md`, `edge-stack.md`, `base-image-split.md`.
+- `app/docs/deployment/server-package.md`, `tenant-apply.md`, `tenant-compose-stack.md`, `edge-stack.md`, `base-image-split.md`.
 - `app/docs/deployment/environment-variables.md` — nowa lub zmieniona zmienna.
 - `.github/workflows/RELEASE_PROCESS.md` — zmiana przepływu wydania.
 - `app/docs/guides/lokalny-start-wsl.md` — start lokalny.
@@ -120,7 +125,8 @@ bash scripts/test-concurrency.sh # osobny, jednorazowy mysql:8.0
 - **Workflowy.** Sam uruchamia się `test.yml` (PR do `develop`); pozostałe startują ręcznie. Push
   tagu niczego nie wdraża. Wdrożenie z `deploy-production.yml` przyjmuje istniejący tag i trafia na
   jeden skonfigurowany cel.
-- **Dwie ścieżki wydania.** `deploy.sh` obsługuje stos wspólny, `apply.sh` stos jednej firmy.
+- **Dwie ścieżki wydania.** `deploy.sh` obsługuje stos wspólny (z klona repozytorium), `apply.sh` stos
+  jednej firmy (z paczki w `/opt/registro/releases/<tag>/`, którą wcześniej kładzie `install-release.sh`).
   `apply.sh` robi zrzut bazy przed migracją (gdy MySQL stosu już działa) i kopię restic po wydaniu
   (`DEGRADED`, kod 5: wydanie działa, kopia się nie udała). Kopia wymaga zainstalowanego `restic`:
   bez niego krok jest pomijany z ostrzeżeniem w dzienniku. `rollback` w `deploy.sh` nie cofa schematu.

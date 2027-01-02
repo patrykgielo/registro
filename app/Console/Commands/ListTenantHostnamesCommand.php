@@ -13,9 +13,9 @@ use Illuminate\Console\Command;
  *
  * Exists because this installation uses one certificate carrying every tenant
  * subdomain as a SAN, re-issued via HTTP-01 whenever the tenant list changes --
- * NOT because a wildcard is unobtainable. The app domain is registrolabs.com, a
+ * NOT because a wildcard is unobtainable. The app domain (say example.com) is a
  * domain we own and control the DNS zone for, so a wildcard (DNS-01, publishing
- * _acme-challenge.registrolabs.com TXT) is technically obtainable. It just isn't
+ * _acme-challenge.example.com TXT) is technically obtainable. It just isn't
  * implemented yet: Hostinger (where the zone is parked) is supported by neither
  * certbot's DNS plugins nor acme.sh's dnsapi, so DNS-01 would need custom certbot
  * --manual-auth-hook/--manual-cleanup-hook scripts against Hostinger's REST API

@@ -5,11 +5,18 @@
 # Prepares a bare Ubuntu 24.04 VPS to run Registro. Machine only -- it installs
 # no application, pulls no image, touches no database.
 #
-# Unlike setup-staging-server.sh (which drives a remote host over SSH from a
-# laptop), this runs ON the server, as root:
+# Runs ON the server, as root, from an unpacked server package -- the operator
+# scripts it installs are the ones in that package, all from one release. How
+# to build the package and copy it here: scripts/release/build-server-package.sh
+# prints the commands.
 #
-#   scp scripts/setup-production-server.sh scripts/server/deploy.sh root@HOST:/root/
-#   ssh root@HOST 'bash /root/setup-production-server.sh'
+#   bash /root/registro-server-<tag>/scripts/setup-production-server.sh [--shared-stack]
+#
+# --shared-stack: this machine also runs the shared multi-tenant stack, which
+# lives in its own git checkout and is released by deploy.sh.
+#
+# Before the first change it checks that the package is complete and that root
+# can log in with a key. Either one missing ends the run with nothing touched.
 #
 # Idempotent: safe to re-run. Every step checks its own end state first, so a
 # half-finished run can simply be repeated.
@@ -35,9 +42,66 @@ log()  { echo -e "${GREEN}[+]${NC} $*"; }
 warn() { echo -e "${YELLOW}[!]${NC} $*"; }
 die()  { echo -e "${RED}[x]${NC} $*" >&2; exit "${2:-1}"; }
 
+SHARED_STACK=false
+for arg in "$@"; do
+    case "$arg" in
+        --shared-stack) SHARED_STACK=true ;;
+        *) die "unknown argument: ${arg} (only --shared-stack is accepted)" ;;
+    esac
+done
+readonly SHARED_STACK
+
 [ "$(id -u)" -eq 0 ] || die "run as root"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = "ubuntu" ] || warn "not Ubuntu (${ID:-unknown}) -- proceeding anyway"
+
+###############################################################################
+log "Checks before the first change"
+###############################################################################
+
+PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly PACKAGE_DIR
+readonly INSTALL_RELEASE="${PACKAGE_DIR}/scripts/server/install-release.sh"
+INSTALL_OPTIONS=()
+[ "$SHARED_STACK" = false ] || INSTALL_OPTIONS+=(--shared-stack)
+
+[ -f "$INSTALL_RELEASE" ] \
+    || die "${INSTALL_RELEASE} not found -- run this script from an unpacked server package, not on its own. Nothing was changed" 2
+bash "$INSTALL_RELEASE" --verify-only ${INSTALL_OPTIONS[@]+"${INSTALL_OPTIONS[@]}"} \
+    || die "the server package is not usable (see above). Nothing was changed" 2
+
+# This script turns password login off further down. Prints why root could not
+# get back in with a key afterwards; prints nothing when it could.
+root_key_problem() {
+    local file="$1" owner="$2" path line usable=false
+    [ -s "$file" ] || { echo "${file} is missing or empty"; return 0; }
+    # sshd (StrictModes) silently ignores the file when anyone else can write
+    # to it or to a directory above it.
+    for path in "$file" "$(dirname "$file")" "$(dirname "$(dirname "$file")")"; do
+        if [ "$(stat -c %U "$path")" != "$owner" ] || [ $((0$(stat -c %a "$path") & 022)) -ne 0 ]; then
+            echo "${path} must belong to ${owner} and be writable only by ${owner}, or sshd ignores the key"
+            return 0
+        fi
+    done
+    while IFS= read -r line || [ -n "$line" ]; do
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+        # Only a bare key, or one whose options take nothing away from a login.
+        # Anything else may let nobody in: a forced command (cloud images ship
+        # root's key with one that prints "please log in as ubuntu"), an
+        # address the operator is not at, an expiry date, an unknown option.
+        shopt -s nocasematch
+        [[ "$line" =~ ^[[:space:]]*(((no-)?(port-forwarding|agent-forwarding|x11-forwarding|user-rc)|pty)(,((no-)?(port-forwarding|agent-forwarding|x11-forwarding|user-rc)|pty))*[[:space:]]+)?(ssh-|ecdsa-|sk-) ]] \
+            || { shopt -u nocasematch; continue; }
+        shopt -u nocasematch
+        if ssh-keygen -l -f /dev/stdin <<<"$line" >/dev/null 2>&1; then usable=true; fi
+    done <"$file"
+    [ "$usable" = true ] || echo "${file} has no key without restrictions (a forced command, from=, an expiry date and similar do not count)"
+}
+
+KEY_PROBLEM="$(root_key_problem /root/.ssh/authorized_keys root)"
+[ -z "$KEY_PROBLEM" ] \
+    || die "${KEY_PROBLEM}. Password login is about to be disabled and nobody could log in. Add your public key, log in with it once, then run this again. Nothing was changed" 2
+log "Root has an unrestricted key"
 
 ###############################################################################
 log "System packages"
@@ -47,9 +111,11 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get upgrade -y -qq
 apt-get install -y -qq \
-    ca-certificates curl wget git gnupg lsb-release unzip \
+    ca-certificates curl wget gnupg lsb-release unzip \
     ufw htop vim certbot unattended-upgrades jq \
     dnsutils restic
+# Only the shared stack is released from a git checkout.
+[ "$SHARED_STACK" = false ] || apt-get install -y -qq git
 
 # dnsutils: `dig`, apply.sh's own precondition before attaching a tenant to
 # the edge -- see app/docs/deployment/tenant-apply.md.
@@ -180,17 +246,6 @@ log "Directories"
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$PROJECT_DIR"
 install -d -m 755 -o root -g root "$DEPLOY_SCRIPT_DIR"
 
-# The forced-command target must not be writable by the account it constrains.
-if [ -f "$(dirname "$0")/server/deploy.sh" ]; then
-    install -m 755 -o root -g root "$(dirname "$0")/server/deploy.sh" "${DEPLOY_SCRIPT_DIR}/deploy.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/deploy.sh"
-elif [ -f /root/deploy.sh ]; then
-    install -m 755 -o root -g root /root/deploy.sh "${DEPLOY_SCRIPT_DIR}/deploy.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/deploy.sh from /root/deploy.sh"
-else
-    warn "deploy.sh not found -- copy scripts/server/deploy.sh to ${DEPLOY_SCRIPT_DIR}/deploy.sh manually"
-fi
-
 install -m 664 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /dev/null /var/log/registro-deploy.log 2>/dev/null || true
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /var/backups/registro
 
@@ -211,17 +266,11 @@ log "Tenant stacks (task 6, stack-per-tenant epic)"
 install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /opt/stacks
 install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" /opt/registro/tenant-backups
 
-for script in apply.sh tenant-check.sh tenant-backup.sh; do
-    if [ -f "$(dirname "$0")/server/${script}" ]; then
-        install -m 755 -o root -g root "$(dirname "$0")/server/${script}" "${DEPLOY_SCRIPT_DIR}/${script}"
-        log "Installed ${DEPLOY_SCRIPT_DIR}/${script}"
-    elif [ -f "/root/${script}" ]; then
-        install -m 755 -o root -g root "/root/${script}" "${DEPLOY_SCRIPT_DIR}/${script}"
-        log "Installed ${DEPLOY_SCRIPT_DIR}/${script} from /root/${script}"
-    else
-        warn "${script} not found -- copy scripts/server/${script} to ${DEPLOY_SCRIPT_DIR}/${script} manually"
-    fi
-done
+# All operator scripts, the edge files and this release's tenant files, from one
+# package. Root-owned: the scripts run from root's cron, and deploy.sh is a
+# forced command that the account it constrains must not be able to edit.
+bash "$INSTALL_RELEASE" ${INSTALL_OPTIONS[@]+"${INSTALL_OPTIONS[@]}"} \
+    || die "installing the server package failed (see above) -- fix that and run this script again" 2
 
 install -m 644 -o root -g root /dev/null /var/log/registro-tenant-check.log 2>/dev/null || true
 
@@ -239,23 +288,10 @@ log "Installed /etc/cron.d/registro-tenant-check (every 30 min, silent when clea
 
 # Certificate reconciliation.
 #
-# A wildcard certificate is not obtainable on a hostname inside Hostinger's own
-# hstgr.cloud zone -- Let's Encrypt issues wildcards only via DNS-01, and the
-# _acme-challenge TXT would have to be published in a zone we do not control.
-# Instead one certificate carries every tenant subdomain as a SAN, re-issued
-# over HTTP-01 whenever the tenant list changes. Root-owned because certbot
-# writes /etc/letsencrypt and nginx has to be reloaded.
-if [ -f "$(dirname "$0")/server/sync-certificate.sh" ]; then
-    install -m 755 -o root -g root "$(dirname "$0")/server/sync-certificate.sh" \
-        "${DEPLOY_SCRIPT_DIR}/sync-certificate.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/sync-certificate.sh"
-elif [ -f /root/sync-certificate.sh ]; then
-    install -m 755 -o root -g root /root/sync-certificate.sh "${DEPLOY_SCRIPT_DIR}/sync-certificate.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/sync-certificate.sh from /root/"
-else
-    warn "sync-certificate.sh not found -- tenant subdomains will show certificate warnings"
-fi
-
+# One certificate carries every tenant hostname as a SAN, re-issued over HTTP-01
+# whenever the tenant list changes (why not a wildcard: sync-certificate.sh's
+# own header). Root-owned because certbot writes /etc/letsencrypt and nginx has
+# to be reloaded.
 install -m 644 -o root -g root /dev/null /var/log/registro-certificate.log 2>/dev/null || true
 
 # Every 15 minutes: the script exits immediately when the name set is unchanged,
@@ -280,17 +316,6 @@ log "Installed /etc/cron.d/registro-certificate (every 15 min, no-op when unchan
 # against a value (days until expiry) that does not change meaningfully
 # faster than once a day, unlike the reconciler's own name-list, which can
 # change the moment a tenant is provisioned.
-if [ -f "$(dirname "$0")/server/check-certificate-expiry.sh" ]; then
-    install -m 755 -o root -g root "$(dirname "$0")/server/check-certificate-expiry.sh" \
-        "${DEPLOY_SCRIPT_DIR}/check-certificate-expiry.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/check-certificate-expiry.sh"
-elif [ -f /root/check-certificate-expiry.sh ]; then
-    install -m 755 -o root -g root /root/check-certificate-expiry.sh "${DEPLOY_SCRIPT_DIR}/check-certificate-expiry.sh"
-    log "Installed ${DEPLOY_SCRIPT_DIR}/check-certificate-expiry.sh from /root/"
-else
-    warn "check-certificate-expiry.sh not found -- nothing will notice if certificate renewal silently stops working"
-fi
-
 install -m 644 -o root -g root /dev/null /var/log/registro-certificate-expiry.log 2>/dev/null || true
 
 # Same silent-when-clean convention as tenant-check.sh/sync-certificate.sh
@@ -464,8 +489,13 @@ check() {
 check "docker runs"                       "docker run --rm hello-world"
 check "${DEPLOY_USER} can use docker"     "su - ${DEPLOY_USER} -c 'docker ps'"
 check "${PROJECT_DIR} owned by ${DEPLOY_USER}" "[ \"\$(stat -c %U ${PROJECT_DIR})\" = ${DEPLOY_USER} ]"
-check "deploy.sh installed root:root"     "[ \"\$(stat -c '%U:%a' ${DEPLOY_SCRIPT_DIR}/deploy.sh)\" = 'root:755' ]"
-check "deploy.sh not writable by ${DEPLOY_USER}" "! su - ${DEPLOY_USER} -c 'test -w ${DEPLOY_SCRIPT_DIR}/deploy.sh'"
+INSTALLED_SCRIPTS="$(awk '$1 == "tool" { n = split($2, p, "/"); print p[n] }' "${PACKAGE_DIR}/scripts/server/package.manifest")"
+[ "$SHARED_STACK" = false ] || INSTALLED_SCRIPTS+=" deploy.sh"
+for script in $INSTALLED_SCRIPTS; do
+    check "${script} installed root:root"     "[ \"\$(stat -c '%U:%a' ${DEPLOY_SCRIPT_DIR}/${script})\" = 'root:755' ]"
+    check "${script} not writable by ${DEPLOY_USER}" "! su - ${DEPLOY_USER} -c 'test -w ${DEPLOY_SCRIPT_DIR}/${script}'"
+done
+check "scripts' version can be read"      "grep '^v[0-9]' ${DEPLOY_SCRIPT_DIR}/TOOLS_VERSION"
 check "swap active"                       "swapon --show --noheadings | grep ."
 check "ufw active"                        "ufw status | grep 'Status: active'"
 check "ufw covers IPv6"                   "grep '^IPV6=yes' /etc/default/ufw"
@@ -492,60 +522,49 @@ fi
 
 cat <<EOF
 
-$(log "Server ready. Remaining manual steps:")
+$(log "Server ready. Scripts: $(cat "${DEPLOY_SCRIPT_DIR}/TOOLS_VERSION") (${DEPLOY_SCRIPT_DIR}/TOOLS_VERSION). Remaining manual steps:")
 
-  1. Replace ${DEPLOY_USER}'s authorized_keys with the CI key, prefixed by the
-     forced command (one line, no wrapping) -- ONLY needed if this machine
-     will run the legacy shared stack under CI (path 3a below). A path-3b
-     (control-plane-only) machine is never touched by CI's deploy.sh, so this
-     key is optional there; ${DEPLOY_USER} still needs its own normal,
-     unrestricted key either way, for the apply.sh/tenant-check.sh/
-     sync-certificate.sh commands both paths run by hand over plain SSH:
+  1. Replace ${DEPLOY_USER}'s authorized_keys with its own key.
 
-       command="${DEPLOY_SCRIPT_DIR}/deploy.sh",no-pty,no-agent-forwarding,no-port-forwarding,no-X11-forwarding,restrict ssh-ed25519 AAAA... ci@github
-
-  2. As ${DEPLOY_USER}, log in to GHCR once so deploys need no token:
+  2. As ${DEPLOY_USER}, log in to the image registry once so releases need no token:
        su - ${DEPLOY_USER} -c 'docker login ghcr.io -u <user> --password-stdin'
 
-  3. git clone the repository into ${PROJECT_DIR} as ${DEPLOY_USER}. This
-     checkout is the CONTROL PLANE for every tenant apply.sh will ever
-     provision on this box (git remote to clone from, CERT_DIR/APP_DOMAIN to
-     read) -- whether or not it also runs the legacy shared stack itself.
-     Pick exactly ONE of the two paths below; see
-     app/docs/deployment/instalacja-tenanta-od-zera.md (two-machines model)
-     for the reasoning:
+EOF
 
-     3a. This machine ALSO runs the legacy shared stack (today's UAT model):
-           create .env from .env.production.example and run
-           ./scripts/validate-env.sh production, then scripts/deploy-init.sh
-           to bring docker-compose.prod.yml up.
+if [ "$SHARED_STACK" = true ]; then
+    cat <<EOF
+  3. Give the CI key the forced command (one line, no wrapping):
 
-     3b. This machine is control-plane ONLY (PreProd model -- see that
-         runbook's Część 10): the checkout's own docker-compose.prod.yml is
-         NEVER brought up here. Create .env containing ONLY the keys
-         apply.sh/sync-certificate.sh actually read from it -- everything
-         else in .env.production.example (APP_KEY, DB_PASSWORD,
-         REDIS_PASSWORD, ...) is read by containers this path never starts,
-         so validate-env.sh production would refuse over secrets nothing on
-         this path needs, and deploy-init.sh must NOT be run here:
+       command="${DEPLOY_SCRIPT_DIR}/deploy.sh",no-pty,no-agent-forwarding,no-port-forwarding,no-X11-forwarding,restrict ssh-ed25519 AAAA... ci
 
-           APP_DOMAIN=<this machine's tenant domain, e.g. registroapps.com>
-           CERT_DIR=<bare domain above -- the certbot --cert-name this
-                     machine's certificate will be pinned to; chosen now,
-                     confirmed once sync-certificate.sh issues it for real>
-           NGINX_RELOAD_CONTAINER=registro-edge-nginx
+  4. git clone the repository into ${PROJECT_DIR} as ${DEPLOY_USER}, create .env
+     from .env.production.example, run ./scripts/validate-env.sh production, then
+     scripts/deploy-init.sh to bring docker-compose.prod.yml up.
 
-         The last line matters from the FIRST certificate onward, not only
-         after some later cutover: on this path the edge (docker-compose.
-         edge.yml's registro-edge-nginx) is the ONLY nginx that will ever
-         hold ports 80/443 here -- there is no legacy nginx to hand off
-         from. sync-certificate.sh's built-in default ("registro-nginx") is
-         correct for path 3a and wrong here, since that container never
-         exists on this path; left unset, the very first certificate
-         request would succeed and then die() on the reload step
-         immediately after.
+EOF
+else
+    cat <<EOF
+  3. As ${DEPLOY_USER}, create ${PROJECT_DIR}/.env with ONLY these keys. The
+     shared stack is never started here, so nothing else is read from it, and
+     neither validate-env.sh nor deploy-init.sh belongs on this machine:
 
-  4. Verify nothing but 22/80/443 is reachable once the stack is up:
+       APP_DOMAIN=<this machine's domain, e.g. example.com>
+       CERT_DIR=<the same domain -- the name certbot files the certificate under>
+       NGINX_RELOAD_CONTAINER=registro-edge-nginx
+
+     The last line matters from the FIRST certificate on: the edge is the only
+     nginx on ports 80/443 here. Without it sync-certificate.sh reloads
+     "registro-nginx", which does not exist on this machine, and stops with an
+     error right after a successful certificate request.
+
+  4. As ${DEPLOY_USER}, start the edge and install the first tenant:
+     ${DEPLOY_SCRIPT_DIR}/apply.sh <slug> $(cat "${PACKAGE_DIR}/RELEASE") <hosts> --foreground
+
+EOF
+fi
+
+cat <<EOF
+  5. Verify nothing but 22/80/443 is reachable once the stack is up:
        ss -tlnp && docker ps --format '{{.Names}} {{.Ports}}'
 
 EOF
