@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\OrderItemExtensionRequest;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantUrl;
@@ -20,10 +22,12 @@ use Illuminate\Support\Facades\Log;
 class RentalExtensionApprovedNotification extends Notification implements ShouldBeUnique, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
+    use ShowsOrderSteps;
 
     public function __construct(public OrderItemExtensionRequest $extensionRequest)
     {
         $this->onQueue('emails');
+        $this->rememberSteps($extensionRequest->order);
     }
 
     public function uniqueId(): string
@@ -43,16 +47,17 @@ class RentalExtensionApprovedNotification extends Notification implements Should
 
     public function toEmailService(object $notifiable, EmailService $emailService): void
     {
+        $language = $notifiable->preferred_language ?? 'pl';
         $req = $this->extensionRequest;
         $appName = app(SettingsManager::class)->appName();
 
         try {
             $emailService->sendFromTemplate(
                 TemplateKey::RENTAL_EXTENSION_APPROVED->value,
-                $notifiable->preferred_language ?? 'pl',
-                $notifiable->email,
+                $language,
+                $this->customerAddress($req->order, $notifiable),
                 [
-                    'customer_name' => trim($notifiable->first_name.' '.$notifiable->last_name),
+                    'customer_name' => $this->customerName($req->order, $notifiable, $language),
                     'order_number' => $req->order->order_number,
                     'service_name' => $req->orderItem->service_name,
                     'new_end_date' => $req->requested_end_date->format('d.m.Y'),
@@ -65,7 +70,8 @@ class RentalExtensionApprovedNotification extends Notification implements Should
                     'extension_request_id' => $req->id,
                     'notification' => 'RentalExtensionApprovedNotification',
                 ],
-                organization: $req->order->organization
+                organization: $req->order->organization,
+                steps: $this->stepsFor(OrderParty::Customer)
             );
         } catch (\Exception $e) {
             Log::error('RentalExtensionApprovedNotification failed', [

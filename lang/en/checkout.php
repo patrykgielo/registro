@@ -107,4 +107,5 @@ return [
         'other_text' => 'Check your order status on the My orders page.',
     ],
     'id_number_label' => 'PESEL or ID card number',
+    'too_many_orders_to_address' => 'Many orders have been placed in the last hour with an address other than the one of the account. Use the address of your account or try again in an hour.',
 ];

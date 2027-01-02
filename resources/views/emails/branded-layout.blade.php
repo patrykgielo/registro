@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', $language ?? app()->getLocale()) }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,7 +10,9 @@
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f3f4f6;padding:24px 0;">
 <tr>
 <td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;">
+{{-- Outlook on Windows ignores max-width, hence its own table. --}}
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-radius:8px;overflow:hidden;">
 <tr>
 <td style="padding:24px;text-align:center;border-bottom:3px solid {{ $brandColor }};">
 @if($logoUrl)
@@ -21,7 +23,7 @@
 </td>
 </tr>
 <tr>
-<td style="padding:32px 24px;color:#111827;font-size:15px;line-height:1.5;">
+<td style="padding:32px 24px;color:#111827;font-size:15px;line-height:1.5;word-break:break-word;">
 {!! $bodyHtml !!}
 </td>
 </tr>
@@ -37,6 +39,7 @@
 </td>
 </tr>
 </table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td>
 </tr>
 </table>

@@ -73,6 +73,52 @@ statuses this side may cancel, what the customer reads, and whether the company 
 - A new reason needs a case, its statuses and a sentence in both languages.
   `OrderCancellationTest::test_every_reason_has_its_own_sentence_in_both_languages` covers every case.
 
+### The steps at the top of every order email (2027-01-02)
+
+Every email about an order opens with the same block: "Step 2 of 4: …", whose turn it is, until when, what comes
+next, and the whole list with a word for each state. It is in the HTML and in the text version, in Polish and English.
+
+| Part | Where |
+|---|---|
+| which steps, their state, who acts, dates | `App\Support\Rental\OrderJourney::of($order)`, a list of `OrderStep` |
+| the sentences | `OrderJourneyWording` (reader + language), texts in `lang/{pl,en}/order_steps.php` |
+| the block in an email | `App\Support\Email\OrderStepsBlock`, view `emails/order-steps.blade.php` |
+| what every notification uses | trait `App\Notifications\Concerns\ShowsOrderSteps` |
+
+- **Pay at pickup has 4 steps** (placed, company confirms, pickup and payment, return), **online has 5** (the online
+  payment comes second). The numbers follow from the list in `OrderJourney::stepsOf()`.
+- **The system adds the block, not the template**: `EmailService::sendFromTemplate(..., steps: …)` puts it above the
+  rendered body, before the branded frame. A company with its own template has it too; when that template is a
+  complete HTML document, the block goes right after `<body>`. A template with no text version does not get one.
+- **The steps are taken in the constructor.** The queue worker reloads the order, and by then it may have moved on.
+  A message queued by an older version has no steps and goes out without the block.
+- **Dates:** pickup and return are days, read from the items at that moment. Items with different dates are shown as
+  "from … to …, depending on the item". A finished step shows a date only when it was recorded (`created_at`,
+  `paid_at`, `completed_at`). `expires_at` is a deadline only while the order is `pending_payment`.
+- **A cancelled order** shows the step it stopped at, read from `state_histories`. When the equipment is still with
+  the customer, the return stays the current step.
+- **There is no "customer confirms the pickup" step yet**, and no email promises one.
+- Also covered: return reminders and the three extension emails. Not covered: `PaymentReconciliationAlertNotification`
+  (an internal alert on the plain `mail` channel) and `RentalCancelledNotification` (a rental entered by hand, with
+  no order). `OrderStepsInMessagesTest::test_every_message_about_an_order_shows_its_steps` fails on a new order
+  message without the block.
+
+**Where the customer's emails go.** To the address typed in the order (`orders.customer_email`), as the checkout
+promises; to the account's address when the order has none. It is read when the email is sent, so a correction made
+in the panel counts. Emails to the company still go to the owner's account.
+
+That address is not confirmed by anybody, hence two guards: the name in the greeting is reduced to letters
+and at most four words (`App\Support\Email\GreetingName`, shared with the email change in the profile), and the
+`checkout-submit` limiter counts orders sent to an address other than the account's own: per mailbox
+(`App\Support\Email\MailboxKey`: one key for every spelling), per account and per IP address. The customer sees a message
+at the email field. The name is left as typed only when the address is the account's own and `email_verified_at` is set.
+Registration confirms no address, so for nearly all customers the name is reduced; do not use `hasVerifiedEmail()` to
+tell known customers from strangers, and remember that `UserFactory` sets it. After the account is deleted the emails go
+to its placeholder address, never to the one in the order.
+
+After this version is installed, an order that is already overdue and has another address than the account gets the
+overdue reminder once more, at the new address: the recipient is a part of the deduplication key.
+
 ### Owner notification for offline (pay-at-pickup) orders (2026-09-20, ClickUp 123k99cvc55)
 
 Before this, `AppServiceProvider`'s `OrderAcceptedOffline` listener notified the customer
@@ -280,6 +326,9 @@ attempted in this branch.
 ---
 
 ## Branded layout wrapper (2026-09-20, ClickUp 123k99cvc56)
+
+**Width (2027-01-02):** 100% with `max-width:600px`, plus a 600 px table for Outlook on Windows only, which ignores
+`max-width`. Before that the frame was 600 px everywhere and had to be scrolled sideways on a phone.
 
 Every order email above is a DB-templated send through `EmailService::sendFromTemplate()`,
 which — until now — handed the rendered `html_body` straight to `SmtpMailer::send()`

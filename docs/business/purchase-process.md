@@ -229,6 +229,25 @@ Wypożyczalnia ma zawsze co najmniej 2 godziny. Gdy w zamówieniu są różne da
 - **Wypożyczalnia potwierdza:** klient dostaje e-mail, zamówienie nie wygasa, a sprzęt czeka do odbioru. Klient płaci przy odbiorze.
 - **Brak potwierdzenia w terminie:** zamówienie anuluje się samo, a klient dostaje e-mail.
 
+## Kroki w każdym mailu
+
+Każdy mail o zamówieniu zaczyna się od kroków: na którym kroku jest zamówienie, czyja teraz kolej, do kiedy i co będzie
+potem. Tak samo wygląda mail do klienta i do wypożyczalni, także gdy firma ma własną treść maili.
+
+| Płatność przy odbiorze | Płatność online |
+|---|---|
+| 1. Złożenie zamówienia | 1. Złożenie zamówienia |
+| 2. Potwierdzenie przez wypożyczalnię | 2. Płatność online |
+| 3. Odbiór sprzętu i zapłata | 3. Potwierdzenie przez wypożyczalnię |
+| 4. Zwrot sprzętu | 4. Odbiór sprzętu |
+| | 5. Zwrot sprzętu |
+
+Po anulowaniu mail pokazuje, na którym kroku zamówienie się zatrzymało. Maile do klienta idą na adres podany w zamówieniu,
+nawet gdy jest inny niż adres konta. Gdy na inny adres niż adres konta złożono w ciągu godziny wiele zamówień, kasa prosi
+o podanie adresu z konta albo odczekanie godziny.
+
+Gdy klient zapłaci przed odbiorem, krok z odbiorem nazywa się „Odbiór sprzętu”, bez zapłaty.
+
 ## Wywoływane powiadomienia
 
 Wszystkie kolejkowane (`ShouldQueue`) na kolejce `emails`.

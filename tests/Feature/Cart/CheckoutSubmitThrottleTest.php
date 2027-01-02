@@ -246,4 +246,68 @@ class CheckoutSubmitThrottleTest extends TestCase
 
         $response->assertStatus(429);
     }
+
+    /**
+     * The order e-mails go to the address typed in the form. Spread over many accounts, the limit per
+     * customer alone would let anybody fill a stranger's mailbox.
+     */
+    public function test_one_typed_address_takes_ten_orders_an_hour_from_all_accounts_together(): void
+    {
+        $this->mock(Przelewy24Service::class, fn ($mock) => $mock->shouldReceive('registerTransaction')->andReturn('https://pay.test/x'));
+        $service = Service::factory()->itemRental()->create(['organization_id' => $this->org->id, 'quantity_total' => 50]);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->submitAsSomebodyNew($service, $i * 10, 'Victim@test.pl')->assertRedirect('https://pay.test/x');
+        }
+
+        $this->submitAsSomebodyNew($service, 200, ' victim@test.pl ')
+            ->assertSessionHasErrors(['customer_email' => __('checkout.too_many_orders_to_address')]);
+        $this->assertDatabaseCount('orders', 10);
+
+        // Other spellings of the same mailbox.
+        foreach (['victim@ｔest.pl', 'victim@test。pl', 'victim+1@test.pl', 'vic.tim@test.pl'] as $i => $spelling) {
+            $this->submitAsSomebodyNew($service, 300 + $i * 10, $spelling)->assertSessionHasErrors('customer_email');
+        }
+
+        // Another address is not touched, nor is the person who has an account with this one.
+        $this->submitAsSomebodyNew($service, 210, 'other@test.pl')->assertRedirect('https://pay.test/x');
+        $this->submitAsSomebodyNew($service, 220, 'victim@test.pl', ownAddress: true)->assertRedirect('https://pay.test/x');
+
+        $this->travel(61)->minutes();
+        $this->submitAsSomebodyNew($service, 230, 'victim@test.pl')->assertRedirect('https://pay.test/x');
+    }
+
+    public function test_changing_the_address_every_time_does_not_get_around_the_limit(): void
+    {
+        $this->mock(Przelewy24Service::class, fn ($mock) => $mock->shouldReceive('registerTransaction')->andReturn('https://pay.test/x'));
+        $service = Service::factory()->itemRental()->create(['organization_id' => $this->org->id, 'quantity_total' => 50]);
+
+        $submit = function (int $i, ?string $email = null) use ($service) {
+            $this->cartWithItem($service, $i * 10);
+
+            return $this->actingAs($this->user)->actingAsTenant($this->org)
+                ->post(route('checkout.submit'), ['customer_email' => $email ?? "stranger{$i}@test.pl"] + $this->validCheckoutPayload());
+        };
+
+        for ($i = 0; $i < 10; $i++) {
+            $submit($i)->assertRedirect('https://pay.test/x');
+        }
+
+        $this->travel(2)->minutes(); // past the limit per minute
+        $submit(20)->assertSessionHasErrors('customer_email');
+        $this->assertDatabaseCount('orders', 10);
+
+        \App\Models\Cart::query()->where('status', 'active')->delete();
+        $submit(21, $this->user->email)->assertRedirect('https://pay.test/x');
+    }
+
+    private function submitAsSomebodyNew(Service $service, int $startOffsetDays, string $email, bool $ownAddress = false): \Illuminate\Testing\TestResponse
+    {
+        $this->user = User::factory()->unverified()->create($ownAddress ? ['email' => $email] : []);
+        $this->cartWithItem($service, $startOffsetDays);
+
+        return $this->actingAs($this->user)
+            ->actingAsTenant($this->org)
+            ->post(route('checkout.submit'), ['customer_email' => $email] + $this->validCheckoutPayload());
+    }
 }

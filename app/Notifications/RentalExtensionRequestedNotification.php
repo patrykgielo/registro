@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\OrderItemExtensionRequest;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantUrl;
@@ -20,10 +22,12 @@ use Illuminate\Support\Facades\Log;
 class RentalExtensionRequestedNotification extends Notification implements ShouldBeUnique, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
+    use ShowsOrderSteps;
 
     public function __construct(public OrderItemExtensionRequest $extensionRequest)
     {
         $this->onQueue('emails');
+        $this->rememberSteps($extensionRequest->order);
     }
 
     public function uniqueId(): string
@@ -65,7 +69,8 @@ class RentalExtensionRequestedNotification extends Notification implements Shoul
                     'extension_request_id' => $req->id,
                     'notification' => 'RentalExtensionRequestedNotification',
                 ],
-                organization: $req->order->organization
+                organization: $req->order->organization,
+                steps: $this->stepsFor(OrderParty::Company, extensionWaits: true)
             );
         } catch (\Exception $e) {
             Log::error('RentalExtensionRequestedNotification failed', [

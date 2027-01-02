@@ -64,6 +64,7 @@ use App\Services\MaintenanceService;
 use App\Services\Sms\SmsApiGateway;
 use App\Services\Sms\SmsGatewayInterface;
 use App\Services\Sms\SmsService;
+use App\Support\Email\MailboxKey;
 use App\Support\IpBucket;
 use App\Support\LocationContext;
 use App\Support\Settings\SettingsManager;
@@ -202,9 +203,40 @@ class AppServiceProvider extends ServiceProvider
         // budget as a real submission. See routes/web.php for the route
         // wiring and the before/after table in the PR description.
         RateLimiter::for('checkout-submit', function (Request $request) {
-            return Limit::perMinute(10)
-                ->by($request->user()?->id ?: $request->ip())
-                ->after(fn ($response) => $request->attributes->get('checkout_order_created') === true);
+            $created = fn ($response) => $request->attributes->get('checkout_order_created') === true;
+
+            $limits = [
+                Limit::perMinute(10)
+                    ->by($request->user()?->id ?: $request->ip())
+                    ->after($created),
+            ];
+
+            // The order e-mails go to the address typed in the form, so without this anybody could
+            // fill a stranger's mailbox with them: counted per mailbox, and per sender because one
+            // mailbox can be spelled in many ways. The address of the account itself is not counted,
+            // so nobody can lock its owner out by spending the mailbox's share.
+            $email = $request->input('customer_email');
+            $email = is_string($email) ? trim($email) : '';
+
+            // A longer one is refused by the form, so it is not worth parsing here.
+            if ($email !== '' && mb_strlen($email) <= 255 && mb_strtolower($email) !== mb_strtolower((string) $request->user()?->email)) {
+                $buckets = [
+                    'order-mailbox:'.MailboxKey::for($email) => 10,
+                    'order-elsewhere:'.$request->user()?->id => 10,
+                    'order-elsewhere-ip:'.IpBucket::for($request->ip()) => 30,
+                ];
+
+                foreach ($buckets as $key => $perHour) {
+                    $limits[] = Limit::perHour($perHour)
+                        ->by($key)
+                        ->after($created)
+                        ->response(fn () => redirect()->back()->withInput()->withErrors([
+                            'customer_email' => __('checkout.too_many_orders_to_address'),
+                        ]));
+                }
+            }
+
+            return $limits;
         });
 
         $this->registerProfileRateLimiters();

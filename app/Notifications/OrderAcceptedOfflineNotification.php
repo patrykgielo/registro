@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Notifications\Concerns\BuildsOrderRentalEmailVariables;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantUrl;
@@ -38,6 +40,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
 {
     use BuildsOrderRentalEmailVariables;
     use Queueable;
+    use ShowsOrderSteps;
 
     /**
      * @param  string  $recipientType  'customer' or 'admin'
@@ -47,6 +50,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
         public string $recipientType = 'customer'
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -63,8 +67,6 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
         $order = $this->order;
         $settings = app(SettingsManager::class);
 
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
-
         $order->loadMissing(['items', 'organization']);
 
         try {
@@ -75,7 +77,7 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                     $notifiable->email,
                     array_merge(
                         [
-                            'customer_name' => $customerName,
+                            'customer_name' => trim($order->customer_first_name.' '.$order->customer_last_name),
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                             'payment_note' => $this->adminPaymentNote($order, $language),
@@ -89,7 +91,8 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                         'recipient_type' => 'admin',
                         'notification' => 'OrderAcceptedOfflineNotification',
                     ],
-                    organization: $order->organization
+                    organization: $order->organization,
+                    steps: $this->stepsFor(OrderParty::Company)
                 );
 
                 return;
@@ -98,10 +101,10 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
             $emailService->sendFromTemplate(
                 TemplateKey::ORDER_ACCEPTED_OFFLINE->value,
                 $language,
-                $notifiable->email,
+                $this->customerAddress($order, $notifiable),
                 array_merge(
                     [
-                        'customer_name' => $customerName,
+                        'customer_name' => $this->customerName($order, $notifiable, $language),
                         'order_number' => $order->order_number,
                         'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                         'hold_until' => $order->expires_at?->format('d.m.Y H:i') ?? '',
@@ -115,7 +118,8 @@ class OrderAcceptedOfflineNotification extends Notification implements ShouldQue
                     'recipient_type' => 'customer',
                     'notification' => 'OrderAcceptedOfflineNotification',
                 ],
-                organization: $order->organization
+                organization: $order->organization,
+                steps: $this->stepsFor(OrderParty::Customer)
             );
         } catch (\Exception $e) {
             Log::error('OrderAcceptedOfflineNotification failed', [

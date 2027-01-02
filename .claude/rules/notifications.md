@@ -408,6 +408,14 @@ poprawne nadpisanie szablonu dla tego samego wywołania — zero dodatkowego kod
 **`html_body` bywa PEŁNYM dokumentem** (tenant-editable) — `wrap()` wykrywa `<html` w treści
 i NIE owija drugi raz (uniknięcie `<html>` w `<html>`).
 
+## Mail o zamówieniu: kroki i adres (2027-01-02)
+
+Każda notyfikacja o `Order` używa traitu `ShowsOrderSteps`: `rememberSteps($order)` w konstruktorze (worker czyta zamówienie
+od nowa, a ono mogło pójść dalej), `steps: $this->stepsFor(OrderParty::…)` przy wysyłce, `customerAddress()` zamiast
+`$notifiable->email` i `customerName()` zamiast sklejania imienia. Pilnuje tego `OrderStepsInMessagesTest`. Nowy krok
+zamówienia to wpis w `OrderJourney::stepsOf()`, nie tekst w szablonie. Właściwość dodana do notyfikacji musi mieć wartość
+domyślną: wiadomości z kolejki sprzed wdrożenia jej nie mają. Opis: `app/docs/features/order-notifications.md`.
+
 ## Nowy odbiorca istniejącej notyfikacji = sprawdź czy szablon niesie potrzebne dane
 
 `OrderAcceptedOfflineNotification` (customer-only) dostał `$recipientType='admin'` reużywający

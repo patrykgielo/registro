@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\TemplateKey;
 use App\Models\User;
 use App\Services\Email\EmailService;
+use App\Support\Email\GreetingName;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantFeature;
 use Illuminate\Support\Facades\Hash;
@@ -75,7 +76,7 @@ class ProfileService
             $this->sendEmailChangeMessage($user, TemplateKey::EMAIL_CHANGE_VERIFICATION, $newEmail, $token, [
                 // This message goes to whatever address was typed, so the name must not be
                 // able to carry a link or a phone number there.
-                'customer_name' => $this->nameSafeForUnverifiedAddress($user),
+                'customer_name' => GreetingName::forUnverifiedAddress($user->name, $user->preferred_language),
                 'verification_url' => route('profile.email.confirm', ['token' => $token]),
                 'expires_in' => trans_choice('account.email_change.hours', 24, ['count' => 24], $user->preferred_language),
             ]);
@@ -124,20 +125,6 @@ class ProfileService
         }
 
         return $success;
-    }
-
-    /**
-     * Letters, marks, spaces, apostrophe and hyphen only, at most 60 characters.
-     */
-    private function nameSafeForUnverifiedAddress(User $user): string
-    {
-        $name = (string) preg_replace('/[^\p{L}\p{M} \'’-]+/u', ' ', $user->name);
-        $name = trim(mb_substr(trim((string) preg_replace('/ {2,}/', ' ', $name)), 0, 60));
-
-        // Nothing readable left (no letter at all): greet without a name.
-        return preg_match('/\p{L}/u', $name) === 1
-            ? $name
-            : __('account.email_change.fallback_name', [], $user->preferred_language);
     }
 
     /**

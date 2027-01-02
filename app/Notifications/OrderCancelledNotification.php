@@ -6,8 +6,10 @@ namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
 use App\Enums\CancellationReason;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
@@ -26,6 +28,7 @@ use Illuminate\Support\Facades\Log;
 class OrderCancelledNotification extends Notification implements ShouldBeUnique, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
+    use ShowsOrderSteps;
 
     /**
      * Create a new notification instance.
@@ -39,6 +42,7 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
         public ?string $messageForCustomer = null,
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -76,7 +80,7 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
         $order = $this->order;
         // The text version of the template ends the sentence itself.
         $message = rtrim(trim((string) $this->messageForCustomer), '.');
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
+        $customerName = $this->customerName($order, $notifiable, $language);
 
         $order->loadMissing('organization');
 
@@ -84,7 +88,7 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
             $emailService->sendFromTemplate(
                 TemplateKey::ORDER_CANCELLED->value,
                 $language,
-                $notifiable->email,
+                $this->customerAddress($order, $notifiable),
                 [
                     'customer_name' => $customerName,
                     'order_number' => $order->order_number,
@@ -96,7 +100,8 @@ class OrderCancelledNotification extends Notification implements ShouldBeUnique,
                     'order_id' => $order->id,
                     'notification' => 'OrderCancelledNotification',
                 ],
-                organization: $order->organization
+                organization: $order->organization,
+                steps: $this->stepsFor(OrderParty::Customer)
             );
         } catch (\Exception $e) {
             Log::error('OrderCancelledNotification failed', [

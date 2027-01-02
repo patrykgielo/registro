@@ -229,6 +229,26 @@ The company always has at least 2 hours. When an order has different dates, the 
 - **The company confirms:** the customer gets an email, the order does not expire and the equipment waits for pickup. The customer pays at pickup.
 - **No confirmation in time:** the order is cancelled automatically and the customer gets an email.
 
+## The steps in every email
+
+Every email about an order starts with its steps: which step the order is on, whose turn it is, until when, and what
+comes next. The email to the customer and the one to the rental company look the same, also when the company has its own
+email content.
+
+| Payment at pickup | Online payment |
+|---|---|
+| 1. Order placed | 1. Order placed |
+| 2. Confirmation by the rental company | 2. Online payment |
+| 3. Equipment pickup and payment | 3. Confirmation by the rental company |
+| 4. Equipment return | 4. Equipment pickup |
+| | 5. Equipment return |
+
+After a cancellation the email shows the step at which the order stopped. Emails to the customer go to the address given
+in the order, even when it differs from the address of the account. When many orders within an hour go to an address other
+than the one of the account, the checkout asks for the address of the account or to wait an hour.
+
+When the customer pays before the pickup, the pickup step is called "Equipment pickup", without the payment.
+
 ## Notifications triggered
 
 All queued (`ShouldQueue`) on the `emails` queue.

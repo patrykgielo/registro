@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Notifications\Concerns\BuildsOrderRentalEmailVariables;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
@@ -29,6 +31,7 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
 {
     use BuildsOrderRentalEmailVariables;
     use Queueable;
+    use ShowsOrderSteps;
 
     /**
      * Create a new notification instance.
@@ -40,6 +43,7 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
         public string $recipientType = 'customer'
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -77,8 +81,6 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
         $order = $this->order;
         $appName = app(\App\Support\Settings\SettingsManager::class)->appName();
 
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
-
         $order->loadMissing(['items', 'organization']);
 
         try {
@@ -89,7 +91,7 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
                     $notifiable->email,
                     array_merge(
                         [
-                            'customer_name' => $customerName,
+                            'customer_name' => trim($order->customer_first_name.' '.$order->customer_last_name),
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                             'payment_note' => $language === 'en' ? 'Paid online' : 'Zapłacono online',
@@ -103,16 +105,17 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
                         'recipient_type' => 'admin',
                         'notification' => 'OrderPaidNotification',
                     ],
-                    organization: $order->organization
+                    organization: $order->organization,
+                    steps: $this->stepsFor(OrderParty::Company)
                 );
             } else {
                 $emailService->sendFromTemplate(
                     TemplateKey::ORDER_PAID->value,
                     $language,
-                    $notifiable->email,
+                    $this->customerAddress($order, $notifiable),
                     array_merge(
                         [
-                            'customer_name' => $customerName,
+                            'customer_name' => $this->customerName($order, $notifiable, $language),
                             'order_number' => $order->order_number,
                             'total_amount' => number_format((float) $order->total_amount, 2, ',', ' '),
                             'orders_url' => TenantUrl::route($order->organization, 'orders.index'),
@@ -125,7 +128,8 @@ class OrderPaidNotification extends Notification implements ShouldBeUnique, Shou
                         'recipient_type' => 'customer',
                         'notification' => 'OrderPaidNotification',
                     ],
-                    organization: $order->organization
+                    organization: $order->organization,
+                    steps: $this->stepsFor(OrderParty::Customer)
                 );
             }
         } catch (\Exception $e) {

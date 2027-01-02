@@ -9,6 +9,7 @@ use App\Models\EmailSend;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Organization;
+use App\Models\User;
 use App\Notifications\RentalReturnDueSoonNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -38,9 +39,17 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** The reminder goes to the address in the order; here the customer typed the one from the account. */
+    private function orderInProgress(): Order
+    {
+        $user = User::factory()->create();
+
+        return Order::factory()->inProgress()->create(['user_id' => $user->id, 'customer_email' => $user->email]);
+    }
+
     public function test_item_due_tomorrow_gets_exactly_one_due_soon_email_and_rerun_does_not_send_a_second(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today(),
@@ -60,7 +69,7 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
 
     public function test_item_overdue_gets_exactly_one_overdue_email_and_rerun_does_not_send_a_second(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today()->subDays(5),
@@ -87,7 +96,7 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
      */
     public function test_overdue_reminder_does_not_repeat_on_subsequent_days(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today()->subDays(3),
@@ -156,7 +165,7 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
      */
     public function test_item_not_yet_due_gets_no_reminder(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today(),
@@ -227,7 +236,7 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
      */
     public function test_two_items_on_the_same_order_due_tomorrow_each_get_their_own_reminder(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today(),
@@ -255,7 +264,7 @@ class ProcessRentalReturnRemindersJobTest extends TestCase
      */
     public function test_extending_an_item_after_its_due_soon_reminder_sends_a_fresh_one_for_the_new_date(): void
     {
-        $order = Order::factory()->inProgress()->create();
+        $order = $this->orderInProgress();
         $item = OrderItem::factory()->create([
             'order_id' => $order->id,
             'start_date' => Carbon::today(),
