@@ -38,6 +38,7 @@ adresy w wiadomościach, alerty.
 | `app/Models/EmailSend.php`, `EmailEvent.php`, `EmailSuppression.php`, `SmsSend.php`, `SmsEvent.php`, `SmsSuppression.php`, `ReminderConfig.php`, `ReminderLog.php` (w `app/Models/`) | dzienniki, listy wstrzymanych, przypomnienia |
 | `app/Support/TenantUrl.php` | adres witryny i panelu firmy niezależny od żądania |
 | `app/Support/Email/EmailBrandedLayout.php`, `TrustedHtml.php`, `resources/views/emails/branded-layout.blade.php` | oprawa z logo i kontaktem firmy; jedyny sposób wstawienia HTML w zmiennej |
+| `app/Support/Email/OrderStepsBlock.php`, `GreetingName.php`, `MailboxKey.php`, `app/Notifications/Concerns/ShowsOrderSteps.php`, `app/Support/Rental/OrderJourney.php`, `OrderJourneyWording.php` | kroki zamówienia na początku maila, adres z zamówienia, imię na niepotwierdzony adres |
 | `app/Jobs/Reminder/ProcessRemindersJob.php`, `ProcessRentalReturnRemindersJob.php` | przypomnienia o wizytach i o zwrocie sprzętu |
 | `app/Jobs/Email/SendAdminDigestJob.php`, `CleanupOldEmailLogsJob.php`, `app/Jobs/Sms/CleanupOldSmsLogsJob.php`, `routes/console.php` | zestawienie dzienne, czyszczenie, harmonogram |
 | `app/Http/Controllers/Api/SmsApiWebhookController.php`, `SmsApiIncomingController.php` | status doręczenia i odpowiedzi „STOP" |
@@ -64,6 +65,8 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 12 | Przypomnienie o zwrocie tylko dla zamówienia `in_progress`: „jutro zwrot" raz na pozycję i datę zwrotu, „po terminie" raz na pozycję | `ProcessRentalReturnRemindersJob` | `ProcessRentalReturnRemindersJobTest` (brak wysyłki sprawdzony dla `completed` i `cancelled`) |
 | 13 | Dzienniki wysyłek i zdarzeń żyją 90 dni | zadania czyszczące | **brak testu** |
 | 14 | Wiadomość o wniosku o przedłużenie nie wychodzi, gdy transakcja się cofnie | `ShouldQueueAfterCommit` | `RentalExtensionServiceTest::test_request_extension_notification_does_not_leave_the_app_when_the_wrapping_transaction_rolls_back` |
+| 15 | Każdy mail o zamówieniu pokazuje jego kroki z chwili utworzenia wiadomości, także w szablonie firmy | `ShowsOrderSteps`, `OrderStepsBlock` | `OrderStepsInMessagesTest`, `OrderJourneyTest` |
+| 16 | Mail o zamówieniu do klienta idzie na adres z zamówienia; na adres niepotwierdzony nie wychodzi link ani numer wpisany jako imię | `ShowsOrderSteps::customerAddress()`, `GreetingName` | `OrderStepsInMessagesTest::test_a_name_sent_to_a_typed_address_carries_no_link_and_no_number`, `ProfileEmailChangeTest` |
 
 ## Testy obszaru
 

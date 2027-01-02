@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
@@ -36,12 +38,14 @@ use Illuminate\Support\Facades\Log;
 class RentalReturnDueSoonNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+    use ShowsOrderSteps;
 
     public function __construct(
         public Order $order,
         public OrderItem $item
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -57,7 +61,7 @@ class RentalReturnDueSoonNotification extends Notification implements ShouldQueu
         $language = $notifiable->preferred_language ?? 'pl';
         $order = $this->order;
         $item = $this->item;
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
+        $customerName = $this->customerName($order, $notifiable, $language);
 
         $order->loadMissing('organization');
 
@@ -65,7 +69,7 @@ class RentalReturnDueSoonNotification extends Notification implements ShouldQueu
             $emailService->sendFromTemplate(
                 TemplateKey::RENTAL_RETURN_DUE_SOON->value,
                 $language,
-                $notifiable->email,
+                $this->customerAddress($order, $notifiable),
                 [
                     'customer_name' => $customerName,
                     'order_number' => $order->order_number,
@@ -81,7 +85,8 @@ class RentalReturnDueSoonNotification extends Notification implements ShouldQueu
                     'reminder_type' => 'due_soon',
                     'notification' => 'RentalReturnDueSoonNotification',
                 ],
-                organization: $order->organization
+                organization: $order->organization,
+                steps: $this->stepsFor(OrderParty::Customer)
             );
         } catch (\Exception $e) {
             Log::error('RentalReturnDueSoonNotification failed', [

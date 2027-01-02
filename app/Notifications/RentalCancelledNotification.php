@@ -61,7 +61,7 @@ class RentalCancelledNotification extends Notification implements ShouldBeUnique
                 $language,
                 $notifiable->email,
                 [
-                    'customer_name' => $customerName ?: 'Klient',
+                    'customer_name' => $customerName ?: __('orders.nameless_customer', [], $language),
                     'service_name' => $rental->service?->name ?? 'N/A',
                     'start_date' => $rental->start_date?->format('Y-m-d') ?? 'N/A',
                     'end_date' => $rental->end_date?->format('Y-m-d') ?? 'N/A',

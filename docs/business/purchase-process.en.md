@@ -229,6 +229,34 @@ The company always has at least 2 hours. When an order has different dates, the 
 - **The company confirms:** the customer gets an email, the order does not expire and the equipment waits for pickup. The customer pays at pickup.
 - **No confirmation in time:** the order is cancelled automatically and the customer gets an email.
 
+## The steps in every email
+
+Every email about an order starts with a box: one sentence says what happens now, and the list below it shows the whole
+way. ✓ marks a finished step, → the current one. The box is in the email to the customer and to the rental company, also
+when the company has its own email content.
+
+Example, the email to the customer right after an order with payment at pickup:
+
+> **Waiting for the rental company to confirm**<br>
+> You will get an answer by email no later than 4 January at 13:01. You do not need to do anything for now.
+>
+> ✓ Order placed, 2 January<br>
+> **→ The rental company confirms the order, by 4 January, 13:01**<br>
+> 3\. The equipment is ready for pickup on 7 January. Please bring the exact amount: 1 500,00 zł for the rental plus a deposit of 8 000,00 zł.<br>
+> 4\. Return the equipment on 9 January by 16:00
+
+With online payment there is one more step, the payment, after the order is placed, and for the pickup the customer
+prepares the deposit only.
+
+- **Form of address:** the Polish emails about an order are polite and impersonal, so the same text suits a person and a company. Content changed by the company stays as it was written, so it is worth keeping the same form there.
+- **The amount at pickup** covers only what is still to be paid. Once a payment or the deposit is recorded, it leaves the email.
+- **The return hour** is the closing time of the branch on the return day. To show it to the customer, enter the opening hours of the branch. When the branch is closed that day or the items have different return dates, the email gives the dates only.
+- **After a cancellation** the email shows the steps that took place and what the order was cancelled before. When the customer already has the equipment, the email reminds them of the return and its date.
+
+Emails to the customer go to the address given
+in the order, even when it differs from the address of the account. When many orders within an hour go to an address other
+than the one of the account, the checkout asks for the address of the account or to wait an hour.
+
 ## Notifications triggered
 
 All queued (`ShouldQueue`) on the `emails` queue.

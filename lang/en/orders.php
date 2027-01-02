@@ -88,6 +88,8 @@ return [
     'return_pdf' => 'Return protocol (PDF)',
     'cancel_confirm' => 'Are you sure you want to cancel this order?',
     'cancel' => 'Cancel order',
+    // In the greeting of a message when the order and the account have no usable name.
+    'nameless_customer' => 'there',
     // No full stop at the end: the text version of the message adds one.
     'cancellation' => [
         'for_customer' => [

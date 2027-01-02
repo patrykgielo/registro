@@ -12,6 +12,7 @@ use App\Models\EmailTemplate;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Email\EmailBrandedLayout;
+use App\Support\Email\OrderStepsBlock;
 use App\Support\Settings\SettingsManager;
 use Illuminate\Support\Facades\Log;
 
@@ -76,6 +77,8 @@ class EmailService
      *                                           before `$type` once let a future positional `$type`
      *                                           argument silently bind into this one instead (caught
      *                                           in code review before it shipped).
+     * @param  OrderStepsBlock|null  $steps  Steps of the order, put above the template's own text. Required in every
+     *                                       message about an order. Named argument, like `$organization`.
      * @return \App\Models\EmailSend The email send record
      *
      * @throws \Exception If email is suppressed or template not found
@@ -87,7 +90,8 @@ class EmailService
         array $data,
         array $metadata = [],
         string $type = self::TYPE_TRANSACTIONAL,
-        ?Organization $organization = null
+        ?Organization $organization = null,
+        ?OrderStepsBlock $steps = null
     ): EmailSend {
         // Step 1: Check suppression list
         if (EmailSuppression::isSuppressed($recipient)) {
@@ -164,6 +168,12 @@ class EmailService
         // Step 6: Render template
         $rendered = $this->renderTemplate($template, $data);
 
+        if ($steps !== null) {
+            $rendered['html'] = $steps->addToHtml($rendered['html'], $language);
+            // A template without a text version stays without one: the steps alone would hide the message itself.
+            $rendered['text'] = filled($rendered['text']) ? $steps->addToText($rendered['text'], $language) : $rendered['text'];
+        }
+
         // Step 6.5: Wrap the rendered body in the shared branded layout (logo/brand
         // color header, contact footer) — but ONLY when a specific tenant was named.
         // $organization === null must NEVER fall back to platform branding — that was
@@ -175,7 +185,7 @@ class EmailService
         // Stored in body_html as the fully-branded document when wrapped, so the admin
         // "resend"/preview shows exactly what the recipient received.
         $brandedHtml = $organization !== null
-            ? $this->brandedLayout->wrap($rendered['html'], $organization)
+            ? $this->brandedLayout->wrap($rendered['html'], $organization, $language)
             : $rendered['html'];
 
         // Step 7: Create the record, or revive the failed one.

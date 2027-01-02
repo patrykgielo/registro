@@ -107,4 +107,5 @@ return [
         'other_text' => 'Sprawdź status zamówienia na stronie Moje zamówienia.',
     ],
     'id_number_label' => 'PESEL lub numer dowodu osobistego',
+    'too_many_orders_to_address' => 'W ciągu ostatniej godziny złożono już wiele zamówień na adres inny niż adres konta. Podaj adres ze swojego konta albo spróbuj za godzinę.',
 ];

@@ -88,13 +88,16 @@ return [
     'return_pdf' => 'Protokół zwrotu (PDF)',
     'cancel_confirm' => 'Czy na pewno chcesz anulować to zamówienie?',
     'cancel' => 'Anuluj zamówienie',
+    // In the greeting of a message when the order and the account have no usable name.
+    // Plural on purpose: the usual Polish form for a reader whose name is unknown, and for a company.
+    'nameless_customer' => 'Szanowni Państwo',
     // No full stop at the end: the text version of the message adds one.
     'cancellation' => [
         'for_customer' => [
             'company_timeout' => 'Wypożyczalnia nie potwierdziła zamówienia w wyznaczonym czasie',
             'payment_timeout' => 'Nie otrzymaliśmy płatności w wyznaczonym czasie',
             'payment_failed' => 'Nie udało się rozpocząć płatności',
-            'customer' => 'Zamówienie anulowano na Twoją prośbę',
+            'customer' => 'Zamówienie anulowano zgodnie z prośbą',
             'staff' => 'Zamówienie anulowała wypożyczalnia',
             'closing' => 'Wypożyczalnia nie obsługuje już zamówień przez internet',
         ],

@@ -41,7 +41,7 @@ class EmailBrandedLayout
      * PLATFORM branding via SettingsManager::emailBrandingFor(null) instead of
      * the "no wrapping at all" they meant.
      */
-    public function wrap(string $renderedHtmlBody, Organization $organization): string
+    public function wrap(string $renderedHtmlBody, Organization $organization, ?string $language = null): string
     {
         if (preg_match('/<html[\s>]/i', $renderedHtmlBody) === 1) {
             return $renderedHtmlBody;
@@ -61,6 +61,8 @@ class EmailBrandedLayout
             'brandColor' => $branding['brand_color'] ?? '#e5e7eb',
             'brandName' => $branding['brand_name'],
             'contact' => $contact,
+            // A queue worker runs in its own locale; the message knows its language.
+            'language' => $language,
         ])->render();
     }
 }

@@ -6,9 +6,11 @@ namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
 use App\Enums\CancellationReason;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
 use App\Notifications\Concerns\BuildsOrderRentalEmailVariables;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\Settings\SettingsManager;
 use App\Support\TenantUrl;
@@ -26,12 +28,14 @@ class AdminOrderCancelledNotification extends Notification implements ShouldQueu
 {
     use BuildsOrderRentalEmailVariables;
     use Queueable;
+    use ShowsOrderSteps;
 
     public function __construct(
         public Order $order,
         public CancellationReason $reason,
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -66,7 +70,8 @@ class AdminOrderCancelledNotification extends Notification implements ShouldQueu
                     'recipient_type' => 'admin',
                     'notification' => 'AdminOrderCancelledNotification',
                 ],
-                organization: $order->organization
+                organization: $order->organization,
+                steps: $this->stepsFor(OrderParty::Company)
             );
         } catch (\Exception $e) {
             Log::error('AdminOrderCancelledNotification failed', [

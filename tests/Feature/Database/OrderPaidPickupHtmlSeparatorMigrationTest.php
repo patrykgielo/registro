@@ -46,6 +46,14 @@ class OrderPaidPickupHtmlSeparatorMigrationTest extends TestCase
 
     private const SEPARATED_FRAGMENT = '{{pickup_address}}<br>{{pickup_phone}}';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // This migration matches the whole body, so the test starts from the text before the later wording change.
+        (require database_path('migrations/2027_01_02_200000_address_customers_formally_in_order_email_templates.php'))->down();
+    }
+
     private function currentGlobalRow(string $language): EmailTemplate
     {
         return EmailTemplate::withoutGlobalScope('organization')

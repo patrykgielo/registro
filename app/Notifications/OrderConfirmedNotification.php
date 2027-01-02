@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Channels\EmailServiceChannel;
+use App\Enums\OrderParty;
 use App\Enums\TemplateKey;
 use App\Models\Order;
+use App\Notifications\Concerns\ShowsOrderSteps;
 use App\Services\Email\EmailService;
 use App\Support\TenantUrl;
 use Illuminate\Bus\Queueable;
@@ -25,6 +27,7 @@ use Illuminate\Support\Facades\Log;
 class OrderConfirmedNotification extends Notification implements ShouldBeUnique, ShouldQueue, ShouldQueueAfterCommit
 {
     use Queueable;
+    use ShowsOrderSteps;
 
     /**
      * Create a new notification instance.
@@ -33,6 +36,7 @@ class OrderConfirmedNotification extends Notification implements ShouldBeUnique,
         public Order $order
     ) {
         $this->onQueue('emails');
+        $this->rememberSteps($order);
     }
 
     /**
@@ -68,7 +72,7 @@ class OrderConfirmedNotification extends Notification implements ShouldBeUnique,
     {
         $language = $notifiable->preferred_language ?? 'pl';
         $order = $this->order;
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
+        $customerName = $this->customerName($order, $notifiable, $language);
 
         $order->loadMissing('organization');
 
@@ -76,7 +80,7 @@ class OrderConfirmedNotification extends Notification implements ShouldBeUnique,
             $emailService->sendFromTemplate(
                 TemplateKey::ORDER_CONFIRMED->value,
                 $language,
-                $notifiable->email,
+                $this->customerAddress($order, $notifiable),
                 [
                     'customer_name' => $customerName,
                     'order_number' => $order->order_number,
@@ -87,7 +91,8 @@ class OrderConfirmedNotification extends Notification implements ShouldBeUnique,
                     'order_id' => $order->id,
                     'notification' => 'OrderConfirmedNotification',
                 ],
-                organization: $order->organization
+                organization: $order->organization,
+                steps: $this->stepsFor(OrderParty::Customer)
             );
         } catch (\Exception $e) {
             Log::error('OrderConfirmedNotification failed', [
