@@ -89,6 +89,10 @@ The same hours produce "Open until 17:00" and the whole week in the [contact bar
 Each day of the week has its own switch and hours on the branch. Public holidays are added with one button; time off and short
 days go into the "Inne godziny w wybrane dni" (other hours on selected days) list.
 
+These hours also decide until when you confirm an order [paid at pickup](purchase-process.md#payment-at-pickup) for today, or
+one placed after 18:00 for tomorrow: until the branch closes, or until 18:00 when no hours are entered or the branch is closed that day. New hours apply to new orders; the deadlines of orders
+already placed stay.
+
 ### Which branches the page shows
 
 In the settings of the "Oddziały" section choose one of the options:

@@ -92,13 +92,7 @@ final readonly class BranchHours
      */
     private static function state(CarbonImmutable $now, array $days, array|false|null $holiday, array $exceptions): array
     {
-        $on = function (CarbonImmutable $date) use ($days, $holiday, $exceptions): array|false|null {
-            $key = $date->format('Y-m-d');
-
-            return array_key_exists($key, $exceptions)
-                ? $exceptions[$key]['value']
-                : self::ordinary($date, $days, $holiday)[0];
-        };
+        $on = fn (CarbonImmutable $date): array|false|null => self::valueOn($date, $days, $holiday, $exceptions);
 
         $today = $on($now);
 
@@ -158,6 +152,36 @@ final readonly class BranchHours
         }
 
         return $closed;
+    }
+
+    /**
+     * The branch on one date.
+     *
+     * @return array{opens: string, closes: string}|false|null 'HH:MM'; false = closed; null = nothing known
+     */
+    public static function on(Location $branch, CarbonInterface $date): array|false|null
+    {
+        $weekly = WeeklyHours::from($branch->opening_hours);
+
+        return self::valueOn(
+            CarbonImmutable::instance($date),
+            $weekly->readable ? $weekly->days : [],
+            $weekly->holiday,
+            OpeningExceptions::byDate($branch->opening_exceptions),
+        );
+    }
+
+    /**
+     * @param  array<string, array{opens: string, closes: string}|false>  $days
+     * @param  array{opens: string, closes: string}|false|null  $holiday
+     * @param  array<string, array{value: array{opens: string, closes: string}|false|null, raw: string, reason: ?string}>  $exceptions
+     * @return array{opens: string, closes: string}|false|null
+     */
+    private static function valueOn(CarbonImmutable $date, array $days, array|false|null $holiday, array $exceptions): array|false|null
+    {
+        $exception = $exceptions[$date->format('Y-m-d')] ?? null;
+
+        return $exception !== null ? $exception['value'] : self::ordinary($date, $days, $holiday)[0];
     }
 
     /**

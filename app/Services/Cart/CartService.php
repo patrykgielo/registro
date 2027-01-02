@@ -21,7 +21,9 @@ use App\Models\User;
 use App\Services\RentalAvailabilityService;
 use App\Support\Cart\CartLineProblem;
 use App\Support\LocationContext;
+use App\Support\Rental\PickupSchedule;
 use App\Support\Settings\SettingsManager;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -470,12 +472,14 @@ class CartService
             // Online keeps the original fixed 20-minute abandon-cart TTL (unchanged —
             // Order::scopeExpired() layers an additional P24 grace period on top once
             // registerTransaction() sets p24_token). Offline has no gateway session to
-            // wait on, so it gets its own, tenant-configurable hold instead — both
+            // wait on, so it waits for the company instead, at the latest until the evening
+            // before the pickup (PickupSchedule) — both
             // branches only ever WRITE expires_at here; scopeExpired() and
             // OrderItem::scopeBlockingAvailability() read it back unchanged, so the two
             // stay trivially in sync without touching either scope.
+            $schedule = $this->pickupSchedule($items, $pickupLocation);
             $expiresAt = $settlementMethod === 'offline'
-                ? $now->copy()->addHours($this->settings->offlineReservationHoldHours())
+                ? $schedule->companyDeadline($now, $this->settings->offlineReservationHoldHours())
                 : $now->copy()->addMinutes(20);
 
             $order = Order::create([
@@ -529,6 +533,7 @@ class CartService
                 'cart_id' => $cart->id,
                 'ip_address' => $checkoutData['ip'] ?? null,
                 'expires_at' => $expiresAt,
+                'pickup_at' => $schedule->pickupAt,
                 // Pickup location (Faza 6 krok 6.3) — all three set together, once,
                 // from the $pickupLocation resolved above. Order::updating()'s guard
                 // deliberately does NOT protect these from later mutation (see that
@@ -602,6 +607,23 @@ class CartService
 
             return $order;
         });
+    }
+
+    /** Until when the company would have to confirm a pay-at-pickup order placed from this cart right now. */
+    public function companyDeadline(Cart $cart): CarbonImmutable
+    {
+        return $this->pickupSchedule($cart->items, $this->activePickupLocation($cart))
+            ->companyDeadline(now(), $this->settings->offlineReservationHoldHours());
+    }
+
+    /**
+     * A cart without a branch becomes an order only in a company with at most one: then that one's hours count.
+     *
+     * @param  Collection<int, CartItem>  $items
+     */
+    private function pickupSchedule(Collection $items, ?Location $branch): PickupSchedule
+    {
+        return PickupSchedule::for($items->min('start_date'), $branch ?? $this->locationContext->selected());
     }
 
     /**

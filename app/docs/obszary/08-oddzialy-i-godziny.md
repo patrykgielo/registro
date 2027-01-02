@@ -1,6 +1,6 @@
 # Obszar 8: Oddziały i godziny
 
-**Poziom ryzyka:** średni ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 1.01.2027.
+**Poziom ryzyka:** średni ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 2.01.2027.
 
 Wypożyczalnia opisuje swoje punkty: adres, kontakt, zdjęcia, godziny i dni wyjątkowe. Klient widzi
 je na stronie i w pasku kontaktu, sprawdza, czy jest otwarte, wyznacza trasę i przy kilku
@@ -43,7 +43,7 @@ strukturalne oddziału.
 | `app/Http/Controllers/LocationSelectionController.php` | zmiana oddziału (`location.select`) |
 | `app/Support/Storefront/WeeklyHours.php`, `app/Support/Seo/OpeningHoursParser.php` | odczyt tygodnia z zapisanych wierszy |
 | `app/Support/Storefront/OpeningExceptions.php`, `app/Support/Storefront/PolishHolidays.php` | wyjątki po datach, święta ustawowe |
-| `app/Support/Storefront/BranchHours.php` | to, co witryna mówi o godzinach: stan „teraz", tydzień, najbliższe wyjątki |
+| `app/Support/Storefront/BranchHours.php` | to, co witryna mówi o godzinach: stan „teraz", tydzień, najbliższe wyjątki; `on()` podaje godziny wybranej daty (godzina odbioru i termin firmy w karcie 1) |
 | `app/Support/Storefront/OpeningHoursEditor.php`, `app/Filament/Forms/Components/OpeningWeekField.php`, `app/Filament/Forms/Components/OpeningExceptionsField.php` | edytor godzin i walidacja |
 | `app/Support/Storefront/ContactChrome.php`, `app/Support/Storefront/ChromeBranch.php`, `app/Support/Storefront/ContactDetails.php` | skąd pasek i karta kontaktu biorą numer, adres i godziny |
 | `app/Support/Storefront/BranchRoute.php`, `app/Support/Seo/LocalBusinessSchema.php` | link trasy, JSON-LD |

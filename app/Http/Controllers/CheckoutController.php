@@ -117,7 +117,7 @@ class CheckoutController extends Controller
         $depositTotal = $this->cart->depositTotal($cart->items);
 
         $availableSettlementMethods = $this->settings->availableSettlementMethods();
-        $offlineReservationHoldHours = $this->settings->offlineReservationHoldHours();
+        $companyDeadline = $this->cart->companyDeadline($cart)->format("d.m.Y\u{00A0}H:i");
         $peselRequired = $this->settings->isPeselRequired();
 
         return view('checkout.show', compact(
@@ -126,7 +126,7 @@ class CheckoutController extends Controller
             'checkoutSettings',
             'depositTotal',
             'availableSettlementMethods',
-            'offlineReservationHoldHours',
+            'companyDeadline',
             'peselRequired',
             'priceChanges',
         ));

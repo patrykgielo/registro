@@ -194,7 +194,7 @@ stateDiagram-v2
 
     note right of pending_payment
         expires_at = now() + 20 min,
-        at pickup 48 h by default
+        at pickup until the confirmation deadline
         Blocks availability only while
         expires_at > now()
     end note
@@ -216,8 +216,15 @@ stateDiagram-v2
 
 ## Payment at pickup
 
-The customer does not go to the payment gateway. They see at once that the equipment is reserved and until when the rental
-company has to confirm the order (48 hours by default). The same deadline is in the email and on the order page.
+The customer does not go to the payment gateway. Checkout already shows the date and time by which the rental company has
+to confirm. Once the order is placed, the final deadline is in the email and on the order page.
+
+| When the customer orders | Until when the company confirms |
+|---|---|
+| By 18:00 on the day before pickup | up to 48 hours from the order (the company can set another time), but no later than 20:00 on the day before pickup |
+| Later, or on the pickup day | until the branch closes on the pickup day; until 18:00 when the branch has no hours entered or is closed that day |
+
+The company always has at least 2 hours. When an order has different dates, the earliest one counts.
 
 - **The company confirms:** the customer gets an email, the order does not expire and the equipment waits for pickup. The customer pays at pickup.
 - **No confirmation in time:** the order is cancelled automatically and the customer gets an email.

@@ -760,3 +760,9 @@ braku przecieku stanu statycznego — może wyjść dopiero na bramce wdrożenia
 
 **Asercje „tego NIE ma na stronie” a Faker `pl_PL`:** krótki ciąg trafia w losowe dane („zł” w „Kozłowski”,
 także z `company()`). Ustal wszystko, co strona drukuje (`StorefrontLocaleHttpTest` ustala też token CSRF).
+
+## Okno akcji w Filament: nie `assertSee`
+
+Treści okna (`modalHeading`, `modalDescription`) nie ma w HTML-u komponentu: `assertSee` pada, a `assertDontSee`
+przechodzi zawsze. Po `mountAction()` / `mountTableAction()` używaj `assertMountedActionModalSee()` i
+`assertMountedActionModalDontSee()`; przy „nie widać” dodaj jedno sprawdzenie, że okno w ogóle się otworzyło (2027-01-02).

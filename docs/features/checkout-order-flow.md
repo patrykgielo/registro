@@ -75,7 +75,7 @@ flowchart LR
     CART_ACT -- "CartNotActiveException" --> ERR_CART["Błąd ogólny<br/>Log::error · redirect back"]
     ERR_CART --> CHECKOUT_PAGE
     CART_ACT -- Tak --> CONVERT["CartService::convertToOrder()<br/>DB transaction · lockForUpdate na koszyku<br/>Koszyk status → converted<br/>save_to_profile: saveProfileData()"]
-    CONVERT --> ORDER_CREATED["Zamówienie: pending_payment<br/>expires_at: now() + 20 min<br/>p24_session_id · p24_token · p24_amount<br/>analytics_event: checkout.submitted"]
+    CONVERT --> ORDER_CREATED["Zamówienie: pending_payment<br/>expires_at: 20 min online / termin firmy przy odbiorze<br/>p24_session_id · p24_token · p24_amount<br/>analytics_event: checkout.submitted"]
     ORDER_CREATED --> P24_REG["Przelewy24Service<br/>registerTransaction()"]
     P24_REG --> P24_OK{"P24<br/>zarejestrowano?"}
     P24_OK -- "Przelewy24Exception" --> ERR_P24["Log::error<br/>błąd ogólny · redirect back"]
@@ -196,7 +196,7 @@ An `active` cart is deleted 7 days after its last use (`carts:delete-expired`). 
 
 `OrderItem::scopeBlockingAvailability` determines which orders consume stock:
 - `paid`, `confirmed`, `in_progress` — block availability indefinitely
-- `pending_payment` — blocks availability only while `expires_at > now()`; stock is automatically released when the 20-minute TTL expires
+- `pending_payment` — blocks availability only while `expires_at > now()`; stock is automatically released when it passes
 
 ---
 
@@ -208,7 +208,7 @@ Implemented in `OrderStatusStateMachine`. States are string literals stored dire
 
 | Status | Entry point | Description |
 |--------|------------|-------------|
-| `pending_payment` | `CartService::convertToOrder()` | Created at checkout submit. `expires_at = now() + 20 min`. Default. |
+| `pending_payment` | `CartService::convertToOrder()` | Created at checkout submit. Default. `expires_at`: 20 minutes for an online payment; for pay at pickup, the deadline the company has to confirm by (see [Purchase process](../business/purchase-process.en.md#payment-at-pickup)). |
 | `paid` | P24 webhook `verify()` success | `paid_at` stamped. Fires `OrderPaid` event. |
 | `confirmed` | Admin action (Filament), from `paid`, or from `pending_payment` for pay at pickup | Fires `OrderConfirmed` event. Does not mean paid: see `paid_at`. |
 | `in_progress` | Admin action (Filament): handover, `OrderService::handOver()` | From `confirmed`; a pay-at-pickup order needs its payment recorded first. |
@@ -254,7 +254,7 @@ stateDiagram-v2
 
     pending_payment --> paid : Webhook P24 verify() OK [system]
     pending_payment --> confirmed : Admin potwierdza, płatność przy odbiorze [admin]
-    pending_payment --> cancelled : Klient anuluje / Admin anuluje / TTL 20 min wygasa [system]
+    pending_payment --> cancelled : Klient anuluje / Admin anuluje / minął termin [system]
 
     paid --> confirmed : Admin zatwierdza w Filament [admin]
     paid --> cancelled : Admin anuluje [admin]
@@ -270,7 +270,8 @@ stateDiagram-v2
     refunded --> [*]
 
     note right of pending_payment
-        expires_at = now() + 20 min
+        expires_at: 20 min online,
+        termin firmy przy odbiorze
         Blokuje dostępność produktów
         tylko dopóki expires_at > now()
         (po wygaśnięciu dostępność zwalniana)

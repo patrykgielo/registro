@@ -1,6 +1,6 @@
 # Obszar 3: Zamówienia i cykl wypożyczenia
 
-**Poziom ryzyka:** wysoki ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 30.12.2026.
+**Poziom ryzyka:** wysoki ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 2.01.2027.
 
 Co dzieje się z zamówieniem po jego złożeniu: wypożyczalnia prowadzi je od płatności przez wydanie
 i zwrot sprzętu, z kaucją, protokołami i wnioskami o przedłużenie. Klient widzi swoje zamówienia,
@@ -158,7 +158,8 @@ docker compose exec -T app php artisan test --parallel --filter='RecordOfflinePa
 - **Cała grupa tras zamówień klienta, także protokoły, stoi za `CheckRentalEnabled`.**
 - **Egzemplarz przy wydaniu jest opcjonalny.** Wydanie nie zmienia statusu ani oddziału jednostki. Egzemplarz zamówienia anulowanego po wydaniu nadal liczy się jako wydany.
 - **Przedłużenie:** przełącznik firmy, domyślnie wyłączony; dla `paid`, `confirmed`, `in_progress`; jeden oczekujący wniosek na pozycję; dni liczone kalendarzowo, dopłata z aktualnych stawek dla samych dni przedłużenia. Wniosek nie rezerwuje terminu, dopiero zatwierdzenie zmienia pozycję.
-- **Wygasanie:** `orders:cleanup-expired` co 5 minut anuluje nieopłacone po terminie i powiadamia klienta. Termin ustawia się przy składaniu zamówienia: 20 minut dla płatności online, ustawienie firmy dla płatności poza systemem, którą potem rejestruje personel.
+- **Wygasanie:** `orders:cleanup-expired` co 5 minut anuluje nieopłacone po terminie i powiadamia klienta. Termin ustawia się przy składaniu zamówienia: 20 minut dla płatności online, a przy odbiorze czas firmy na potwierdzenie (`PickupSchedule`, karta 1).
+- **`pickup_at`** to godzina odbioru zapisana przy składaniu zamówienia; zmiana godzin oddziału jej nie rusza. `null` przy zamówieniach sprzed 2.01.2027. Okno „Potwierdź” w panelu czyta godziny aktualne i ostrzega, gdy oddział jest zamknięty w dniu odbioru.
 - **`Order` i `Rental` to osobne byty.** Zamówienie z koszyka nie tworzy wiersza `Rental`; anulowanie jednego nie anuluje drugiego. Dostępność liczy oba źródła.
 - **`Rental` nie ma maszyny stanów:** statusy `held`, `pending`, `confirmed`, `active`, `returned`, `cancelled`, `expired`; pierwsze cztery blokują sprzęt. Zmiana na `cancelled` przez model wysyła zdarzenie; `rentals:release-expired-holds` zapisuje zbiorczo, bez zdarzeń modelu.
 - **Role w panelu:** zasoby zamówień, wniosków i wypożyczeń są dla `admin` i `super-admin` (na stacku dedykowanym `super-admin` nie występuje); moduł `rentals` steruje widocznością tych pozycji w menu.

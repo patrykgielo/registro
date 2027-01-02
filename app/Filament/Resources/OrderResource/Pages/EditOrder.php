@@ -45,6 +45,8 @@ class EditOrder extends EditRecord
                 ->color('success')
                 ->visible(fn (): bool => $this->record->canBeConfirmed())
                 ->requiresConfirmation()
+                ->modalHeading(fn (): ?string => OrderResource::confirmWarning($this->record))
+                ->modalIconColor(fn (): ?string => OrderResource::confirmWarning($this->record) ? 'warning' : null)
                 ->modalDescription(fn (): string => OrderResource::confirmDescription($this->record))
                 ->action(function (): void {
                     try {

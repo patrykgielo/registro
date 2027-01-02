@@ -240,6 +240,33 @@ Zakresy `Order::scopeExpired()` i `OrderItem::scopeBlockingAvailability()` się 
 wygasał już wcześniej. Treść maila `order-accepted-offline` na istniejących stackach zmienia migracja
 `2027_01_01_100000_update_order_accepted_offline_email_templates`; własny szablon firmy zostaje.
 
+### Faza 1c — godzina odbioru i termin, który nie mija po odbiorze ✅ (2027-01-02)
+
+**Problem.** Czas firmy na potwierdzenie liczył się od złożenia i nie patrzył na datę odbioru: zamówienie na jutro mogło
+czekać na decyzję do pojutrza.
+
+**Decyzja właściciela (1.01.2027).** Liczy to jedna klasa, `App\Support\Rental\PickupSchedule`, raz, przy składaniu
+zamówienia. Wynik zapisuje się w `orders.pickup_at` i `orders.expires_at`.
+
+| Zamówienie złożone | Termin firmy |
+|---|---|
+| do 18:00 w dniu przed odbiorem | złożenie + czas z ustawienia firmy (domyślnie 48 h), najpóźniej 20:00 w dniu przed odbiorem |
+| później albo w dniu odbioru | zamknięcie oddziału w dniu odbioru |
+| zawsze | co najmniej 2 godziny od złożenia |
+
+- **`pickup_at`** to otwarcie oddziału w najwcześniejszym dniu odbioru. Gdy godziny są nieznane, nieczytelne, jest święto
+  bez wpisu albo oddział jest zamknięty: 8:00, a zamknięcie 18:00. Nie nazywaj tego „godziną otwarcia” w tekście dla
+  klienta: może nią nie być.
+- **Ustawienie firmy działa tylko dla zamówień złożonych z wyprzedzeniem.** Przy późnym zamówieniu krótki czas mijałby
+  w nocy, zanim ktokolwiek otworzy oddział. Ustawienie 1 h daje 2 h.
+- **Dzień przed odbiorem** bierze się z kalendarza, nie z odejmowania 24 godzin, więc zmiana czasu niczego nie przesuwa.
+- **Kasa** pokazuje termin policzony w chwili otwarcia strony („Jeśli zamówisz teraz…”). Ostateczny jest na zamówieniu,
+  w e-mailu i w panelu: wszystkie czytają `expires_at`.
+- **Panel ostrzega przy potwierdzaniu**, gdy oddział jest zamknięty w dniu odbioru. Czyta godziny aktualne, nie zapisane,
+  a o dniu, o którym nic nie wiadomo, milczy (`BranchHours::on()` zwraca `null`, nie `false`).
+- **Płatność online** się nie zmienia: 20 minut. `pickup_at` zapisuje się także dla niej.
+- Zamówienia sprzed tej zmiany mają `pickup_at = null`; nie uzupełniamy ich.
+
 ### Faza 2 — abstrakcja bramki
 
 Cel: dołożenie drugiego dostawcy nie wymaga dotykania kontrolerów ani maszyny stanów.

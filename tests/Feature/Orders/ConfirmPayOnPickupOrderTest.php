@@ -342,15 +342,16 @@ class ConfirmPayOnPickupOrderTest extends TestCase
     {
         app()->setLocale($locale);
         $texts = implode(' ', [
-            __('checkout.pay_offline_hint', ['hours' => 48]),
+            __('checkout.pay_offline_hint', ['date' => '12.01.2027 20:00']),
             __('checkout.next_offline_1'),
-            __('checkout.next_offline_2', ['hours' => 48]),
+            __('checkout.next_offline_2', ['date' => '12.01.2027 20:00']),
             __('checkout.next_offline_3'),
         ]);
 
         $this->assertStringContainsString(['pl' => 'Bez potwierdzenia zamówienie zostanie automatycznie anulowane', 'en' => 'Without confirmation it will be cancelled automatically'][$locale], $texts);
         $this->assertStringNotContainsString(['pl' => 'nie odbierzesz sprzętu w tym czasie', 'en' => 'do not collect the equipment within that time'][$locale], $texts);
         $this->assertStringNotContainsString(':hours', $texts);
+        $this->assertStringNotContainsString(':date', $texts);
     }
 
     public function test_both_messages_about_a_new_order_name_the_deadline(): void

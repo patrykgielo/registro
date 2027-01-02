@@ -67,7 +67,7 @@ O tym, które zamówienie można anulować, decyduje to, *kto* anuluje.
 | Klient (przycisk na stronie zamówienia) | tylko `pending_payment` | `CancellationReason::Customer` |
 | Pracownik (przycisk „Anuluj” w panelu) | `pending_payment`, `paid`, `confirmed` | `CancellationReason::Staff` |
 | Zamykanie firmy | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `CancellationReason::Closing` |
-| System — wygaśnięcie TTL (`orders:cleanup-expired`, co 5 min) | `pending_payment` po upływie `expires_at` (20 min przy płatności online, domyślnie 48 h przy płatności przy odbiorze) | `Order::scopeExpired()` |
+| System — wygaśnięcie TTL (`orders:cleanup-expired`, co 5 min) | `pending_payment` po upływie `expires_at` (20 min przy płatności online, [termin potwierdzenia](purchase-process.md#patnosc-przy-odbiorze) przy płatności przy odbiorze) | `Order::scopeExpired()` |
 
 Gdy klient i wypożyczalnia zrobią coś w tej samej chwili, liczy się to, co
 zapisało się pierwsze. Jeśli wypożyczalnia właśnie potwierdziła zamówienie albo
@@ -125,7 +125,7 @@ z wypożyczalnią.
 `orders:cleanup-expired` (uruchamiane co 5 min, `withoutOverlapping()`,
 `onOneServer()`) znajduje wszystkie zamówienia w statusie `pending_payment`
 po upływie `expires_at` (20 min po rozpoczęciu checkoutu, a przy płatności
-przy odbiorze po czasie ustawionym przez firmę, domyślnie 48 h) i je anuluje.
+przy odbiorze po terminie, który firma miała na potwierdzenie) i je anuluje.
 Klient i właściciel firmy dostają e-mail z powodem.
 Zamówienie z płatnością przy odbiorze, które wypożyczalnia potwierdziła, nie wygasa.
 
@@ -161,7 +161,7 @@ stateDiagram-v2
 
     pending_payment --> paid : Webhook P24 verify() OK
     pending_payment --> confirmed : Administrator potwierdza (płatność przy odbiorze)
-    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez administratora / Wygaśnięcie (20 min online, domyślnie 48 h przy odbiorze)
+    pending_payment --> cancelled : Anulowanie przez klienta / Anulowanie przez administratora / Wygaśnięcie (20 min online, termin potwierdzenia przy odbiorze)
 
     paid --> confirmed : Administrator potwierdza
     paid --> cancelled : Anulowanie przez administratora
