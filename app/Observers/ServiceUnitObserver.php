@@ -46,8 +46,8 @@ use Illuminate\Support\Facades\DB;
  * this observer, etc. always self-heals on the next unit save that touches
  * that pair).
  *
- * A move and a deletion lock the product row themselves, before the stock
- * rows (ClickUp 123k99d4uyw). The `insertOrIgnore` below is safe there: any
+ * A move and a deletion lock the product row in ServiceUnit::save() and
+ * delete(), before the stock rows (ClickUp 123k99d4uyw). The `insertOrIgnore` below is safe there: any
  * other recalculation of this product takes a shared lock on the product row
  * (foreign key check) before it touches a stock row, so it waits for us first.
  *
@@ -104,15 +104,6 @@ class ServiceUnitObserver
         DB::transaction(function () use ($unit) {
             $this->materializeTypedQuantityBeforeMove($unit);
         });
-    }
-
-    /**
-     * Locks the product before the unit disappears, for the reasons given in
-     * materializeTypedQuantityBeforeMove().
-     */
-    public function deleting(ServiceUnit $unit): void
-    {
-        $this->lockService($unit);
     }
 
     public function updated(ServiceUnit $unit): void
@@ -199,9 +190,9 @@ class ServiceUnitObserver
      * as a second line, for a unit written without that method.
      *
      * **Lock order against a customer's order** (the cart locks `services`
-     * first, then the stock row): creating follows it through the lock above,
-     * moving and deleting through lockService(). ServiceUnitMoveRaceTest
-     * measures them next to a checkout.
+     * first, then the stock row): creating, moving and deleting follow it
+     * through the lock above. ServiceUnitMoveRaceTest measures them next to a
+     * checkout.
      */
     private function materializePlaceholdersForFirstUnit(ServiceUnit $unit): void
     {
@@ -292,7 +283,7 @@ class ServiceUnitObserver
      *
      * LIMIT (ClickUp 123k99d4uyd): recalculateAnchor() counts with a plain
      * SELECT. A caller that opens its own transaction and reads anything in it
-     * BEFORE moving the unit works on an older snapshot and may store a count
+     * BEFORE moving or deleting the unit works on an older snapshot and may store a count
      * that misses a concurrent change. MoveBranchEquipment moves many units in one
      * transaction safely only because its first statement locks the product.
      */

@@ -250,7 +250,7 @@ zerować kotwicę do 1 — `ServiceUnitObserver::materializePlaceholdersForFirst
 samo, ale dolicza sztukę do wpisanej ilości (5 + 1 = 6). **„Liczba bez egzemplarzy" znaczy „wpisana
 ręcznie"**, więc ten stan nie może być widoczny z innego powodu: akcje panelu nie mają transakcji,
 dlatego `ServiceUnit::save()`/`delete()` łączą zapis z przeliczeniem. Jedna transakcja = jedno
-przeniesienie, egzemplarz wczytany PRZED nią (zwykły `COUNT` w przeliczeniu czyta stary snapshot).
+przeniesienie albo usunięcie, egzemplarz wczytany PRZED nią (zwykły `COUNT` w przeliczeniu czyta stary snapshot).
 Każda nowa ścieżka, która zmienia `location_id` albo usuwa egzemplarz z pominięciem zdarzeń modelu
 (`DB::table()`, masowy `update()`/`delete()`, `deleteQuietly()`), nie przelicza stanów: zostawia liczbę
 bez egzemplarzy, którą następne przeniesienie zamieni na nieistniejące sztuki.
@@ -259,11 +259,15 @@ bez egzemplarzy, którą następne przeniesienie zamieni na nieistniejące sztuk
 kotwicy PRZED liczeniem egzemplarzy, samo liczenie też blokujące** (ta sama zasada co Zasada 3
 wyżej: czekanie na cudzy lock nie odświeża zwykłego SELECT-a). Dowód dwuprocesowy na prawdziwym
 MySQL: `tests/Concurrency/ServiceUnitFirstUnitRaceTest.php`, `ServiceUnitMoveRaceTest.php`. **Kolejność blokad: `services`, potem
-kotwica**, jak w koszyku. Przeniesienie i usunięcie egzemplarza blokują `services` na początku
-(`lockService()`); kolejność odwrotna przerywała zamówienie klienta błędem 1213 (odtworzone
+kotwica**, jak w koszyku. Przeniesienie i usunięcie egzemplarza blokują `services` na początku;
+kolejność odwrotna przerywała zamówienie klienta błędem 1213 (odtworzone
 2027-01-01). Wydłużasz transakcję? Sprawdź, które blokady zaczynasz trzymać dłużej i w jakiej
 kolejności bierze je koszyk. Dodanie, przeniesienie i każdą zmianę
-statusu, także wycofanie, blokuje ją jako pierwszą `ServiceUnit::save()` (Zasada 12).
+statusu, także wycofanie, blokuje ją jako pierwszą `ServiceUnit::save()` (Zasada 12), a usunięcie `ServiceUnit::delete()`.
+**Po każdym czekaniu na blokadę odczytaj oddział z bazy** (`rereadBranch()`): egzemplarz wczytany
+wcześniej mógł zostać przeniesiony. `save()` to robił, `delete()` nie, i nowy oddział zostawał z liczbą
+o jeden za dużą (ClickUp 123k99d4wzj, odtworzone na MySQL 2027-01-02). Gdy egzemplarza już nie ma,
+`delete()` zwraca `false` i niczego nie przelicza: w oddziale mogła stać już wpisana ilość.
 
 ## 11. Kaskada w bazie nie budzi obserwatora — `quantity_total` przelicza ten, kto usuwa
 

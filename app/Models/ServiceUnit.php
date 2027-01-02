@@ -118,13 +118,15 @@ class ServiceUnit extends Model
     /**
      * The model may have been loaded before we waited for the product, and the unit moved since.
      * The observer recalculates the branches it reads from here, so they must be today's.
+     *
+     * @return bool false when the unit no longer exists
      */
-    private function rereadBranch(): void
+    private function rereadBranch(): bool
     {
         $current = DB::table('service_units')->where('id', $this->getKey())->lockForUpdate()->value('location_id');
 
         if ($current === null) {
-            return;
+            return false;
         }
 
         if (! $this->isDirty('location_id')) {
@@ -132,6 +134,8 @@ class ServiceUnit extends Model
         }
 
         $this->original['location_id'] = $current;
+
+        return true;
     }
 
     /**
@@ -162,11 +166,26 @@ class ServiceUnit extends Model
     }
 
     /**
-     * One transaction with the recalculation, for the reason given in save().
+     * One transaction with the recalculation, and the product locked first, for the reasons given
+     * in save(). The unit may have been moved while we waited: the branch it stands in now is the
+     * one that loses it, not one set on the model and never saved. It may also be gone already, and
+     * then there is nothing to recalculate: the branch may carry a typed quantity by now.
      */
     public function delete(): ?bool
     {
-        return DB::transaction(fn (): ?bool => parent::delete());
+        return DB::transaction(function (): ?bool {
+            ClosedBranchGuard::lockProduct($this->service_id);
+
+            if ($this->exists) {
+                if (! $this->rereadBranch()) {
+                    return false;
+                }
+
+                $this->attributes['location_id'] = $this->original['location_id'];
+            }
+
+            return parent::delete();
+        });
     }
 
     /**

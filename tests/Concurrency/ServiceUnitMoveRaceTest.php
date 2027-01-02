@@ -159,6 +159,22 @@ final class ServiceUnitMoveRaceTest extends TestCase
     }
 
     /**
+     * ClickUp 123k99d4wzj: B loads the unit while it still stands in the old branch, waits for the
+     * move, and must then recalculate the branch the unit has just reached.
+     */
+    public function test_a_unit_deleted_while_it_is_being_moved_leaves_its_new_branch(): void
+    {
+        $a = $this->spawn($this->unitA, $this->target, 'unit_write', 2500);
+        $this->waitForFile($a['ready']);
+        $b = $this->spawn($this->unitA, null, 'unit_write', 0);
+
+        $this->assertSecondWaitedForFirst($a, $b);
+        $this->assertBranch($this->source, quantity: 1, numbered: 1, unnumbered: 0);
+        $this->assertBranch($this->target, quantity: 5, numbered: 0, unnumbered: 5);
+        $this->assertSame(6, $this->service->fresh()->quantity_total, '1 left behind and 5 typed');
+    }
+
+    /**
      * The move pauses before its unit is written: the write itself locks the
      * product through the foreign key and would hide a wrong order.
      */
