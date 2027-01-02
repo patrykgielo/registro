@@ -25,7 +25,7 @@ final class GreetingName
     }
 
     /** Letters, marks, spaces, apostrophe and hyphen only; a greeting without a name when nothing readable is left. */
-    public static function forUnverifiedAddress(string $name, ?string $language, ?int $maxWords = null): string
+    public static function forUnverifiedAddress(string $name, ?string $language, ?int $maxWords = null, ?string $fallback = null): string
     {
         $name = (string) preg_replace('/[^\p{L}\p{M} \'’-]+/u', ' ', $name);
         $words = array_slice(preg_split('/ +/', $name, flags: PREG_SPLIT_NO_EMPTY) ?: [], 0, $maxWords);
@@ -33,6 +33,6 @@ final class GreetingName
 
         return preg_match('/\p{L}/u', $name) === 1
             ? $name
-            : __('account.email_change.fallback_name', [], $language);
+            : $fallback ?? __('account.email_change.fallback_name', [], $language);
     }
 }

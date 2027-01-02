@@ -44,8 +44,10 @@ trait ShowsOrderSteps
         $name = trim($order->customer_first_name.' '.$order->customer_last_name)
             ?: trim($notifiable->first_name.' '.$notifiable->last_name);
 
+        $nameless = __('orders.nameless_customer', [], $language);
+
         return GreetingName::isConfirmedAddressOf($notifiable, $this->customerAddress($order, $notifiable))
-            ? $name
-            : GreetingName::forUnverifiedAddress($name, $language, maxWords: 4);
+            ? ($name ?: $nameless)
+            : GreetingName::forUnverifiedAddress($name, $language, maxWords: 4, fallback: $nameless);
     }
 }

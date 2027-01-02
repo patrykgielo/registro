@@ -83,7 +83,7 @@ online w ogóle się nie rozpoczęła, klient zostaje w kasie i próbuje ponowni
 |---|---|---|
 | Firma nie potwierdziła w terminie | „Wypożyczalnia nie potwierdziła zamówienia w wyznaczonym czasie” | tak |
 | Klient nie zapłacił online w terminie | „Nie otrzymaliśmy płatności w wyznaczonym czasie” | tak |
-| Klient anulował sam | „Zamówienie anulowano na Twoją prośbę” | tak |
+| Klient anulował sam | „Zamówienie anulowano na Państwa prośbę” | tak |
 | Anulował pracownik | wiadomość od pracownika, a bez niej „Zamówienie anulowała wypożyczalnia” | nie |
 | Firma kończy działalność w systemie | „Wypożyczalnia nie obsługuje już zamówień przez internet” | nie |
 

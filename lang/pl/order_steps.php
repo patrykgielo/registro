@@ -17,18 +17,18 @@ return [
             ],
             'pickup' => [
                 'plain' => 'Zamówienie potwierdzone',
-                'on' => 'Zamówienie potwierdzone. Odbierz sprzęt :when',
-                'range' => 'Zamówienie potwierdzone. Odbierz sprzęt w ustalonych terminach',
+                'on' => 'Zamówienie potwierdzone. Zapraszamy po sprzęt :when',
+                'range' => 'Zamówienie potwierdzone. Zapraszamy po sprzęt w ustalonych terminach',
             ],
             'pickup_and_payment' => [
                 'plain' => 'Zamówienie potwierdzone',
-                'on' => 'Zamówienie potwierdzone. Odbierz sprzęt :when i zapłać na miejscu',
-                'range' => 'Zamówienie potwierdzone. Odbierz sprzęt i zapłać na miejscu',
+                'on' => 'Zamówienie potwierdzone. Zapraszamy po sprzęt :when, płatność na miejscu',
+                'range' => 'Zamówienie potwierdzone. Zapraszamy po sprzęt w ustalonych terminach, płatność na miejscu',
             ],
             'return' => [
-                'plain' => 'Sprzęt jest u Ciebie',
-                'on' => 'Sprzęt jest u Ciebie. Termin zwrotu: :when',
-                'range' => 'Sprzęt jest u Ciebie',
+                'plain' => 'Sprzęt jest u Państwa',
+                'on' => 'Sprzęt jest u Państwa. Termin zwrotu: :when',
+                'range' => 'Sprzęt jest u Państwa',
             ],
         ],
         'company' => [
@@ -74,14 +74,14 @@ return [
         'return' => 'Termin zwrotu części sprzętu minął :when',
     ],
     'to_do' => [
-        'nothing' => 'Nie musisz teraz nic robić.',
+        'nothing' => 'Na razie nie muszą Państwo nic robić.',
         'answer' => 'Odpowiedź przyjdzie mailem.',
         'answer_by' => 'Odpowiedź przyjdzie mailem najpóźniej :when.',
         'overdue' => [
-            'online_payment' => 'Skontaktuj się z wypożyczalnią.',
-            'company_confirmation' => 'Skontaktuj się z wypożyczalnią.',
-            'pickup' => 'Skontaktuj się z wypożyczalnią.',
-            'return' => 'Zwróć sprzęt jak najszybciej albo skontaktuj się z wypożyczalnią.',
+            'online_payment' => 'Prosimy o kontakt z wypożyczalnią.',
+            'company_confirmation' => 'Prosimy o kontakt z wypożyczalnią.',
+            'pickup' => 'Prosimy o kontakt z wypożyczalnią.',
+            'return' => 'Prosimy jak najszybciej zwrócić sprzęt albo skontaktować się z wypożyczalnią.',
         ],
     ],
     'cancelled_before' => [
@@ -99,9 +99,9 @@ return [
     'steps' => [
         'customer' => [
             'online_payment' => [
-                'plain' => 'Opłacasz zamówienie',
-                'on' => 'Opłacasz zamówienie, do :when',
-                'range' => 'Opłacasz zamówienie',
+                'plain' => 'Płatność za zamówienie',
+                'on' => 'Płatność za zamówienie, do :when',
+                'range' => 'Płatność za zamówienie',
             ],
             'company_confirmation' => [
                 'plain' => 'Wypożyczalnia potwierdza zamówienie',
@@ -143,7 +143,7 @@ return [
         ],
     ],
     'money' => [
-        'customer' => 'Przygotuj ze sobą wyliczoną kwotę: :amount.',
+        'customer' => 'Prosimy o przygotowanie wyliczonej kwoty: :amount.',
         'company' => 'Do pobrania: :amount.',
         'both' => ':rental za wynajem i :deposit kaucji',
         'rental' => ':rental za wynajem',

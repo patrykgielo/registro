@@ -27,6 +27,7 @@ use App\Notifications\RentalReturnOverdueNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -91,14 +92,14 @@ class OrderStepsInMessagesTest extends TestCase
         return [
             'accepted' => ['pending_payment', fn (self $t, Order $o) => new OrderAcceptedOfflineNotification($o), 'Czekamy na potwierdzenie wypożyczalni', 'Waiting for the rental company to confirm'],
             'paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o), 'Czekamy na potwierdzenie wypożyczalni', 'Waiting for the rental company to confirm'],
-            'confirmed' => ['confirmed', fn (self $t, Order $o) => new OrderConfirmedNotification($o), 'Zamówienie potwierdzone. Odbierz sprzęt', 'Order confirmed. Pick up the equipment'],
+            'confirmed' => ['confirmed', fn (self $t, Order $o) => new OrderConfirmedNotification($o), 'Zamówienie potwierdzone. Zapraszamy po sprzęt', 'Order confirmed. Pick up the equipment'],
             'cancelled' => ['cancelled', fn (self $t, Order $o) => new OrderCancelledNotification($o), 'Anulowane przed potwierdzeniem', 'Cancelled before the rental company'],
-            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Sprzęt jest u Państwa', 'You have the equipment'],
             'returned' => ['completed', fn (self $t, Order $o) => new OrderReturnedNotification($o), 'Zamówienie zakończone', 'Order completed'],
-            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Sprzęt jest u Ciebie', 'You have the equipment'],
-            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Sprzęt jest u Ciebie', 'You have the equipment'],
-            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Sprzęt jest u Ciebie', 'You have the equipment'],
-            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Sprzęt jest u Państwa', 'You have the equipment'],
+            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Sprzęt jest u Państwa', 'You have the equipment'],
+            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Sprzęt jest u Państwa', 'You have the equipment'],
+            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Sprzęt jest u Państwa', 'You have the equipment'],
         ];
     }
 
@@ -297,6 +298,18 @@ class OrderStepsInMessagesTest extends TestCase
         $order = $this->order('confirmed', ['customer_first_name' => '', 'customer_last_name' => '']);
 
         $this->assertStringContainsString('Ewa Nowak', $this->sent(new OrderConfirmedNotification($order))->body_text);
+    }
+
+    #[TestWith(['pl', 'Dzień dobry, Szanowni Państwo!'])]
+    #[TestWith(['en', 'Hello there,'])]
+    public function test_a_customer_without_a_usable_name_is_greeted_politely(string $language, string $greeting): void
+    {
+        $this->customer->forceFill(['first_name' => '', 'last_name' => '', 'preferred_language' => $language, 'email_verified_at' => now()])->save();
+        $noName = $this->order('confirmed', ['customer_email' => $this->customer->email, 'customer_first_name' => '', 'customer_last_name' => '']);
+        $digits = $this->order('confirmed', ['customer_first_name' => '', 'customer_last_name' => '123']);
+
+        $this->assertStringContainsString($greeting, $this->sent(new OrderConfirmedNotification($noName))->body_text);
+        $this->assertStringContainsString($greeting, $this->sent(new OrderConfirmedNotification($digits))->body_text);
     }
 
     /** A new message about an order would otherwise go out without the steps and nobody would notice. */

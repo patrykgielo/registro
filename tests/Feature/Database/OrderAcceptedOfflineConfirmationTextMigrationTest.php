@@ -24,6 +24,12 @@ class OrderAcceptedOfflineConfirmationTextMigrationTest extends TestCase
         return require database_path('migrations/2027_01_01_100000_update_order_accepted_offline_email_templates.php');
     }
 
+    /** Changes the wording of the same passage later, so going back starts with it. */
+    private function laterMigration(): object
+    {
+        return require database_path('migrations/2027_01_02_200000_address_customers_formally_in_order_email_templates.php');
+    }
+
     private function globalRow(string $language): object
     {
         return DB::table('email_templates')
@@ -37,11 +43,13 @@ class OrderAcceptedOfflineConfirmationTextMigrationTest extends TestCase
     {
         $migrated = collect(['pl', 'en'])->mapWithKeys(fn (string $language) => [$language => $this->globalRow($language)]);
 
+        $this->laterMigration()->down();
         $this->migration()->down();
         $this->assertStringContainsString('Rezerwacja ważna do:', $this->globalRow('pl')->html_body);
         $this->assertStringContainsString('Reservation valid until:', $this->globalRow('en')->text_body);
 
         $this->migration()->up();
+        $this->laterMigration()->up();
         $this->seed(\Database\Seeders\EmailTemplateSeeder::class);
 
         foreach ($migrated as $language => $row) {
@@ -52,6 +60,7 @@ class OrderAcceptedOfflineConfirmationTextMigrationTest extends TestCase
 
     public function test_a_companys_own_template_and_a_hand_edited_passage_stay(): void
     {
+        $this->laterMigration()->down();
         $this->migration()->down();
         $old = $this->globalRow('pl');
         $own = [...(array) $old, 'organization_id' => Organization::factory()->create()->id];

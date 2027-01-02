@@ -248,6 +248,7 @@ Example, the email to the customer right after an order with payment at pickup:
 With online payment there is one more step, the payment, after the order is placed, and for the pickup the customer
 prepares the deposit only.
 
+- **Form of address:** the Polish emails about an order address the customer formally ("Państwo"). Content changed by the company stays as it was written, so it is worth keeping the same form there.
 - **The amount at pickup** covers only what is still to be paid. Once a payment or the deposit is recorded, it leaves the email.
 - **The return hour** is the closing time of the branch on the return day. To show it to the customer, enter the opening hours of the branch. When the branch is closed that day or the items have different return dates, the email gives the dates only.
 - **After a cancellation** the email shows the steps that took place and what the order was cancelled before. When the customer already has the equipment, the email reminds them of the return and its date.

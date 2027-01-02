@@ -353,15 +353,15 @@ class EmailTemplateSeeder extends Seeder
                 'key' => TemplateKey::ORDER_ACCEPTED_OFFLINE->value,
                 'language' => 'pl',
                 'subject' => 'Zamówienie #{{order_number}} przyjęte — zapłata przy odbiorze — {{app_name}}',
-                'html_body' => '<h1>Zamówienie przyjęte!</h1><p>Cześć {{customer_name}},</p><p>Twoje zamówienie numer <strong>#{{order_number}}</strong> zostało zarezerwowane. Zapłacisz przy odbiorze sprzętu — gotówką lub przelewem. Poniżej znajdziesz szczegóły wynajmu:</p>{{items_list_html}}<p style="margin-top:16px;"><strong>Do zapłaty przy odbiorze:</strong> {{total_amount}} zł</p>{{deposit_amount}}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;"><p><strong>Czeka na potwierdzenie do:</strong> {{hold_until}}<br>Wyślemy Ci e-mail, gdy potwierdzimy zamówienie. Bez potwierdzenia zostanie ono po tym czasie automatycznie anulowane.</p><p><strong>Miejsce odbioru sprzętu:</strong><br>{{pickup_address}}<br>{{pickup_phone}}</p><p>Zachowaj tę wiadomość — przyda się przy odbiorze sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Zamówienie przyjęte! Cześć {{customer_name}}, Twoje zamówienie nr #{{order_number}} zostało zarezerwowane. Zapłacisz przy odbiorze — gotówką lub przelewem.
+                'html_body' => '<h1>Zamówienie przyjęte!</h1><p>Dzień dobry, {{customer_name}}!</p><p>Państwa zamówienie numer <strong>#{{order_number}}</strong> zostało zarezerwowane. Płatność przy odbiorze sprzętu — gotówką lub przelewem. Poniżej przesyłamy szczegóły wynajmu:</p>{{items_list_html}}<p style="margin-top:16px;"><strong>Do zapłaty przy odbiorze:</strong> {{total_amount}} zł</p>{{deposit_amount}}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;"><p><strong>Czeka na potwierdzenie do:</strong> {{hold_until}}<br>Wyślemy e-mail, gdy potwierdzimy zamówienie. Bez potwierdzenia zostanie ono po tym czasie automatycznie anulowane.</p><p><strong>Miejsce odbioru sprzętu:</strong><br>{{pickup_address}}<br>{{pickup_phone}}</p><p>Prosimy zachować tę wiadomość — przyda się przy odbiorze sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Zamówienie przyjęte! Dzień dobry, {{customer_name}}! Państwa zamówienie nr #{{order_number}} zostało zarezerwowane. Płatność przy odbiorze — gotówką lub przelewem.
 
 Sprzęt:
 {{items_list_text}}
 
 Do zapłaty przy odbiorze: {{total_amount}} zł
 {{deposit_amount}}
-Czeka na potwierdzenie do: {{hold_until}}. Wyślemy Ci e-mail, gdy potwierdzimy zamówienie. Bez potwierdzenia zostanie ono po tym czasie automatycznie anulowane.
+Czeka na potwierdzenie do: {{hold_until}}. Wyślemy e-mail, gdy potwierdzimy zamówienie. Bez potwierdzenia zostanie ono po tym czasie automatycznie anulowane.
 
 Miejsce odbioru: {{pickup_address}}
 Telefon: {{pickup_phone}}
@@ -404,8 +404,8 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::ORDER_PAID->value,
                 'language' => 'pl',
                 'subject' => 'Potwierdzenie zamówienia #{{order_number}} — {{app_name}}',
-                'html_body' => '<h1>Dziękujemy za zamówienie!</h1><p>Cześć {{customer_name}},</p><p>Twoje zamówienie numer <strong>#{{order_number}}</strong> zostało opłacone. Poniżej znajdziesz szczegóły wynajmu:</p>{{items_list_html}}<p style="margin-top:16px;"><strong>Suma za wynajem:</strong> {{total_amount}} zł</p>{{deposit_amount}}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;"><p><strong>Miejsce odbioru sprzętu:</strong><br>{{pickup_address}}<br>{{pickup_phone}}</p><p>Zachowaj tę wiadomość — przyda się przy odbiorze sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Dziękujemy za zamówienie! Cześć {{customer_name}}, Twoje zamówienie nr #{{order_number}} zostało opłacone.
+                'html_body' => '<h1>Dziękujemy za zamówienie!</h1><p>Dzień dobry, {{customer_name}}!</p><p>Państwa zamówienie numer <strong>#{{order_number}}</strong> zostało opłacone. Poniżej przesyłamy szczegóły wynajmu:</p>{{items_list_html}}<p style="margin-top:16px;"><strong>Suma za wynajem:</strong> {{total_amount}} zł</p>{{deposit_amount}}<hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0;"><p><strong>Miejsce odbioru sprzętu:</strong><br>{{pickup_address}}<br>{{pickup_phone}}</p><p>Prosimy zachować tę wiadomość — przyda się przy odbiorze sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Dziękujemy za zamówienie! Dzień dobry, {{customer_name}}! Państwa zamówienie nr #{{order_number}} zostało opłacone.
 
 Sprzęt:
 {{items_list_text}}
@@ -451,8 +451,8 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::ORDER_CONFIRMED->value,
                 'language' => 'pl',
                 'subject' => 'Zamówienie #{{order_number}} zostało potwierdzone',
-                'html_body' => '<h1>Zamówienie potwierdzone!</h1><p>Cześć {{customer_name}},</p><p>Twoje zamówienie numer <strong>#{{order_number}}</strong> zostało potwierdzone przez nasz zespół i jest w trakcie przygotowania.</p><p>Możesz sprawdzić szczegóły w swoim koncie:</p><p><a href="{{orders_url}}" style="background-color: #2196F3; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Zobacz zamówienie</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Zamówienie potwierdzone! Cześć {{customer_name}}, Twoje zamówienie nr #{{order_number}} zostało potwierdzone. Sprawdź szczegóły: {{orders_url}}. Pozdrawiamy, Zespół {{app_name}}',
+                'html_body' => '<h1>Zamówienie potwierdzone!</h1><p>Dzień dobry, {{customer_name}}!</p><p>Państwa zamówienie numer <strong>#{{order_number}}</strong> zostało potwierdzone przez nasz zespół i jest w trakcie przygotowania.</p><p>Szczegóły są dostępne na Państwa koncie:</p><p><a href="{{orders_url}}" style="background-color: #2196F3; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Zamówienie potwierdzone! Dzień dobry, {{customer_name}}! Państwa zamówienie nr #{{order_number}} zostało potwierdzone. Szczegóły zamówienia: {{orders_url}}. Pozdrawiamy, Zespół {{app_name}}',
                 'blade_path' => null,
                 'variables' => ['customer_name', 'order_number', 'orders_url', 'app_name'],
                 'active' => true,
@@ -474,8 +474,8 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::ORDER_CANCELLED->value,
                 'language' => 'pl',
                 'subject' => 'Zamówienie #{{order_number}} zostało anulowane',
-                'html_body' => '<h1>Zamówienie anulowane</h1><p>Cześć {{customer_name}},</p><p>Twoje zamówienie numer <strong>#{{order_number}}</strong> zostało anulowane.</p><p><strong>Powód:</strong> {{reason}}</p><p>Jeśli masz pytania, skontaktuj się z nami.</p><p>Możesz sprawdzić historię zamówień w swoim koncie:</p><p><a href="{{orders_url}}" style="background-color: #EF4444; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Moje zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Zamówienie anulowane. Cześć {{customer_name}}, Twoje zamówienie nr #{{order_number}} zostało anulowane. Powód: {{reason}}. Sprawdź historię: {{orders_url}}. Pozdrawiamy, Zespół {{app_name}}',
+                'html_body' => '<h1>Zamówienie anulowane</h1><p>Dzień dobry, {{customer_name}}!</p><p>Państwa zamówienie numer <strong>#{{order_number}}</strong> zostało anulowane.</p><p><strong>Powód:</strong> {{reason}}</p><p>W razie pytań prosimy o kontakt.</p><p>Historia zamówień jest dostępna na Państwa koncie:</p><p><a href="{{orders_url}}" style="background-color: #EF4444; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; display: inline-block;">Moje zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Zamówienie anulowane. Dzień dobry, {{customer_name}}! Państwa zamówienie nr #{{order_number}} zostało anulowane. Powód: {{reason}}. Historia zamówień: {{orders_url}}. Pozdrawiamy, Zespół {{app_name}}',
                 'blade_path' => null,
                 'variables' => ['customer_name', 'order_number', 'reason', 'orders_url', 'app_name'],
                 'active' => true,
@@ -506,8 +506,8 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::RENTAL_CANCELLED->value,
                 'language' => 'pl',
                 'subject' => 'Wypożyczenie anulowane - {{service_name}}',
-                'html_body' => '<h1>Wypożyczenie anulowane</h1><p>Cześć {{customer_name}},</p><p>Twoje wypożyczenie <strong>{{service_name}}</strong> zostało anulowane.</p><p><strong>Termin:</strong> {{start_date}} - {{end_date}}</p><p><strong>Powód:</strong> {{reason}}</p><p>Jeśli masz pytania, skontaktuj się z nami.</p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Wypożyczenie anulowane. Cześć {{customer_name}}, Twoje wypożyczenie {{service_name}} zostało anulowane. Termin: {{start_date}} - {{end_date}}. Powód: {{reason}}. Pozdrawiamy, Zespół {{app_name}}',
+                'html_body' => '<h1>Wypożyczenie anulowane</h1><p>Dzień dobry, {{customer_name}}!</p><p>Państwa wypożyczenie <strong>{{service_name}}</strong> zostało anulowane.</p><p><strong>Termin:</strong> {{start_date}} - {{end_date}}</p><p><strong>Powód:</strong> {{reason}}</p><p>W razie pytań prosimy o kontakt.</p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Wypożyczenie anulowane. Dzień dobry, {{customer_name}}! Państwa wypożyczenie {{service_name}} zostało anulowane. Termin: {{start_date}} - {{end_date}}. Powód: {{reason}}. Pozdrawiamy, Zespół {{app_name}}',
                 'blade_path' => null,
                 'variables' => ['customer_name', 'service_name', 'start_date', 'end_date', 'reason', 'app_name'],
                 'active' => true,
@@ -529,12 +529,12 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::ORDER_HANDED_OVER->value,
                 'language' => 'pl',
                 'subject' => 'Potwierdzenie wydania sprzętu — zamówienie #{{order_number}}',
-                'html_body' => '<h1>Sprzęt został Ci wydany</h1><p>Cześć {{customer_name}},</p><p>Potwierdzamy, że sprzęt z zamówienia numer <strong>#{{order_number}}</strong> został Ci przekazany:</p>{{items_list_html}}<p>Zachowaj tę wiadomość — to potwierdzenie odbioru sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Sprzęt został Ci wydany. Cześć {{customer_name}}, Potwierdzamy, że sprzęt z zamówienia nr #{{order_number}} został Ci przekazany.
+                'html_body' => '<h1>Sprzęt został wydany</h1><p>Dzień dobry, {{customer_name}}!</p><p>Potwierdzamy, że sprzęt z zamówienia numer <strong>#{{order_number}}</strong> został Państwu przekazany:</p>{{items_list_html}}<p>Prosimy zachować tę wiadomość — to potwierdzenie odbioru sprzętu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Sprzęt został wydany. Dzień dobry, {{customer_name}}! Potwierdzamy, że sprzęt z zamówienia nr #{{order_number}} został Państwu przekazany.
 
 {{items_list_text}}
 
-Zachowaj tę wiadomość — to potwierdzenie odbioru sprzętu.
+Prosimy zachować tę wiadomość — to potwierdzenie odbioru sprzętu.
 
 Szczegóły zamówienia: {{orders_url}}
 
@@ -568,12 +568,12 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::ORDER_RETURNED->value,
                 'language' => 'pl',
                 'subject' => 'Potwierdzenie zwrotu sprzętu — zamówienie #{{order_number}}',
-                'html_body' => '<h1>Dziękujemy za zwrot sprzętu</h1><p>Cześć {{customer_name}},</p><p>Potwierdzamy, że sprzęt z zamówienia numer <strong>#{{order_number}}</strong> został przez nas odebrany, a wypożyczenie zostało zakończone:</p>{{items_list_html}}<p>Zachowaj tę wiadomość — to potwierdzenie przyjęcia zwrotu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Dziękujemy za skorzystanie z naszych usług!</p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Dziękujemy za zwrot sprzętu. Cześć {{customer_name}}, Potwierdzamy, że sprzęt z zamówienia nr #{{order_number}} został przez nas odebrany, a wypożyczenie zostało zakończone.
+                'html_body' => '<h1>Dziękujemy za zwrot sprzętu</h1><p>Dzień dobry, {{customer_name}}!</p><p>Potwierdzamy, że sprzęt z zamówienia numer <strong>#{{order_number}}</strong> został przez nas odebrany, a wypożyczenie zostało zakończone:</p>{{items_list_html}}<p>Prosimy zachować tę wiadomość — to potwierdzenie przyjęcia zwrotu.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Dziękujemy za skorzystanie z naszych usług!</p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Dziękujemy za zwrot sprzętu. Dzień dobry, {{customer_name}}! Potwierdzamy, że sprzęt z zamówienia nr #{{order_number}} został przez nas odebrany, a wypożyczenie zostało zakończone.
 
 {{items_list_text}}
 
-Zachowaj tę wiadomość — to potwierdzenie przyjęcia zwrotu.
+Prosimy zachować tę wiadomość — to potwierdzenie przyjęcia zwrotu.
 
 Szczegóły zamówienia: {{orders_url}}
 
@@ -724,8 +724,8 @@ View order: {{admin_url}}. {{app_name}} System',
                 'key' => TemplateKey::RENTAL_RETURN_DUE_SOON->value,
                 'language' => 'pl',
                 'subject' => 'Przypomnienie: jutro zwrot sprzętu — zamówienie #{{order_number}}',
-                'html_body' => '<h1>Przypomnienie o zwrocie</h1><p>Cześć {{customer_name}},</p><p>Przypominamy, że jutro (<strong>{{return_date}}</strong>) kończy się okres wypożyczenia sprzętu <strong>{{service_name}}</strong> z zamówienia numer #{{order_number}}.</p><p>Prosimy o zwrot sprzętu w umówionym terminie.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Przypomnienie o zwrocie. Cześć {{customer_name}}, przypominamy, że jutro ({{return_date}}) kończy się okres wypożyczenia sprzętu {{service_name}} z zamówienia nr #{{order_number}}.
+                'html_body' => '<h1>Przypomnienie o zwrocie</h1><p>Dzień dobry, {{customer_name}}!</p><p>Przypominamy, że jutro (<strong>{{return_date}}</strong>) kończy się okres wypożyczenia sprzętu <strong>{{service_name}}</strong> z zamówienia numer #{{order_number}}.</p><p>Prosimy o zwrot sprzętu w umówionym terminie.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Przypomnienie o zwrocie. Dzień dobry, {{customer_name}}! Przypominamy, że jutro ({{return_date}}) kończy się okres wypożyczenia sprzętu {{service_name}} z zamówienia nr #{{order_number}}.
 
 Prosimy o zwrot sprzętu w umówionym terminie.
 
@@ -758,8 +758,8 @@ Best regards, The {{app_name}} Team',
                 'key' => TemplateKey::RENTAL_RETURN_OVERDUE->value,
                 'language' => 'pl',
                 'subject' => 'Zwrot sprzętu po terminie — zamówienie #{{order_number}}',
-                'html_body' => '<h1>Zwrot sprzętu jest po terminie</h1><p>Cześć {{customer_name}},</p><p>Okres wypożyczenia sprzętu <strong>{{service_name}}</strong> z zamówienia numer #{{order_number}} zakończył się <strong>{{return_date}}</strong> ({{days_overdue}} dni temu), a sprzęt nie został jeszcze zwrócony.</p><p>Prosimy o jak najszybszy zwrot lub kontakt z nami.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
-                'text_body' => 'Zwrot sprzętu jest po terminie. Cześć {{customer_name}}, okres wypożyczenia sprzętu {{service_name}} z zamówienia nr #{{order_number}} zakończył się {{return_date}} ({{days_overdue}} dni temu), a sprzęt nie został jeszcze zwrócony.
+                'html_body' => '<h1>Zwrot sprzętu jest po terminie</h1><p>Dzień dobry, {{customer_name}}!</p><p>Okres wypożyczenia sprzętu <strong>{{service_name}}</strong> z zamówienia numer #{{order_number}} zakończył się <strong>{{return_date}}</strong> ({{days_overdue}} dni temu), a sprzęt nie został jeszcze zwrócony.</p><p>Prosimy o jak najszybszy zwrot lub kontakt z nami.</p><p><a href="{{orders_url}}" style="background-color:#3D8A94;color:white;padding:10px 20px;text-decoration:none;border-radius:5px;display:inline-block;">Szczegóły zamówienia</a></p><p>Pozdrawiamy,<br>Zespół {{app_name}}</p>',
+                'text_body' => 'Zwrot sprzętu jest po terminie. Dzień dobry, {{customer_name}}! Okres wypożyczenia sprzętu {{service_name}} z zamówienia nr #{{order_number}} zakończył się {{return_date}} ({{days_overdue}} dni temu), a sprzęt nie został jeszcze zwrócony.
 
 Prosimy o jak najszybszy zwrot lub kontakt z nami.
 

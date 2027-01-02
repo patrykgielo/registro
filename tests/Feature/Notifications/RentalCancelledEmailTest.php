@@ -27,9 +27,10 @@ class RentalCancelledEmailTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function cancelledRental(): Rental
+    /** @param array<string, mixed> $attributes */
+    private function cancelledRental(array $attributes = []): Rental
     {
-        $rental = Rental::factory()->create([
+        $rental = Rental::factory()->create($attributes + [
             'status' => RentalStatus::Confirmed,
             'cancellation_reason' => 'Sprzet niedostepny',
         ]);
@@ -76,5 +77,15 @@ class RentalCancelledEmailTest extends TestCase
         // useless — the customer cannot tell which rental was cancelled or why.
         $this->assertStringContainsString($rental->service->name, (string) $send->body_html);
         $this->assertStringContainsString('Sprzet niedostepny', (string) $send->body_html);
+    }
+
+    public function test_a_customer_without_a_name_is_greeted_politely(): void
+    {
+        $this->cancelledRental(['first_name' => '', 'last_name' => '']);
+
+        $send = EmailSend::withoutGlobalScope('organization')
+            ->where('template_key', 'rental-cancelled')->firstOrFail();
+
+        $this->assertStringContainsString('Dzień dobry, Szanowni Państwo!', (string) $send->body_text);
     }
 }

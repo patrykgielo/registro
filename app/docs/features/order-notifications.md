@@ -83,6 +83,14 @@ the text version, in Polish and English.
 of "Step 2 of 4 / It is your turn / Done, Now, Later"; a date at most twice; the pickup line tells the customer to
 bring the exact amount; the return line has an hour.
 
+**The customer is addressed formally in Polish (owner's decision, 2027-01-02)**: "Państwo", or an impersonal "prosimy
+o…". Not "Pan/Pani": the system does not know the customer's gender. It covers the block, the reasons in
+`orders.cancellation.for_customer` and the 11 Polish order templates. Existing stacks get the templates from
+`2027_01_02_200000_address_customers_formally_in_order_email_templates`, only for global rows that still have exactly the seeded text (compared by
+hash); a message edited anywhere stays as it is, and the log says which one. Without a name the greeting is "Dzień
+dobry, Szanowni Państwo!" (`orders.nameless_customer`). Emails to the company keep the tone of the
+panel and speak of the customer in the third person. `FormalOrderEmailTemplatesMigrationTest` fails on an informal word.
+
 | Part | Where |
 |---|---|
 | which steps, their state, who acts, dates | `App\Support\Rental\OrderJourney::of($order)`, a list of `OrderStep` |

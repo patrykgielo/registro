@@ -70,22 +70,22 @@ class OrderJourneyTest extends TestCase
         return [
             'pay at pickup, waits for the company' => ['offline', 'pending_payment', [], [
                 'Czekamy na potwierdzenie wypożyczalni',
-                'Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 20:00. Nie musisz teraz nic robić.',
+                'Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 20:00. Na razie nie muszą Państwo nic robić.',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '→ Wypożyczalnia potwierdza zamówienie, do 4 stycznia, 20:00',
-                '3. Sprzęt czeka na odbiór 5 stycznia. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem.',
+                '3. Sprzęt czeka na odbiór 5 stycznia. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem.',
                 '4. Termin zwrotu sprzętu: 8 stycznia',
             ]],
             'pay at pickup, confirmed' => ['offline', 'confirmed', [], [
-                'Zamówienie potwierdzone. Odbierz sprzęt 5 stycznia i zapłać na miejscu',
+                'Zamówienie potwierdzone. Zapraszamy po sprzęt 5 stycznia, płatność na miejscu',
                 '',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie potwierdzone',
-                '→ Sprzęt czeka na odbiór 5 stycznia. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem.',
+                '→ Sprzęt czeka na odbiór 5 stycznia. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem.',
                 '4. Termin zwrotu sprzętu: 8 stycznia',
             ]],
             'pay at pickup, paid before the pickup' => ['offline', 'confirmed', ['paid_at' => '2027-01-02 09:00'], [
-                'Zamówienie potwierdzone. Odbierz sprzęt 5 stycznia',
+                'Zamówienie potwierdzone. Zapraszamy po sprzęt 5 stycznia',
                 '',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie potwierdzone',
@@ -96,14 +96,14 @@ class OrderJourneyTest extends TestCase
                 'Czekamy na płatność do 2 stycznia, 10:20',
                 '',
                 '✓ Zamówienie złożone, 2 stycznia',
-                '→ Opłacasz zamówienie, do 2 stycznia, 10:20',
+                '→ Płatność za zamówienie, do 2 stycznia, 10:20',
                 '3. Wypożyczalnia potwierdza zamówienie',
                 '4. Sprzęt czeka na odbiór 5 stycznia',
                 '5. Termin zwrotu sprzętu: 8 stycznia',
             ]],
             'online, paid: the old payment deadline is not a deadline for the company' => ['online', 'paid', ['paid_at' => '2027-01-02 10:05'], [
                 'Czekamy na potwierdzenie wypożyczalni',
-                'Odpowiedź przyjdzie mailem. Nie musisz teraz nic robić.',
+                'Odpowiedź przyjdzie mailem. Na razie nie muszą Państwo nic robić.',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie opłacone, 2 stycznia',
                 '→ Wypożyczalnia potwierdza zamówienie',
@@ -111,7 +111,7 @@ class OrderJourneyTest extends TestCase
                 '5. Termin zwrotu sprzętu: 8 stycznia',
             ]],
             'handed over: nobody recorded the day, so no day is shown' => ['offline', 'in_progress', [], [
-                'Sprzęt jest u Ciebie. Termin zwrotu: 8 stycznia',
+                'Sprzęt jest u Państwa. Termin zwrotu: 8 stycznia',
                 '',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie potwierdzone',
@@ -168,9 +168,9 @@ class OrderJourneyTest extends TestCase
         $deposit = ['deposit_amount' => 8000, 'deposit_status' => 'pending'];
 
         return [
-            'rental and deposit' => ['offline', $deposit, '. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem i 8 000,00 zł kaucji.'],
-            'rental paid, deposit left' => ['offline', $deposit + ['paid_at' => '2027-01-02 09:00'], '. Przygotuj ze sobą wyliczoną kwotę: 8 000,00 zł kaucji.'],
-            'paid online, deposit left' => ['online', $deposit, '. Przygotuj ze sobą wyliczoną kwotę: 8 000,00 zł kaucji.'],
+            'rental and deposit' => ['offline', $deposit, '. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem i 8 000,00 zł kaucji.'],
+            'rental paid, deposit left' => ['offline', $deposit + ['paid_at' => '2027-01-02 09:00'], '. Prosimy o przygotowanie wyliczonej kwoty: 8 000,00 zł kaucji.'],
+            'paid online, deposit left' => ['online', $deposit, '. Prosimy o przygotowanie wyliczonej kwoty: 8 000,00 zł kaucji.'],
             'deposit already collected' => ['offline', ['deposit_amount' => 8000, 'deposit_status' => 'collected', 'paid_at' => '2027-01-02 09:00'], ''],
         ];
     }
@@ -204,7 +204,7 @@ class OrderJourneyTest extends TestCase
 
         $words = $this->words($order);
 
-        $this->assertSame("Sprzęt jest u Ciebie. Termin zwrotu: {$when}", $words[0]);
+        $this->assertSame("Sprzęt jest u Państwa. Termin zwrotu: {$when}", $words[0]);
         $this->assertSame("→ Termin zwrotu sprzętu: {$when}", $words[5]);
     }
 
@@ -242,8 +242,8 @@ class OrderJourneyTest extends TestCase
 
         $words = $this->words($order);
 
-        $this->assertSame('Zamówienie potwierdzone. Odbierz sprzęt i zapłać na miejscu', $words[0]);
-        $this->assertSame('→ Sprzęt czeka na odbiór od 5 stycznia do 6 stycznia, zależnie od pozycji. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem.', $words[4]);
+        $this->assertSame('Zamówienie potwierdzone. Zapraszamy po sprzęt w ustalonych terminach, płatność na miejscu', $words[0]);
+        $this->assertSame('→ Sprzęt czeka na odbiór od 5 stycznia do 6 stycznia, zależnie od pozycji. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem.', $words[4]);
         $this->assertSame('4. Termin zwrotu sprzętu: od 8 stycznia do 12 stycznia, zależnie od pozycji', $words[5]);
     }
 
@@ -261,12 +261,12 @@ class OrderJourneyTest extends TestCase
         $order = $this->order('offline', 'in_progress');
 
         Carbon::setTestNow('2027-01-08 23:00');
-        $this->assertSame('Sprzęt jest u Ciebie. Termin zwrotu: 8 stycznia', $this->words($order)[0]);
+        $this->assertSame('Sprzęt jest u Państwa. Termin zwrotu: 8 stycznia', $this->words($order)[0]);
 
         Carbon::setTestNow('2027-01-09 08:00');
         $words = $this->words($order);
         $this->assertSame('Termin zwrotu minął 8 stycznia', $words[0]);
-        $this->assertSame('Zwróć sprzęt jak najszybciej albo skontaktuj się z wypożyczalnią.', $words[1]);
+        $this->assertSame('Prosimy jak najszybciej zwrócić sprzęt albo skontaktować się z wypożyczalnią.', $words[1]);
         $this->assertSame('', $this->words($order, OrderParty::Company)[1]);
     }
 
@@ -327,7 +327,7 @@ class OrderJourneyTest extends TestCase
         $empty = Order::factory()->offline()->create(['pickup_at' => '2027-01-05 08:00', 'deposit_status' => 'not_required', 'total_amount' => 1500]);
 
         $this->assertSame('Anulowane przed potwierdzeniem przez wypożyczalnię.', $this->words($cancelled)[1]);
-        $this->assertSame('3. Sprzęt czeka na odbiór 5 stycznia. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem.', $this->words($empty)[4]);
+        $this->assertSame('3. Sprzęt czeka na odbiór 5 stycznia. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem.', $this->words($empty)[4]);
         $this->assertSame('4. Termin zwrotu sprzętu', $this->words($empty)[5]);
     }
 
