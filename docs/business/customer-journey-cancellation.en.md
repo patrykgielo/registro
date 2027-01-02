@@ -64,7 +64,7 @@ Which order can be cancelled depends on *who* cancels it.
 | Customer (button on the order page) | `pending_payment` only | `CancellationReason::Customer` |
 | Staff ("Anuluj" button in the panel) | `pending_payment`, `paid`, `confirmed` | `CancellationReason::Staff` |
 | Closing the company | `pending_payment`, `paid`, `confirmed`, **`in_progress`** | `CancellationReason::Closing` |
-| System — TTL expiry (`orders:cleanup-expired`, every 5 min) | `pending_payment` past `expires_at` (20 min when paying online, 48 h by default when paying at pickup) | `Order::scopeExpired()` |
+| System — TTL expiry (`orders:cleanup-expired`, every 5 min) | `pending_payment` past `expires_at` (20 min when paying online, the [confirmation deadline](purchase-process.md#payment-at-pickup) when paying at pickup) | `Order::scopeExpired()` |
 
 When the customer and the rental company act at the same moment, the change that
 was saved first counts. If the company has just confirmed the order or recorded
@@ -125,8 +125,8 @@ Filament `OrderResource` — the "Anuluj" row/header action, visible when
 
 `orders:cleanup-expired` (scheduled every 5 min, `withoutOverlapping()`,
 `onOneServer()`) finds all `pending_payment` orders past `expires_at` (20 min
-after checkout, or the time set by the company for payment at pickup, 48 h by
-default) and cancels them. The customer and the company's owner get an email with
+after checkout, or the deadline the company had to confirm an order paid at
+pickup) and cancels them. The customer and the company's owner get an email with
 the reason. A pay-at-pickup order the company has
 confirmed does not expire.
 
@@ -160,7 +160,7 @@ stateDiagram-v2
 
     pending_payment --> paid : Webhook P24 verify() OK
     pending_payment --> confirmed : Admin confirms (payment at pickup)
-    pending_payment --> cancelled : Customer cancel / Admin cancel / Expiry (20 min online, 48 h by default at pickup)
+    pending_payment --> cancelled : Customer cancel / Admin cancel / Expiry (20 min online, confirmation deadline at pickup)
 
     paid --> confirmed : Admin confirms
     paid --> cancelled : Admin cancel

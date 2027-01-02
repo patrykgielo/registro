@@ -89,6 +89,10 @@ Z tych samych godzin powstaje „Otwarte do 17:00” i cały tydzień w [pasku k
 Każdy dzień tygodnia ma przy oddziale swój przełącznik i godziny. Święta dodasz jednym przyciskiem, a urlop i skrócone dni
 wpiszesz na liście „Inne godziny w wybrane dni”.
 
+Od tych godzin zależy też, do kiedy potwierdzasz zamówienie [z płatnością przy odbiorze](purchase-process.md#patnosc-przy-odbiorze)
+na dziś albo złożone po 18:00 na jutro: do zamknięcia oddziału, a gdy nie ma wpisanych godzin albo oddział jest wtedy zamknięty, do 18:00. Zmiana godzin działa na nowe zamówienia, a terminy
+już złożonych zostają.
+
 ### Które oddziały widać na stronie
 
 W ustawieniach sekcji „Oddziały” wybierz jedną z opcji:

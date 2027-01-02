@@ -125,7 +125,7 @@ class OfflineSettlementCheckoutTest extends TestCase
         ];
     }
 
-    private function cartWithItem(): Cart
+    private function cartWithItem(int $startsInDays = 1): Cart
     {
         $service = Service::factory()->itemRental()->create([
             'price_per_day' => 100,
@@ -141,8 +141,8 @@ class OfflineSettlementCheckoutTest extends TestCase
         CartItem::factory()->create([
             'cart_id' => $cart->id,
             'service_id' => $service->id,
-            'start_date' => now()->addDay()->toDateString(),
-            'end_date' => now()->addDays(3)->toDateString(),
+            'start_date' => now()->addDays($startsInDays)->toDateString(),
+            'end_date' => now()->addDays($startsInDays + 2)->toDateString(),
             'quantity' => 1,
             'rental_days' => 3,
             'unit_price' => 100.00,
@@ -249,7 +249,8 @@ class OfflineSettlementCheckoutTest extends TestCase
 
         $this->enableOfflineSettlement($this->org, holdHours: 72);
 
-        $this->cartWithItem();
+        // Far enough ahead: the evening before the pickup would otherwise come first (PickupScheduleTest).
+        $this->cartWithItem(startsInDays: 10);
 
         $this->actingAs($this->user)
             ->actingAsTenant($this->org)

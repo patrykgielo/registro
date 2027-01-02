@@ -767,6 +767,8 @@ $order->status()->transitionTo('confirmed');           // state machine
 
 **`confirmed` ≠ zapłacone:** zamówienie z płatnością przy odbiorze firma potwierdza przed wpłatą (`OrderService::confirm()`, nie `transitionTo()` wprost). Pytaj `awaitsOfflinePayment()`, nie status. Etykietę statusu bierz z `displayStatus()`. Zmieniasz znaczenie terminu (`expires_at`)? Przejrzyj też teksty kasy sprzed zamówienia (`lang/*/checkout.php`, `:hours`, `:date`): 2027-01-01 obiecywały starą zasadę.
 
+**Godzinę odbioru i termin firmy liczy tylko `PickupSchedule`** (raz, przy składaniu). Nie licz `now() + offlineReservationHoldHours()` obok ani „otwarcia" z bieżących godzin oddziału: czytaj `expires_at` i `pickup_at` (`null` w starych zamówieniach). W teście zamówienie na jutro ma termin dziś o 20:00 (po 18:00: jutro o zamknięciu); gdy sprawdzasz samo ustawienie godzin, zamów z większym wyprzedzeniem.
+
 Kto anuluje, mówi `$order->cancelledBecause(CancellationReason::X)` przed `OrderService::cancel()`.
 Statusy dozwolone dla każdej strony są w `CancellationReason::cancellableStatuses()` i sprawdza je
 `cancel()` **po blokadzie wiersza**; nie powtarzaj tej listy obok. Drugi argument `cancel()` to notatka

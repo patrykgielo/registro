@@ -1611,7 +1611,7 @@ class SystemSettings extends Page implements HasForms
                             ->numeric()
                             ->minValue(1)
                             ->maxValue(168)
-                            ->helperText('Ile godzin masz na potwierdzenie zamówienia z płatnością przy odbiorze. Przez ten czas sprzęt jest zablokowany, a bez potwierdzenia zamówienie zostanie automatycznie anulowane. Potwierdzone zamówienie nie wygasa. Zakres: 1–168 h (7 dni). Puste pole oznacza 48 godzin.')
+                            ->helperText('Tyle godzin masz na potwierdzenie zamówienia z płatnością przy odbiorze, ale najpóźniej do 20:00 w dniu przed odbiorem. Wyjątek: zamówienie na dziś albo złożone po 18:00 na jutro potwierdzasz do zamknięcia oddziału w dniu odbioru (gdy nie ma wpisanych godzin albo oddział jest wtedy zamknięty: do 18:00). Zawsze masz co najmniej 2 godziny. Do tego czasu sprzęt jest zablokowany, a niepotwierdzone zamówienie anuluje się samo. Potwierdzone nie wygasa. Zakres: 1–168 h (7 dni). Puste pole oznacza 48 godzin.')
                             ->visible(fn (Get $get): bool => (bool) $get('checkout.settlement_offline_enabled')),
                     ]),
 

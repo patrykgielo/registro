@@ -194,7 +194,7 @@ stateDiagram-v2
 
     note right of pending_payment
         expires_at = now() + 20 min,
-        przy odbiorze domyślnie 48 h
+        przy odbiorze do terminu potwierdzenia
         Blokuje dostępność tylko dopóki
         expires_at > now()
     end note
@@ -216,8 +216,15 @@ stateDiagram-v2
 
 ## Płatność przy odbiorze
 
-Klient nie przechodzi do bramki płatności. Od razu widzi, że sprzęt jest zarezerwowany i do kiedy wypożyczalnia ma
-potwierdzić zamówienie (domyślnie 48 godzin). Ten sam termin jest w e-mailu i na stronie zamówienia.
+Klient nie przechodzi do bramki płatności. Już w kasie widzi datę i godzinę, do której wypożyczalnia ma czas na
+potwierdzenie. Po złożeniu zamówienia ostateczny termin jest w e-mailu i na stronie zamówienia.
+
+| Kiedy klient zamawia | Do kiedy wypożyczalnia potwierdza |
+|---|---|
+| Najpóźniej o 18:00 w dniu przed odbiorem | do 48 godzin od złożenia (firma może ustawić inny czas), ale najpóźniej do 20:00 w dniu przed odbiorem |
+| Później albo w dniu odbioru | do zamknięcia oddziału w dniu odbioru; gdy oddział nie ma wpisanych godzin albo jest wtedy zamknięty, do 18:00 |
+
+Wypożyczalnia ma zawsze co najmniej 2 godziny. Gdy w zamówieniu są różne daty, liczy się najwcześniejsza.
 
 - **Wypożyczalnia potwierdza:** klient dostaje e-mail, zamówienie nie wygasa, a sprzęt czeka do odbioru. Klient płaci przy odbiorze.
 - **Brak potwierdzenia w terminie:** zamówienie anuluje się samo, a klient dostaje e-mail.

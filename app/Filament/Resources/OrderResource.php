@@ -18,6 +18,7 @@ use App\Rules\ValidPolishREGON;
 use App\Services\Order\OrderProtocolPdfService;
 use App\Services\Order\OrderService;
 use App\Services\TenantObligationService;
+use App\Support\Storefront\BranchHours;
 use App\Support\TenantFeature;
 use BackedEnum;
 use Filament\Actions;
@@ -439,6 +440,8 @@ class OrderResource extends BaseResource
                         ->color('success')
                         ->visible(fn (Order $record): bool => $record->canBeConfirmed())
                         ->requiresConfirmation()
+                        ->modalHeading(fn (Order $record): ?string => self::confirmWarning($record))
+                        ->modalIconColor(fn (Order $record): ?string => self::confirmWarning($record) ? 'warning' : null)
                         ->modalDescription(fn (Order $record): string => self::confirmDescription($record))
                         ->action(function (Order $record): void {
                             try {
@@ -705,9 +708,27 @@ class OrderResource extends BaseResource
 
     public static function confirmDescription(Order $order): string
     {
-        return $order->awaitsOfflinePayment()
+        $warning = self::closedOnPickupDay($order)
+            ? "Oddział „{$order->pickupLocation->name}” jest zamknięty w dniu odbioru ({$order->pickupDay()->format('d.m.Y')}). Ustal z klientem, jak odbierze sprzęt. "
+            : '';
+
+        return $warning.($order->awaitsOfflinePayment()
             ? 'Klient zapłaci przy odbiorze. Potwierdzone zamówienie nie wygasa, a sprzęt czeka na klienta. Klient dostanie e-mail. Przy odbiorze odnotuj wpłatę, wtedy wydasz sprzęt.'
-            : 'Klient dostanie e-mail z potwierdzeniem.';
+            : 'Klient dostanie e-mail z potwierdzeniem.');
+    }
+
+    /** The heading of the confirmation window; null leaves the usual one. */
+    public static function confirmWarning(Order $order): ?string
+    {
+        return self::closedOnPickupDay($order) ? 'Oddział zamknięty w dniu odbioru. Potwierdzić mimo to?' : null;
+    }
+
+    /** Reads the hours as they are now. A day nothing is known about is not reported as closed. */
+    private static function closedOnPickupDay(Order $order): bool
+    {
+        $day = $order->pickupDay();
+
+        return $day !== null && $order->pickupLocation !== null && BranchHours::on($order->pickupLocation, $day) === false;
     }
 
     public static function getRelations(): array

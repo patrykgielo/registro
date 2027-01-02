@@ -55,10 +55,14 @@ the full breakdown of who can cancel from where.
 ### An order paid at pickup
 
 1. Once the order is placed, the equipment is held for the customer and the company gets an email with the confirmation
-   deadline (48 hours by default; set it in System settings, Checkout tab).
+   deadline. You have 48 hours (set it in System settings, Checkout tab), but no later than 20:00 on the day before pickup.
+   The exception: confirm an order for today, or one placed after 18:00 for tomorrow, before the branch closes on the pickup
+   day. Enter the opening hours of the branch; without them, or when the branch is closed that day, that deadline is 18:00.
+   You always have at least 2 hours.
 2. Click "Potwierdź" (confirm). The order no longer expires, the equipment waits for the customer, and the customer gets an
    email. The deadline is also shown on the order list, under the status. Without a confirmation the order is cancelled
-   automatically and the equipment goes back on offer.
+   automatically and the equipment goes back on offer. If the branch is closed on the pickup day, the confirmation window
+   says so: agree with the customer how they will collect the equipment.
 3. When the customer comes, click "Odnotuj wpłatę" (record payment).
 4. The "Wydano klientowi" (handed over) button appears once the payment is recorded.
 

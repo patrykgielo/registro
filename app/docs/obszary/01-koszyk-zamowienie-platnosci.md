@@ -1,6 +1,6 @@
 # Obszar 1: Koszyk, zamówienie, płatności
 
-**Poziom ryzyka:** krytyczny ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 30.12.2026.
+**Poziom ryzyka:** krytyczny ([progi](../organizacja-agentow/progi-ryzyka.md)). **Stan karty na:** 2.01.2027.
 
 Zalogowany klient dodaje sprzęt z terminem do koszyka, podaje dane i zgody, a potem płaci przez
 Przelewy24 albo rezerwuje z płatnością przy odbiorze. Wypożyczalnia dostaje zamówienie z kwotą
@@ -37,6 +37,7 @@ zamówień, strona po złożeniu zamówienia.
 | `app/Services/Order/OrderService.php` | `cancel()`, `recordOfflinePayment()`, `cleanupExpired()` |
 | `app/Models/Order.php` | pola niezmienne, `scopeExpired()`, `ttlGraceMinutes()` |
 | `app/Models/Cart.php`, `CartItem.php`, `OrderItem.php`, `Payment.php` (w `app/Models/`) | dane; `active_slot`, `hasStalePrice()`, `price_snapshot` |
+| `app/Support/Rental/PickupSchedule.php` | godzina odbioru i termin firmy na potwierdzenie; jedyne miejsce, które je liczy |
 | `app/Support/Storefront/RentalLinePrice.php` | opis ceny pozycji (dzień / tydzień) w koszyku, zamówieniu i panelu |
 | `app/Exceptions/RentalUnavailableException.php` | komunikaty o braku sprzętu i pozycjach nie do zamówienia |
 | `resources/views/cart/show.blade.php`, `cart/location-change-confirm.blade.php`, `checkout/show.blade.php`, `checkout/return.blade.php` (w `resources/views/`) | ekrany klienta |
@@ -69,6 +70,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 17 | Pozycja, której nie można zamówić (brak sztuk, termin już się zaczął, wycofana, bez ceny), zostaje w koszyku z informacją i zamyka drogę do kasy; nic nie znika samo | decyzja właściciela 31.12.2026; `lineProblems()` | `CartStepChecksTest` |
 | 18 | Dane klienta z profilu i z poprzedniego wysłania trafiają do skryptu formularza bez zmian, cokolwiek zawierają | `@js($formState)` w `checkout/show.blade.php`; `frontend-quality.md` | `CheckoutFormStateTest`, `ViewScriptDataTest` |
 | 19 | W wyłączonym oddziale nie powstaje zamówienie: koszyk od razu prosi o wybór innego (także jedynego, który został), a oddział nie zmienia się sam | decyzja właściciela 1.01.2027; `closedBranch()`, `convertToOrder()` pod blokadą oddziału | `SwitchedOffBranchCartTest`, `tests/Concurrency/BranchSwitchedOffRaceTest` (tylko MySQL) |
+| 20 | Firma potwierdza zamówienie przed odbiorem: najpóźniej o 20:00 w dniu przed nim, a zamówienie późne albo na dziś do zamknięcia oddziału; zawsze ma co najmniej 2 godziny. Zapisanej godziny i terminu nie zmienia zmiana godzin oddziału ani klient | decyzja właściciela 1.01.2027; `PickupSchedule`, `convertToOrder()` | `PickupScheduleTest`, `PickupTimeAndCompanyDeadlineTest` |
 
 ## Testy obszaru
 
@@ -76,6 +78,7 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 docker compose exec -T app php artisan test --parallel tests/Feature/Cart
 docker compose exec -T app php artisan test --parallel tests/Feature/Webhooks
 docker compose exec -T app php artisan test --parallel --filter='CartService|CartDeposit|OrderService|Przelewy24|CleanupExpiredOrders|CleanupAbandonedCarts|DeleteExpiredCarts|OrderTest|CartTest|RentalLinePrice|ZeroRentalRate|RecordOfflinePayment|CrossTenantSessionFallback'
+docker compose exec -T app php artisan test tests/Unit/Support/Rental
 docker compose exec -T app php artisan test tests/Unit/Models/ServiceTest.php
 docker compose exec -T app php artisan test tests/Feature/Localisation/ValidationLocaleHttpTest.php
 docker compose exec -T app php artisan test tests/Feature/LocationDeactivationCheckoutGuardTest.php
@@ -133,7 +136,7 @@ bash scripts/test-concurrency.sh
 - **`unit_price` to cena dnia albo tygodnia;** rozstrzyga `price_snapshot['unit']`. Tę samą regułę liczy PHP (`calculatePricing()`) i JavaScript na stronie produktu; opis pozycji składa `RentalLinePrice`.
 - **Ilość N w koszyku to N pozycji zamówienia** po jednej sztuce. Podział sumy przez ilość jest dokładny, bo stawki mają dwa miejsca po przecinku, a mnożniki są całkowite; ułamkowa stawka jednostkowa to złamie.
 - **`discount_amount` i `tax_amount` są zapisywane jako 0.** Ceny są brutto.
-- **Ważność zamówienia:** online 20 minut; gdy transakcja jest zarejestrowana w bramce, dochodzi czas z `P24_TRANSACTION_GRACE_MINUTES` (domyślnie 120). Przy odbiorze: od 1 do 168 godzin (domyślnie 48). `Order::scopeExpired()` i `OrderItem::scopeBlockingAvailability()` są lustrzane i zmienia się je razem.
+- **Ważność zamówienia:** online 20 minut; gdy transakcja jest zarejestrowana w bramce, dochodzi czas z `P24_TRANSACTION_GRACE_MINUTES` (domyślnie 120). Przy odbiorze: czas firmy na potwierdzenie (ustawienie 1–168 godzin, domyślnie 48), najpóźniej wieczór przed odbiorem, a zamówienie na dziś albo złożone po 18:00 na jutro do zamknięcia oddziału w dniu odbioru; liczy go `PickupSchedule` razem z `pickup_at`. `Order::scopeExpired()` i `OrderItem::scopeBlockingAvailability()` są lustrzane i zmienia się je razem.
 - **Kwoty w dwóch jednostkach:** zamówienie w złotych, `payments.amount` i `p24_amount` w groszach.
 - **Klucze bramki są zmiennymi środowiskowymi instalacji,** nie ustawieniem firmy. Bez nich płatność online znika z wyboru, ale zostaje, gdy firma nie ma żadnej innej metody: lista metod nigdy nie jest pusta.
 - **Błąd rejestracji w bramce** następuje po zapisaniu zamówienia: kontroler anuluje je bez e-maila i przywraca koszyk.

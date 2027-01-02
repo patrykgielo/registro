@@ -9,6 +9,7 @@ use App\StateMachines\OrderStatusStateMachine;
 use App\Traits\Auditable;
 use App\Traits\BelongsToOrganization;
 use Asantibanez\LaravelEloquentStateMachines\Traits\HasStateMachines;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -79,6 +80,7 @@ class Order extends Model
         'pickup_location_id',
         'pickup_location_name',
         'pickup_location_address',
+        'pickup_at',
     ];
 
     // Defensive: fields outside $auditInclude are already rejected by the allowlist.
@@ -225,6 +227,7 @@ class Order extends Model
         'p24_token',
         'p24_amount',
         'expires_at',
+        'pickup_at',
         'paid_at',
         'cancelled_at',
         'completed_at',
@@ -256,6 +259,8 @@ class Order extends Model
     {
         return [
             'expires_at' => 'datetime',
+            // See PickupSchedule. Null on orders placed before 2027-01-02.
+            'pickup_at' => 'datetime',
             'paid_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'completed_at' => 'datetime',
@@ -465,6 +470,12 @@ class Order extends Model
     {
         return $this->awaitsOfflinePayment()
             && ! ($this->status === 'pending_payment' && $this->expires_at?->isPast());
+    }
+
+    /** The day the equipment is first picked up; orders from before `pickup_at` read it from their lines. */
+    public function pickupDay(): ?CarbonInterface
+    {
+        return $this->pickup_at ?? $this->items->min('start_date');
     }
 
     /**

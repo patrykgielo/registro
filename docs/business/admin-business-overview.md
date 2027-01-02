@@ -56,10 +56,14 @@ opis tego, kto może anulować i skąd.
 
 ### Zamówienie z płatnością przy odbiorze
 
-1. Po złożeniu zamówienia sprzęt jest zablokowany dla klienta, a firma dostaje e-mail z terminem potwierdzenia
-   (domyślnie 48 godzin; czas ustawia się w Ustawieniach systemu, zakładka Checkout).
+1. Po złożeniu zamówienia sprzęt jest zablokowany dla klienta, a firma dostaje e-mail z terminem potwierdzenia.
+   Masz 48 godzin (czas ustawia się w Ustawieniach systemu, zakładka Checkout), ale najpóźniej do 20:00 w dniu przed
+   odbiorem. Wyjątek: zamówienie na dziś albo złożone po 18:00 na jutro potwierdź do zamknięcia oddziału w dniu odbioru.
+   Wpisz przy oddziale godziny otwarcia; bez nich, albo gdy oddział jest wtedy zamknięty, ten termin to 18:00. Masz zawsze
+   co najmniej 2 godziny.
 2. Kliknij „Potwierdź”. Zamówienie przestaje wygasać, sprzęt czeka na klienta, a klient dostaje e-mail. Termin jest też na
    liście zamówień, pod statusem. Bez potwierdzenia zamówienie anuluje się samo, a sprzęt wraca do oferty.
+   Jeśli oddział jest zamknięty w dniu odbioru, okno potwierdzenia o tym uprzedzi: ustal wtedy z klientem, jak odbierze sprzęt.
 3. Gdy klient przyjdzie, kliknij „Odnotuj wpłatę”.
 4. Przycisk „Wydano klientowi” pojawia się po odnotowaniu wpłaty.
 

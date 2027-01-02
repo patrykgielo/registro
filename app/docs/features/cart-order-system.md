@@ -114,11 +114,16 @@ pending_payment → confirmed   (settlement_method = 'offline' only)
   `handOver()` refuses an order that still awaits it. See payment-settlement-modes.md → Faza 1b.
 
 - `pending_payment` has `expires_at` TTL — expired orders are cleaned up by scheduled job.
-  20 min fixed for `settlement_method = 'online'` (unchanged); tenant-configurable
-  (`checkout.offline_reservation_hold_hours`, default 48h) for `settlement_method = 'offline'` —
-  see payment-settlement-modes.md. Both are set once, at order creation
+  20 min fixed for `settlement_method = 'online'` (unchanged); for `settlement_method = 'offline'` the time the
+  company has to confirm: tenant-configurable (`checkout.offline_reservation_hold_hours`, default 48h), at the latest
+  the evening before the pickup; an order for today, or placed after 18:00 for tomorrow, waits until the branch closes on
+  the pickup day (`PickupSchedule::companyDeadline()`) —
+  see payment-settlement-modes.md → Faza 1c. Both are set once, at order creation
   (`CartService::convertToOrder()`); `Order::scopeExpired()`/`OrderItem::scopeBlockingAvailability()`
   only ever read `expires_at` back, so they stay in sync without knowing about settlement_method at all.
+- `pickup_at` is the opening of the branch on the earliest pickup day, 08:00 when the hours are not known or the branch is
+  closed that day. Set once at order creation, for every settlement method; later changes of the hours do not touch it.
+  Null on orders placed before 2027-01-02. `order_items.start_date` stays the date the rental is counted from.
 - Inventory is blocked by: `paid`, `confirmed`, `in_progress`, and non-expired `pending_payment`
 - Each transition stamps a timestamp column via `OrderStatusStateMachine::afterTransitionHooks()`
   (`confirmed`/`in_progress`/`cancelled` also dispatch domain events there, `completed` dispatches

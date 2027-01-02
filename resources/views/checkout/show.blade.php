@@ -1425,7 +1425,7 @@
                                            class="mt-0.5 h-4 w-4 shrink-0 text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">
                                     <span class="text-sm">
                                         <span class="block font-medium text-text-primary">{{ __('checkout.pay_offline') }}</span>
-                                        <span class="block text-text-muted text-xs mt-0.5">{{ __('checkout.pay_offline_hint', ['hours' => $offlineReservationHoldHours]) }}</span>
+                                        <span class="block text-text-muted text-xs mt-0.5">{{ __('checkout.pay_offline_hint', ['date' => $companyDeadline]) }}</span>
                                     </span>
                                 </label>
                             </div>
@@ -1458,7 +1458,7 @@
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-brand/10 text-brand font-semibold flex items-center justify-center text-[10px]" aria-hidden="true">2</span>
-                                <span>{{ __('checkout.next_offline_2', ['hours' => $offlineReservationHoldHours]) }}</span>
+                                <span>{{ __('checkout.next_offline_2', ['date' => $companyDeadline]) }}</span>
                             </li>
                             <li class="flex items-start gap-2">
                                 <span class="shrink-0 mt-0.5 w-4 h-4 rounded-full bg-brand/10 text-brand font-semibold flex items-center justify-center text-[10px]" aria-hidden="true">3</span>
