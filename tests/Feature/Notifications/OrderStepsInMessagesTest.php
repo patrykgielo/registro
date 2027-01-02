@@ -94,12 +94,12 @@ class OrderStepsInMessagesTest extends TestCase
             'paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o), 'Czekamy na potwierdzenie wypożyczalni', 'Waiting for the rental company to confirm'],
             'confirmed' => ['confirmed', fn (self $t, Order $o) => new OrderConfirmedNotification($o), 'Zamówienie potwierdzone. Zapraszamy po sprzęt', 'Order confirmed. Pick up the equipment'],
             'cancelled' => ['cancelled', fn (self $t, Order $o) => new OrderCancelledNotification($o), 'Anulowane przed potwierdzeniem', 'Cancelled before the rental company'],
-            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Sprzęt jest u Państwa', 'You have the equipment'],
+            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Sprzęt odebrany', 'You have the equipment'],
             'returned' => ['completed', fn (self $t, Order $o) => new OrderReturnedNotification($o), 'Zamówienie zakończone', 'Order completed'],
-            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Sprzęt jest u Państwa', 'You have the equipment'],
-            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Sprzęt jest u Państwa', 'You have the equipment'],
-            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Sprzęt jest u Państwa', 'You have the equipment'],
-            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Sprzęt jest u Państwa', 'You have the equipment'],
+            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Sprzęt odebrany', 'You have the equipment'],
+            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Sprzęt odebrany', 'You have the equipment'],
+            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Sprzęt odebrany', 'You have the equipment'],
+            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Sprzęt odebrany', 'You have the equipment'],
         ];
     }
 

@@ -25,7 +25,7 @@ go odebrać. Pracownik wypożyczalni nie ma czasu na konfigurowanie ani pisanie 
 | 11 | **Pełny proces dla każdej zmiany.** | Nie ma „szybkich poprawek". Każda zmiana kodu ma zgłoszenie, testy, przeglądy i dokumentację. | 7.11.2026, [progi ryzyka](progi-ryzyka.md) |
 | 12 | **Statystyka tylko zbiera i informuje.** | Zliczanie zachowań klientów nie zmienia działania koszyka, zamówienia ani niczego innego, co widzi klient. | 31.12.2026, koszyk znikał, bo liczyła go statystyka |
 | 13 | **Nic nie znika klientowi bez słowa.** | Gdy wybranego sprzętu nie można już zamówić, pozycja zostaje z jasną informacją, a klient sam ją usuwa przed następnym krokiem. Zmianę ceny też pokazujemy. | 31.12.2026, nowy koszyk |
-| 14 | **Mail do klienta jest grzecznościowy.** | Po polsku zwracamy się per „Państwo” albo bezosobowo („prosimy o…”), nigdy na „Ty” i nigdy o kliencie w trzeciej osobie. Mail do wypożyczalni mówi o kliencie w trzeciej osobie. | 2.01.2027, po lekturze maili o zamówieniu |
+| 14 | **Mail do klienta jest grzecznościowy.** | Po polsku piszemy bezosobowo („prosimy o…”, „zapraszamy”): nigdy na „Ty”, nigdy „Państwo” do jednej osoby (wolno do firmy i w powitaniu, gdy nie znamy nazwiska) i nigdy o kliencie w trzeciej osobie. Mail do wypożyczalni mówi o kliencie w trzeciej osobie. | 2.01.2027, po lekturze maili o zamówieniu |
 
 ## Jak ta lista rośnie
 

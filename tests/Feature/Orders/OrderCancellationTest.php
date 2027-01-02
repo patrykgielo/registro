@@ -199,7 +199,7 @@ class OrderCancellationTest extends TestCase
     #[TestWith(['company_timeout', 'en', 'did not confirm the order'])]
     #[TestWith(['payment_timeout', 'pl', 'Nie otrzymaliśmy płatności'])]
     #[TestWith(['payment_timeout', 'en', 'did not receive the payment'])]
-    #[TestWith(['customer', 'pl', 'na Państwa prośbę'])]
+    #[TestWith(['customer', 'pl', 'zgodnie z prośbą'])]
     #[TestWith(['customer', 'en', 'at your request'])]
     #[TestWith(['staff', 'pl', 'Zamówienie anulowała wypożyczalnia'])]
     #[TestWith(['staff', 'en', 'The rental company cancelled the order'])]

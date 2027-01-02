@@ -26,9 +26,9 @@ return [
                 'range' => 'Zamówienie potwierdzone. Zapraszamy po sprzęt w ustalonych terminach, płatność na miejscu',
             ],
             'return' => [
-                'plain' => 'Sprzęt jest u Państwa',
-                'on' => 'Sprzęt jest u Państwa. Termin zwrotu: :when',
-                'range' => 'Sprzęt jest u Państwa',
+                'plain' => 'Sprzęt odebrany',
+                'on' => 'Sprzęt odebrany. Termin zwrotu: :when',
+                'range' => 'Sprzęt odebrany',
             ],
         ],
         'company' => [
@@ -74,7 +74,7 @@ return [
         'return' => 'Termin zwrotu części sprzętu minął :when',
     ],
     'to_do' => [
-        'nothing' => 'Na razie nie muszą Państwo nic robić.',
+        'nothing' => 'Na razie nie trzeba nic robić.',
         'answer' => 'Odpowiedź przyjdzie mailem.',
         'answer_by' => 'Odpowiedź przyjdzie mailem najpóźniej :when.',
         'overdue' => [

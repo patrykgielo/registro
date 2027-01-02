@@ -70,7 +70,7 @@ class OrderJourneyTest extends TestCase
         return [
             'pay at pickup, waits for the company' => ['offline', 'pending_payment', [], [
                 'Czekamy na potwierdzenie wypożyczalni',
-                'Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 20:00. Na razie nie muszą Państwo nic robić.',
+                'Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 20:00. Na razie nie trzeba nic robić.',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '→ Wypożyczalnia potwierdza zamówienie, do 4 stycznia, 20:00',
                 '3. Sprzęt czeka na odbiór 5 stycznia. Prosimy o przygotowanie wyliczonej kwoty: 1 500,00 zł za wynajem.',
@@ -103,7 +103,7 @@ class OrderJourneyTest extends TestCase
             ]],
             'online, paid: the old payment deadline is not a deadline for the company' => ['online', 'paid', ['paid_at' => '2027-01-02 10:05'], [
                 'Czekamy na potwierdzenie wypożyczalni',
-                'Odpowiedź przyjdzie mailem. Na razie nie muszą Państwo nic robić.',
+                'Odpowiedź przyjdzie mailem. Na razie nie trzeba nic robić.',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie opłacone, 2 stycznia',
                 '→ Wypożyczalnia potwierdza zamówienie',
@@ -111,7 +111,7 @@ class OrderJourneyTest extends TestCase
                 '5. Termin zwrotu sprzętu: 8 stycznia',
             ]],
             'handed over: nobody recorded the day, so no day is shown' => ['offline', 'in_progress', [], [
-                'Sprzęt jest u Państwa. Termin zwrotu: 8 stycznia',
+                'Sprzęt odebrany. Termin zwrotu: 8 stycznia',
                 '',
                 '✓ Zamówienie złożone, 2 stycznia',
                 '✓ Zamówienie potwierdzone',
@@ -204,7 +204,7 @@ class OrderJourneyTest extends TestCase
 
         $words = $this->words($order);
 
-        $this->assertSame("Sprzęt jest u Państwa. Termin zwrotu: {$when}", $words[0]);
+        $this->assertSame("Sprzęt odebrany. Termin zwrotu: {$when}", $words[0]);
         $this->assertSame("→ Termin zwrotu sprzętu: {$when}", $words[5]);
     }
 
@@ -261,7 +261,7 @@ class OrderJourneyTest extends TestCase
         $order = $this->order('offline', 'in_progress');
 
         Carbon::setTestNow('2027-01-08 23:00');
-        $this->assertSame('Sprzęt jest u Państwa. Termin zwrotu: 8 stycznia', $this->words($order)[0]);
+        $this->assertSame('Sprzęt odebrany. Termin zwrotu: 8 stycznia', $this->words($order)[0]);
 
         Carbon::setTestNow('2027-01-09 08:00');
         $words = $this->words($order);

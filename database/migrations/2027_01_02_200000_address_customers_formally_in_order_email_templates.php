@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Log;
 return new class extends Migration
 {
     /**
-     * The Polish order messages speak to the customer formally ("Państwo"), as decided on 2027-01-02.
+     * The Polish order messages speak to the customer politely and impersonally, as decided on 2027-01-02:
+     * no "Ty", and no "Państwo", which is wrong for one person.
      * EmailTemplateSeeder runs once per stack, so existing stacks need this.
      *
      * Only global rows that still have exactly the seeded text are changed: a message somebody edited
@@ -99,14 +100,14 @@ return new class extends Migration
         'order-accepted-offline' => [
             'html_body' => [
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['<p>Twoje zamówienie numer', '<p>Państwa zamówienie numer'],
+                ['<p>Twoje zamówienie numer', '<p>Zamówienie numer'],
                 ['Zapłacisz przy odbiorze sprzętu', 'Płatność przy odbiorze sprzętu'],
                 ['Poniżej znajdziesz szczegóły wynajmu:', 'Poniżej przesyłamy szczegóły wynajmu:'],
                 ['Wyślemy Ci e-mail,', 'Wyślemy e-mail,'],
                 ['Zachowaj tę wiadomość', 'Prosimy zachować tę wiadomość'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Państwa zamówienie nr'],
+                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Zamówienie nr'],
                 ['Zapłacisz przy odbiorze', 'Płatność przy odbiorze'],
                 ['Wyślemy Ci e-mail,', 'Wyślemy e-mail,'],
             ],
@@ -114,59 +115,59 @@ return new class extends Migration
         'order-paid' => [
             'html_body' => [
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['<p>Twoje zamówienie numer', '<p>Państwa zamówienie numer'],
+                ['<p>Twoje zamówienie numer', '<p>Zamówienie numer'],
                 ['Poniżej znajdziesz szczegóły wynajmu:', 'Poniżej przesyłamy szczegóły wynajmu:'],
                 ['Zachowaj tę wiadomość', 'Prosimy zachować tę wiadomość'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Państwa zamówienie nr'],
+                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Zamówienie nr'],
             ],
         ],
         'order-confirmed' => [
             'html_body' => [
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['<p>Twoje zamówienie numer', '<p>Państwa zamówienie numer'],
-                ['Możesz sprawdzić szczegóły w swoim koncie:', 'Szczegóły są dostępne na Państwa koncie:'],
+                ['<p>Twoje zamówienie numer', '<p>Zamówienie numer'],
+                ['Możesz sprawdzić szczegóły w swoim koncie:', 'Szczegóły są dostępne po zalogowaniu:'],
                 ['>Zobacz zamówienie</a>', '>Szczegóły zamówienia</a>'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Państwa zamówienie nr'],
+                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Zamówienie nr'],
                 ['Sprawdź szczegóły: {{orders_url}}', 'Szczegóły zamówienia: {{orders_url}}'],
             ],
         ],
         'order-cancelled' => [
             'html_body' => [
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['<p>Twoje zamówienie numer', '<p>Państwa zamówienie numer'],
+                ['<p>Twoje zamówienie numer', '<p>Zamówienie numer'],
                 ['Jeśli masz pytania, skontaktuj się z nami.', 'W razie pytań prosimy o kontakt.'],
-                ['Możesz sprawdzić historię zamówień w swoim koncie:', 'Historia zamówień jest dostępna na Państwa koncie:'],
+                ['Możesz sprawdzić historię zamówień w swoim koncie:', 'Historia zamówień jest dostępna po zalogowaniu:'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Państwa zamówienie nr'],
+                ['Cześć {{customer_name}}, Twoje zamówienie nr', 'Dzień dobry, {{customer_name}}! Zamówienie nr'],
                 ['Sprawdź historię: {{orders_url}}', 'Historia zamówień: {{orders_url}}'],
             ],
         ],
         'rental-cancelled' => [
             'html_body' => [
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['<p>Twoje wypożyczenie', '<p>Państwa wypożyczenie'],
+                ['<p>Twoje wypożyczenie', '<p>Wypożyczenie'],
                 ['Jeśli masz pytania, skontaktuj się z nami.', 'W razie pytań prosimy o kontakt.'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Twoje wypożyczenie', 'Dzień dobry, {{customer_name}}! Państwa wypożyczenie'],
+                ['Cześć {{customer_name}}, Twoje wypożyczenie', 'Dzień dobry, {{customer_name}}! Wypożyczenie'],
             ],
         ],
         'order-handed-over' => [
             'html_body' => [
                 ['Sprzęt został Ci wydany', 'Sprzęt został wydany'],
                 ['<p>Cześć {{customer_name}},</p>', '<p>Dzień dobry, {{customer_name}}!</p>'],
-                ['został Ci przekazany', 'został Państwu przekazany'],
+                ['został Ci przekazany', 'został przekazany'],
                 ['Zachowaj tę wiadomość', 'Prosimy zachować tę wiadomość'],
             ],
             'text_body' => [
                 ['Sprzęt został Ci wydany', 'Sprzęt został wydany'],
                 ['Cześć {{customer_name}}, Potwierdzamy', 'Dzień dobry, {{customer_name}}! Potwierdzamy'],
-                ['został Ci przekazany', 'został Państwu przekazany'],
+                ['został Ci przekazany', 'został przekazany'],
                 ['Zachowaj tę wiadomość', 'Prosimy zachować tę wiadomość'],
             ],
         ],
@@ -198,22 +199,22 @@ return new class extends Migration
         ],
         'rental-extension-approved' => [
             'html_body' => [
-                ['<h1>Cześć {{customer_name}}!</h1><p>Twój wniosek', '<h1>Dzień dobry, {{customer_name}}!</h1><p>Państwa wniosek'],
+                ['<h1>Cześć {{customer_name}}!</h1><p>Twój wniosek', '<h1>Dzień dobry, {{customer_name}}!</h1><p>Wniosek'],
                 ['>Zobacz zamówienie</a>', '>Szczegóły zamówienia</a>'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}! Twój wniosek', 'Dzień dobry, {{customer_name}}! Państwa wniosek'],
+                ['Cześć {{customer_name}}! Twój wniosek', 'Dzień dobry, {{customer_name}}! Wniosek'],
                 ['Zobacz zamówienie: {{orders_url}}', 'Szczegóły zamówienia: {{orders_url}}'],
             ],
         ],
         'rental-extension-rejected' => [
             'html_body' => [
-                ['<h1>Cześć {{customer_name}},</h1><p>Niestety Twój wniosek', '<h1>Dzień dobry, {{customer_name}}!</h1><p>Niestety Państwa wniosek'],
+                ['<h1>Cześć {{customer_name}},</h1><p>Niestety Twój wniosek', '<h1>Dzień dobry, {{customer_name}}!</h1><p>Niestety wniosek'],
                 ['>Zobacz zamówienie</a>', '>Szczegóły zamówienia</a>'],
                 ['Jeśli masz pytania, skontaktuj się z nami.', 'W razie pytań prosimy o kontakt.'],
             ],
             'text_body' => [
-                ['Cześć {{customer_name}}, Niestety Twój wniosek', 'Dzień dobry, {{customer_name}}! Niestety Państwa wniosek'],
+                ['Cześć {{customer_name}}, Niestety Twój wniosek', 'Dzień dobry, {{customer_name}}! Niestety wniosek'],
                 ['Zobacz zamówienie: {{orders_url}}', 'Szczegóły zamówienia: {{orders_url}}'],
                 ['Jeśli masz pytania, skontaktuj się z nami.', 'W razie pytań prosimy o kontakt.'],
             ],

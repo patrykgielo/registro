@@ -237,7 +237,7 @@ Każdy mail o zamówieniu zaczyna się od ramki: jedno zdanie mówi, co dzieje s
 Przykład, mail do klienta zaraz po złożeniu zamówienia z płatnością przy odbiorze:
 
 > **Czekamy na potwierdzenie wypożyczalni**<br>
-> Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 13:01. Na razie nie muszą Państwo nic robić.
+> Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 13:01. Na razie nie trzeba nic robić.
 >
 > ✓ Zamówienie złożone, 2 stycznia<br>
 > **→ Wypożyczalnia potwierdza zamówienie, do 4 stycznia, 13:01**<br>
@@ -246,7 +246,7 @@ Przykład, mail do klienta zaraz po złożeniu zamówienia z płatnością przy 
 
 Przy płatności online po złożeniu zamówienia jest jeszcze krok z płatnością, a do odbioru klient przygotowuje samą kaucję.
 
-- **Forma grzecznościowa:** maile o zamówieniu zwracają się do klienta per „Państwo”. Treści zmienione przez firmę zostają takie, jak je wpisano, więc warto trzymać się w nich tej samej formy.
+- **Forma grzecznościowa:** maile o zamówieniu piszą do klienta grzecznie i bezosobowo („prosimy o…”, „zapraszamy”), więc ta sama treść pasuje do osoby i do firmy. Treści zmienione przez firmę zostają takie, jak je wpisano, więc warto trzymać się w nich tej samej formy.
 - **Kwota przy odbiorze** obejmuje tylko to, co zostało do zapłaty. Po odnotowaniu wpłaty albo kaucji znika z maila.
 - **Godzina zwrotu** to godzina zamknięcia oddziału w dniu zwrotu. Żeby klient ją zobaczył, wpisz godziny otwarcia oddziału. Gdy oddział jest tego dnia zamknięty albo pozycje mają różne terminy zwrotu, mail podaje same daty.
 - **Po anulowaniu** mail pokazuje kroki, które się odbyły, i informację, przed czym zamówienie anulowano. Gdy sprzęt jest już u klienta, mail przypomina o zwrocie i jego terminie.

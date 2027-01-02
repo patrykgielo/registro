@@ -414,7 +414,7 @@ Każda notyfikacja o `Order` używa traitu `ShowsOrderSteps`: `rememberSteps($or
 od nowa, a ono mogło pójść dalej), `steps: $this->stepsFor(OrderParty::…)` przy wysyłce, `customerAddress()` zamiast
 `$notifiable->email` i `customerName()` zamiast sklejania imienia. Pilnuje tego `OrderStepsInMessagesTest`. Nowy krok
 zamówienia to wpis w `OrderJourney::stepsOf()` i jego zdania w `lang/{pl,en}/order_steps.php`, nie tekst w szablonie. Do klienta
-zawsze per „Państwo” albo bezosobowo („prosimy o…”), nigdy na „Ty” (`FormalOrderEmailTemplatesMigrationTest`). Właściwość dodana do notyfikacji musi mieć wartość
+zawsze bezosobowo („prosimy o…”), nigdy na „Ty” ani „Państwo”; wyjątek: klient bez nazwiska, `orders.nameless_customer` (`FormalOrderEmailTemplatesMigrationTest`). Właściwość dodana do notyfikacji musi mieć wartość
 domyślną: wiadomości z kolejki sprzed wdrożenia jej nie mają. Opis: `app/docs/features/order-notifications.md`.
 
 ## Nowy odbiorca istniejącej notyfikacji = sprawdź czy szablon niesie potrzebne dane

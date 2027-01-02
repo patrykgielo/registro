@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
- * Polish order messages address the customer formally. New stacks get the text from EmailTemplateSeeder,
+ * Polish order messages address the customer politely and impersonally. New stacks get the text from EmailTemplateSeeder,
  * existing ones from the migration; both must say the same.
  */
 class FormalOrderEmailTemplatesMigrationTest extends TestCase
@@ -28,8 +28,8 @@ class FormalOrderEmailTemplatesMigrationTest extends TestCase
 
     private const ALL = [...self::SEEDED, 'rental-extension-approved', 'rental-extension-rejected'];
 
-    /** Words that speak to one person informally. */
-    private const INFORMAL = '/\b(cześć|ty|ci|cię|ciebie|tobie|tob[ąa]|tw[oó]j\w*|twoi(m|ch|mi)|masz|musisz|możesz|znajdziesz|zapłacisz|opłacasz|odbierasz|zwracasz|zachowaj|sprawdź|zobacz|kliknij|skontaktuj|przygotuj|odbierz|zapłać|zwróć)\b/iu';
+    /** "Ty" is too familiar, "Państwo" is wrong for one person, and "Pan/Pani" needs a gender nobody gave. */
+    private const WRONG_ADDRESS = '/\b(państw\w*|pan(i|a|u|em|ią|ie|ów|om|owie)?|pań|cześć|ty|ci|cię|ciebie|tobie|tob[ąa]|tw[oó]j\w*|twoi(m|ch|mi)|masz|musisz|możesz|znajdziesz|zapłacisz|opłacasz|odbierasz|zwracasz|zachowaj|sprawdź|zobacz|kliknij|skontaktuj|przygotuj|odbierz|zapłać|zwróć)\b/iu';
 
     private function migration(): object
     {
@@ -89,10 +89,10 @@ class FormalOrderEmailTemplatesMigrationTest extends TestCase
 
         $this->assertSame($row['html_body'], DB::table('email_templates')->where('id', $ownId)->value('html_body'));
         $this->assertSame(['html_body' => $old['order-confirmed']['html_body'], 'text_body' => $edited], $this->globalTexts()['order-confirmed']);
-        $this->assertStringContainsString('Państwa zamówienie', $this->globalTexts()['order-paid']['html_body']);
+        $this->assertStringContainsString('<p>Zamówienie numer', $this->globalTexts()['order-paid']['html_body']);
     }
 
-    public function test_nothing_the_customer_reads_about_an_order_is_informal(): void
+    public function test_nothing_the_customer_reads_about_an_order_uses_a_wrong_form_of_address(): void
     {
         $texts = [];
 
@@ -116,9 +116,11 @@ class FormalOrderEmailTemplatesMigrationTest extends TestCase
         $this->assertGreaterThan(50, count($texts));
 
         foreach ($texts as $name => $text) {
-            $this->assertDoesNotMatchRegularExpression(self::INFORMAL, $text, $name);
+            $this->assertDoesNotMatchRegularExpression(self::WRONG_ADDRESS, $text, $name);
         }
 
-        $this->assertMatchesRegularExpression(self::INFORMAL, 'Cześć Ewa, Twoje zamówienie');
+        foreach (['Cześć Ewa', 'Twoje zamówienie', 'Państwa zamówienie', 'Szanowny Panie', 'Sprzęt został Państwu przekazany'] as $wrong) {
+            $this->assertMatchesRegularExpression(self::WRONG_ADDRESS, $wrong);
+        }
     }
 }
