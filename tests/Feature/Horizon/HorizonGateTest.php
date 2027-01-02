@@ -7,6 +7,7 @@ namespace Tests\Feature\Horizon;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use Tests\TestCase;
  */
 class HorizonGateTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     private function userWith(string $role): User
@@ -32,7 +34,10 @@ class HorizonGateTest extends TestCase
 
     public function test_super_admin_may_view_horizon(): void
     {
-        $this->assertTrue(Gate::forUser($this->userWith('super-admin'))->allows('viewHorizon'));
+        $super = $this->userWith('super-admin');
+        $this->actingAsVerifiedSuperAdmin($super);
+
+        $this->assertTrue(Gate::forUser($super)->allows('viewHorizon'));
     }
 
     public function test_tenant_admin_may_not_view_horizon_on_the_shared_stack(): void

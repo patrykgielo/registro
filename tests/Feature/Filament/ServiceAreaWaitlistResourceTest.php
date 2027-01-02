@@ -10,6 +10,7 @@ use App\Models\ServiceAreaWaitlist;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\TestCase;
  */
 class ServiceAreaWaitlistResourceTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -191,7 +193,7 @@ class ServiceAreaWaitlistResourceTest extends TestCase
 
         $this->makeWaitlistEntry();
 
-        $response = $this->actingAs($superAdmin)
+        $response = $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->get("http://{$org->slug}.registro.local/admin/service-area-waitlists");
 
         $response->assertOk();

@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class AdminMaintenanceCheckTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     private Organization $org;
@@ -170,7 +172,7 @@ class AdminMaintenanceCheckTest extends TestCase
 
         $this->bindTenant($this->org);
 
-        $this->actingAs($super)
+        $this->actingAsVerifiedSuperAdmin($super)
             ->get('http://registro.local/admin/maintenance-settings')
             ->assertOk();
     }

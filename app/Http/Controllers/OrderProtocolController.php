@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\Order\OrderProtocolPdfService;
+use App\Support\Auth\SecondFactor;
 use App\Support\TenantFeature;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -79,7 +80,7 @@ class OrderProtocolController extends Controller
 
         $user = auth()->user();
         $isOwner = $user !== null && $order->user_id === $user->id;
-        $isStaff = $user?->hasAnyRole(['admin', 'super-admin']) ?? false;
+        $isStaff = $user?->hasAnyRole(['admin', 'super-admin']) && SecondFactor::isSatisfiedFor($user);
 
         abort_unless($isOwner || $isStaff, 404);
     }

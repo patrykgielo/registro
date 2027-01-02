@@ -22,7 +22,7 @@ tabele `analytics_events`, `analytics_events_hourly`, `statistics_daily_snapshot
 | 13. Ustawienia, role, audyt | zakładka „Integrations" w `app/Filament/Pages/SystemSettings.php` **(gorący, karta 13)**; dziennik zmian należy do karty 13 |
 | 15. Firmy i platforma | panel `/platform` i jego statystyki; rozpoznanie firmy; usuwanie danych zamkniętej firmy |
 
-Na pulpicie leży też `app/Filament/Widgets/CacheClearWidget.php` (czyszczenie pamięci podręcznej);
+Na pulpicie leży też `app/Filament/Widgets/CacheClearWidget.php` (czyszczenie pamięci podręcznej całej instalacji: na stacku współdzielonym tylko `super-admin`, na dedykowanym też `admin`);
 nie pokazuje liczb.
 
 ## Kluczowe pliki

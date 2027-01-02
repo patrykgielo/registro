@@ -57,10 +57,11 @@ unikalność, klucze pamięci podręcznej i adresy plików w obrębie firmy.
 | 8 | Polecenie nie daje istniejącemu kontu własności nowej firmy bez jawnej zgody (`--attach-existing-owner`) | `TenantProvisioningGuardsTest::test_it_refuses_to_hand_an_existing_account_ownership_of_a_new_organization` |
 | 9 | Witryna działa tylko dla firmy aktywnej: zawieszona 503, zamykana i zamknięta 410 (serwer współdzielony) | `ResolveTenantTest` (`test_suspended_lifecycle_tenant_shows_business_suspended_page`, `test_closed_lifecycle_tenant_shows_business_closed_page`) |
 | 10 | Firma niezamknięta, z otwartymi zobowiązaniami albo z dokumentami księgowymi nie daje się usunąć (poza `organizations:purge`, który anonimizuje i usuwa miękko) | `OrganizationObserverTest` |
-| 11 | Eksport i anonimizacja dotykają tylko danych tej jednej firmy, a plik eksportu pobiera tylko `super-admin` albo posiadacz podpisanego linku | `OrganizationDataExportTest` (zamówienia, podpisany link), `InquiryDataLifecycleTest::test_the_company_export_includes_its_inquiries`, `OrganizationPurgeTest::test_anonymize_does_not_touch_other_org_data` (tylko zamówienia) |
+| 11 | Eksport i anonimizacja dotykają tylko danych tej jednej firmy, a plik eksportu pobiera tylko `super-admin` (z kodem z telefonu) albo posiadacz podpisanego linku | `OrganizationDataExportTest` (zamówienia, podpisany link), `InquiryDataLifecycleTest::test_the_company_export_includes_its_inquiries`, `OrganizationPurgeTest::test_anonymize_does_not_touch_other_org_data` (tylko zamówienia) |
 | 12 | Klucz pamięci podręcznej z treścią firmy zawiera identyfikator tej firmy (albo jej slug) | `NavigationCacheTenantIsolationTest` (menu), `ServiceAreaValidationTest::test_cache_is_isolated_per_tenant` (obszary usług); dla pozostałych kluczy brak testu izolacji |
 | 13 | Unikalność adresów i numerów liczy się w obrębie firmy | `MultiTenantUniqueConstraintsTest`, klasy `*SlugUniqueScopeTest` w `tests/Feature/Filament/` |
 | 14 | Link w wiadomości prowadzi na stronę firmy, której dotyczy wiadomość | `MessageLinksPointAtTheCompanyTest`, `TenantUrlTest` |
+| 15 | Panel `/platform` i pobranie eksportu odpowiadają tylko pod głównym adresem platformy; na adresie firmy 404 | `PlatformMainAddressTest` |
 
 ## Testy obszaru
 
@@ -140,4 +141,4 @@ odrzuca wszystko), a firma nieaktywna daje zwykłe 404 bez stron 503 i 410. Mode
 
 - Polecenie jest idempotentne po slugu: ponowne uruchomienie nie nadpisuje ustawień, ale uzupełnia brakujący pierwszy oddział. Seedery globalne (role, ustawienia, szablony) działają tylko przy pierwszym provisioningu bazy (`TenantProvisioningState`).
 - Domyślne ustawienia, pierwszy oddział, rolę i przynależność właściciela zakłada `ProvisionTenantOrganization` (polecenie); formularz tworzenia w panelu platformy to zwykły zapis rekordu firmy.
-- Do panelu `/platform` wchodzi tylko `super-admin`; trasa pobrania eksportu pod `/platform` wpuszcza też posiadacza podpisanego linku, bez logowania. Panel nie rozpoznaje firmy, więc ustawienia czyta i zapisuje przez `getGlobal()` i `setGlobal()`.
+- Do panelu `/platform` wchodzi tylko `super-admin`, pod głównym adresem i z kodem z telefonu (`app/docs/deployment/logowanie-do-platformy.md`); trasa pobrania eksportu pod `/platform` wpuszcza też posiadacza podpisanego linku, bez logowania. Panel nie rozpoznaje firmy, więc ustawienia czyta i zapisuje przez `getGlobal()` i `setGlobal()`.

@@ -11,10 +11,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\View;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 class OrderProtocolDownloadTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     private Organization $org;
@@ -262,7 +264,7 @@ class OrderProtocolDownloadTest extends TestCase
             'organization_id' => $this->org->id,
         ]);
 
-        $response = $this->actingAs($staff)
+        $response = $this->actingAsVerifiedSuperAdmin($staff)
             ->actingAsTenant($this->org)
             ->get(route('orders.protocol.return', $order));
 

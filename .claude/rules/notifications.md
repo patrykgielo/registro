@@ -457,7 +457,8 @@ nowy caller zaczął wysyłać te zmienne.
 ## `EmailService`: ta sama wiadomość drugi raz nie wychodzi
 
 Klucz idempotencji to szablon + odbiorca + metadane. Wiadomość, którą użytkownik może wywołać ponownie (link weryfikacyjny,
-potwierdzenie), dostaje w metadanych coś unikalnego dla żądania, inaczej drugie wysłanie jest po cichu pomijane. Metody
+potwierdzenie), dostaje w metadanych coś unikalnego dla żądania, inaczej drugie wysłanie jest po cichu pomijane. Tak do 2027-01-02 działał reset hasła: link przychodził
+raz w życiu konta (`PasswordResetEmailTest::test_every_request_sends_its_own_link_not_only_the_first_one_ever`). Metody
 `EmailService::send()` nie ma: używaj `sendFromTemplate()`. Wołanie nieistniejącej przetrwało miesiące, bo ścieżki nikt nie testował.
 
 Kto wysyła na adres podany przez użytkownika, ten dodaje limit i czyści pola, które ten użytkownik sam wpisał (imię z linkiem

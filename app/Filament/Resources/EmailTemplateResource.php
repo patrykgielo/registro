@@ -288,6 +288,12 @@ class EmailTemplateResource extends BaseResource
                 'reset_url' => url('/reset-password/token123'),
                 'expires_in' => '60 minut',
             ],
+            TemplateKey::SUPER_ADMIN_PASSWORD_RESET->value => [
+                'account_email' => 'jan.kowalski@example.com',
+                'reset_at' => now()->format('d.m.Y H:i'),
+                'ip_address' => '203.0.113.10',
+                'reset_url' => url('/password/reset'),
+            ],
             TemplateKey::APPOINTMENT_CREATED->value, TemplateKey::APPOINTMENT_RESCHEDULED->value, TemplateKey::APPOINTMENT_REMINDER_24H->value, TemplateKey::APPOINTMENT_REMINDER_2H->value => [
                 'appointment_date' => now()->addDays(2)->format('Y-m-d'),
                 'appointment_time' => '14:00',
@@ -376,6 +382,12 @@ class EmailTemplateResource extends BaseResource
             TemplateKey::PASSWORD_RESET->value => [
                 'reset_url' => 'Link resetowania hasła',
                 'expires_in' => 'Czas wygaśnięcia linku (np. "60 minut")',
+            ],
+            TemplateKey::SUPER_ADMIN_PASSWORD_RESET->value => [
+                'account_email' => 'Adres e-mail konta, którego hasło zmieniono',
+                'reset_at' => 'Data i godzina zmiany',
+                'ip_address' => 'Adres IP, z którego zmieniono hasło',
+                'reset_url' => 'Strona, na której ustawia się nowe hasło',
             ],
             TemplateKey::APPOINTMENT_CREATED->value, TemplateKey::APPOINTMENT_RESCHEDULED->value, TemplateKey::APPOINTMENT_REMINDER_24H->value, TemplateKey::APPOINTMENT_REMINDER_2H->value => [
                 'appointment_date' => 'Data wizyty (format Y-m-d)',

@@ -99,6 +99,9 @@ class PasswordResetNotification extends Notification implements ShouldQueue
                 [
                     'user_id' => $notifiable->id,
                     'notification' => 'PasswordResetNotification',
+                    // One message per link. EmailService takes equal metadata for a repeat and
+                    // sends nothing, so without this only the first reset ever sent a mail.
+                    'reset_id' => substr(hash('sha256', $this->token), 0, 16),
                 ]
             );
         } catch (\Throwable $e) {

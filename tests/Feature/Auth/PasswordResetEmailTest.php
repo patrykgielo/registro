@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 /**
@@ -99,6 +100,25 @@ class PasswordResetEmailTest extends TestCase
 
         $this->assertNotNull($send,
             'no email_sends row — the reset mail did not go through EmailService');
+    }
+
+    public function test_every_request_sends_its_own_link_not_only_the_first_one_ever(): void
+    {
+        $this->createTenantWithOwnName();
+        $user = User::factory()->create();
+
+        $this->requestReset($user);
+        $this->travel(1)->days();
+        $this->requestReset($user);
+
+        $links = EmailSend::withoutGlobalScope('organization')
+            ->where('recipient_email', $user->email)
+            ->where('template_key', 'password-reset')
+            ->pluck('body_html')
+            ->map(fn (string $html): string => preg_match('~/password/reset/([0-9a-f]{64})~', $html, $m) ? $m[1] : 'no link');
+
+        $this->assertCount(2, $links->unique(), 'the second request was taken for a repeat of the first and sent nothing');
+        $this->assertTrue(Password::broker()->tokenExists($user, $links->last()), 'the link sent last is the one that works');
     }
 
     public function test_laravels_stock_notification_is_no_longer_what_gets_sent(): void

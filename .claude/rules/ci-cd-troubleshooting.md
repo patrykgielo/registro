@@ -72,7 +72,7 @@ Horizon v5 wymaga bycia JEDYNYM konsumentem kolejek. Równoległy `queue:work` p
 - **NIGDY** nie dodawaj service `queue` (queue:work) gdy działa Horizon — Horizon zarządza workerami sam
 - `horizon:snapshot` MUSI być w schedulerze — bez tego wykresy metryk są puste
 - `config/horizon.php waits` — musi obejmować WSZYSTKIE kolejki zdefiniowane w supervisors
-- Dashboard Horizona wymaga roli `super-admin` — nie "każdy zalogowany"
+- Dashboard Horizona wymaga roli `super-admin` i kodu z telefonu w tej sesji (stack dedykowany: `admin`) — nie "każdy zalogowany"
 
 ---
 

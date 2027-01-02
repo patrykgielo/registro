@@ -197,6 +197,12 @@ class TestEmail extends Command
                 'reset_url' => url('/password/reset/test-token'),
                 'token' => 'test-token-123',
             ],
+            TemplateKey::SUPER_ADMIN_PASSWORD_RESET->value => [
+                'account_email' => 'owner@example.com',
+                'reset_at' => now()->format('d.m.Y H:i'),
+                'ip_address' => '203.0.113.10',
+                'reset_url' => url('/password/reset'),
+            ],
             TemplateKey::APPOINTMENT_CREATED->value, TemplateKey::APPOINTMENT_RESCHEDULED->value, TemplateKey::APPOINTMENT_CANCELLED->value => [
                 'service_name' => 'Premium Car Detailing',
                 'appointment_date' => now()->addDays(3)->format('Y-m-d'),

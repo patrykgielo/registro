@@ -37,7 +37,11 @@ class CacheClearWidget extends Widget
      */
     public static function canView(): bool
     {
-        return auth()->user()?->hasAnyRole(['admin', 'super-admin']) ?? false;
+        // It empties the whole installation's cache. On a shared one that is the operator's to do;
+        // a dedicated stack (TENANT_SLUG) has one company and no super-admin.
+        return auth()->user()?->hasAnyRole(
+            config('app.tenant_slug') ? ['admin', 'super-admin'] : ['super-admin']
+        ) ?? false;
     }
 
     /**
@@ -45,6 +49,8 @@ class CacheClearWidget extends Widget
      */
     public function clearApplicationCache(): void
     {
+        abort_unless(static::canView(), 403);
+
         try {
             Cache::flush();
 
@@ -67,6 +73,8 @@ class CacheClearWidget extends Widget
      */
     public function clearConfigCache(): void
     {
+        abort_unless(static::canView(), 403);
+
         try {
             Artisan::call('config:clear');
             Artisan::call('route:clear');
@@ -91,6 +99,8 @@ class CacheClearWidget extends Widget
      */
     public function clearAllCaches(): void
     {
+        abort_unless(static::canView(), 403);
+
         try {
             // Clear application cache
             Cache::flush();

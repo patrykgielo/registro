@@ -409,22 +409,22 @@ Returns a full copy of an organization's data to its owner on service terminatio
 
 **Disk `local` only — never `public`.** Export data contains full customer PII. The path is resolved via `Storage::disk('local')->path()` because the `local` root is `storage/app/private`. The global `FILESYSTEM_DISK=public` rule applies to user-facing uploads, not these private exports.
 
-### 7.2 Route — `routes/web.php:334`
+### 7.2 Route — `routes/web.php`
 
 ```php
-Route::get('/platform/organizations/{organization}/data-export',
+Route::domain(config('app.domain'))->get('/platform/organizations/{organization}/data-export',
     [OrganizationDataExportController::class, 'download'])
     ->name('platform.organization.data-export')
     ->middleware('throttle:10,1440');   // 10 downloads / 24 h
 ```
 
-No auth middleware — the signed URL is the authorization mechanism (the owner may have no login session). The `/platform/` prefix is excluded from the CMS catch-all `/{slug}` route (which must be last).
+Main address only: 404 on a company's. No auth middleware — the signed URL is the authorization mechanism (the owner may have no login session). The `/platform/` prefix is excluded from the CMS catch-all `/{slug}` route (which must be last).
 
 ### 7.3 Controller — `app/Http/Controllers/Platform/OrganizationDataExportController.php`
 
 `download(Request, Organization): StreamedResponse`. Authorization (either holds):
 1. Valid signed URL (`$request->hasValidSignature()`), or
-2. Authenticated super-admin (`$user?->hasRole('super-admin')`) — lets platform ops re-download without re-issuing a link.
+2. Authenticated super-admin who gave the code from the phone in this session (`SecondFactor::isSatisfiedFor()`) — lets platform ops re-download without re-issuing a link.
 
 Otherwise `403`. Defense-in-depth on the `file` query param: must start with `exports/org-{organization->id}/` and contain no `..`, else `403`; missing file → `404`. Streams via `Storage::disk('local')->download()` (no full load into memory).
 

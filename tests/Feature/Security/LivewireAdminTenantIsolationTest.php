@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Testing\TestResponse;
 use Spatie\Permission\Models\Role;
+use Tests\Support\PassesSecondFactor;
 use Tests\TestCase;
 
 /**
@@ -44,6 +45,7 @@ use Tests\TestCase;
  */
 class LivewireAdminTenantIsolationTest extends TestCase
 {
+    use PassesSecondFactor;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -254,7 +256,7 @@ class LivewireAdminTenantIsolationTest extends TestCase
 
         Organization::factory()->create(['name' => 'Some Org For Platform List']);
 
-        $page = $this->actingAs($superAdmin)->get('http://registro.local/platform/organizations');
+        $page = $this->actingAsVerifiedSuperAdmin($superAdmin)->get('http://registro.local/platform/organizations');
         $page->assertOk();
         $snapshot = $this->extractResourcePageSnapshot($page->getContent());
 
@@ -263,7 +265,7 @@ class LivewireAdminTenantIsolationTest extends TestCase
         // RequireTenant would abort_unless(tenant !== null, 404) and this would
         // fail — proving the platform panel's routes never carry these two
         // middleware, so the persistent-middleware replay is a true no-op here.
-        $this->actingAs($superAdmin)
+        $this->actingAsVerifiedSuperAdmin($superAdmin)
             ->postLivewireUpdate('http://registro.local/livewire/update', $snapshot)
             ->assertOk();
     }

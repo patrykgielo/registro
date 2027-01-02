@@ -65,11 +65,13 @@ Gorące także: `lang/pl/**`, `lang/en/**` (zmiana istniejącego klucza).
 | 12 | Wartości w dzienniku są zaszyfrowane; eksport maskuje PESEL i numery dokumentów i sam trafia do dziennika | `EncryptedJsonCast`, `ExportAuditLogsToCsv` | `AuditLogEncryptionTest::test_old_values_are_not_stored_as_plaintext_in_the_database`, `ExportAuditLogsToCsvTest::test_export_masks_sensitive_fields_in_csv`, `::test_export_action_fires_audited_export_event` |
 | 13 | Po usunięciu konta wpisy dziennika o samym koncie i jego logowaniach tracą wartości, adres IP i nazwę przeglądarki | `AccountAnonymizer::scrubAuditLog()` | `AccountDeletionDataTest::test_no_old_personal_data_is_left_in_the_audit_log` |
 | 14 | Na stacku dedykowanym administrator nie zamyka sobie panelu trybem konserwacji | `AdminMaintenanceCheck`, `spatie-roles.md` | `AdminMaintenanceCheckPinnedStackTest::test_an_admin_who_enables_maintenance_can_still_open_the_panel_and_disable_it` |
+| 15 | `super-admin` nie wejdzie bez kodu z telefonu podanego w tej sesji do żadnego z paneli (także Livewire), Horizona, eksportu ani protokołów; na stacku dedykowanym nic nie jest wymagane | `SecondFactor`, `RequireSecondFactor` | `SuperAdminSecondFactorTest` |
+| 16 | Reset hasła nie loguje `super-admin` ani `admin`; o resecie super-admina dowiadują się konto i operator | `ResetPasswordController`, `AppServiceProvider` | `SuperAdminPasswordResetTest`, `SuperAdminPasswordResetMailTest` |
 
 ## Testy obszaru
 
 ```bash
-docker compose exec -T app php artisan test --parallel --filter='Settings|RoleAssignment|RoleResource|UserResource|UserRoleEscalation|ResourceAuthorizationWiring|LocationResourceAuthorization|StaffOwnSchedule|StaffDeleteGuard|TenantMemberCreationPivot|ResolveTenant|LivewireTenantReplay|Audit|AccountDeletion|AdminMaintenanceCheck|CheckRegistrationEnabled|OrganizationModule|TenantFeature|ContactChrome'
+docker compose exec -T app php artisan test --parallel --filter='SuperAdmin|PasswordReset|Settings|RoleAssignment|RoleResource|UserResource|UserRoleEscalation|ResourceAuthorizationWiring|LocationResourceAuthorization|StaffOwnSchedule|StaffDeleteGuard|TenantMemberCreationPivot|ResolveTenant|LivewireTenantReplay|Audit|AccountDeletion|AdminMaintenanceCheck|CheckRegistrationEnabled|OrganizationModule|TenantFeature|ContactChrome'
 docker compose exec -T app php artisan test --parallel --filter='PanelWalkthrough|FilamentSaveTransactions|Localisation'
 ```
 
@@ -100,7 +102,8 @@ docker compose exec -T app php artisan test --parallel --filter='PanelWalkthroug
 
 ## Dokumentacja do aktualizacji przy zmianie
 
-`app/docs/features/system-settings.md`, `app/docs/security/patterns/resource-authorization.md`,
+`app/docs/features/system-settings.md`, `app/docs/features/password-reset-flow.md`,
+`app/docs/deployment/logowanie-do-platformy.md`, `app/docs/security/patterns/resource-authorization.md`,
 `role-escalation-guard.md`, `livewire-tenant-isolation.md` (w `app/docs/security/patterns/`),
 `docs/features/settings-system/README.md`, `docs/features/settings-manager.md`,
 `docs/features/role-based-access/README.md`, `docs/features/audit-logging/README.md`,

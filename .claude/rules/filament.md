@@ -391,3 +391,12 @@ Pełny opis i „jak dodać kartę": `app/docs/features/section-library.md`.
 - **Stan karty:** najpierw `fill()` (domyślne bloku), potem `rawState([...raw, ...$state])`; `fill($dane)`
   pomija domyślne.
 - **HTML modala akcji nie trafia do HTML testu Livewire** — asercje na `getMountedAction()`.
+
+## Wbudowane 2FA Filamenta: czego nie robi (2027-01-02)
+
+- Pyta o kod tylko na ekranie logowania swojego panelu. Jego middleware sprawdza „skonfigurowane", nie „podane
+  w tej sesji". Uzupełnia to `RequireSecondFactor` (`password-reset-flow.md`).
+- Sprawdza kod i kod odzyskiwania razem: dobry kod odzyskiwania wpisany po błędnym kodzie przepada.
+  `PlatformAppAuthentication` pokazuje jedno pole naraz.
+- „Odśwież kody odzyskiwania" wymaga samego hasła; u nas wyłączone.
+- Licznik prób najpierw pyta, potem liczy, więc próby wysłane razem przechodzą; `SecondFactorLimiter` liczy od razu.

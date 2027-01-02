@@ -6,6 +6,8 @@ namespace App\Support\Auth;
 
 use App\Models\Organization;
 use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Pages\Dashboard;
 use Illuminate\Http\Request;
 
 /**
@@ -39,7 +41,10 @@ final class PostAuthDestination
         if ($user->hasRole('super-admin')) {
             IntendedDestination::discard($request);
 
-            return '/platform';
+            // Absolute: the panel lives on the platform's own address, not on a company's.
+            // Not $panel->getUrl(): that is url('/platform'), which follows the current host.
+            // A dedicated stack has no platform panel; its only panel is /admin.
+            return Filament::getPanel('platform') ? Dashboard::getUrl(panel: 'platform') : '/admin';
         }
 
         if ($user->hasAnyRole(['admin', 'staff'])) {
@@ -63,6 +68,27 @@ final class PostAuthDestination
         }
 
         return IntendedDestination::consume($request) ?? CustomerLandingUrl::for($request);
+    }
+
+    /**
+     * Where a super-admin or a company's admin signs in with the password they have just reset.
+     * Same choice of panel as for(), but for somebody who is not signed in.
+     */
+    public static function signInPageFor(Request $request, User $user): string
+    {
+        if ($user->hasRole('super-admin')) {
+            return (Filament::getPanel('platform') ?? Filament::getPanel('admin'))->getLoginUrl();
+        }
+
+        $tenant = $request->attributes->get('tenant');
+
+        if ($tenant instanceof Organization && $user->canAccessTenant($tenant)) {
+            return Filament::getPanel('admin')->getLoginUrl();
+        }
+
+        $firstOrg = $user->organizations()->first();
+
+        return $firstOrg ? self::tenantAdminUrl($firstOrg, $request).'/login' : route('login');
     }
 
     /**

@@ -11,7 +11,8 @@ model's status machine, see [Development → Status Machines](../architecture/st
 
 Two Filament panels exist. `/platform` is super-admin only and manages
 cross-tenant concerns (organizations, access-fee records, platform-wide
-statistics). `/admin` is the per-tenant panel where day-to-day business
+statistics). It opens on the platform's main address, with a password and
+a code from the phone. `/admin` is the per-tenant panel where day-to-day business
 operations happen — access scoped to the authenticated organization.
 
 Which resources an admin/staff user sees in `/admin` depends on the tenant's

@@ -8,29 +8,36 @@ Jedna ścieżka dla wszystkich ról (`routes/web.php`: `password.request`, `pass
 2. Listener w `AppServiceProvider` liczy **w żądaniu** link (host tenanta) i nazwę marki, po czym
    wysyła `PasswordResetNotification` (kolejka `emails`) → `EmailService::sendFromTemplate('password-reset')`
    → wiersz w `email_sends`, szablon, supresje, ponawianie.
-3. `ResetPasswordController` ustawia hasło i — **poza super-adminem** — loguje użytkownika i kieruje przez
-   `PostAuthDestination`: admin/staff → `/admin` (na hoście tenanta) albo subdomena pierwszej organizacji
-   (z domeny głównej); klient → `IntendedDestination`/`CustomerLandingUrl`.
+3. `ResetPasswordController` ustawia hasło. Klienta i pracownika (`staff`) loguje i kieruje przez
+   `PostAuthDestination`: `staff` → `/admin` (na hoście tenanta) albo subdomena pierwszej organizacji
+   (z domeny głównej); klient → `IntendedDestination`/`CustomerLandingUrl`. **`admin` i `super-admin`
+   nie są logowani**: trafiają na ekran logowania (`PostAuthDestination::signInPageFor()`).
 
-Rola decyduje o miejscu docelowym, a dla super-admina także o tym, czy reset w ogóle loguje.
+Każda prośba wysyła własny link: metadane wiadomości niosą skrót tokenu (`reset_id`), bo równe metadane
+`EmailService` bierze za powtórkę i nie wysyła nic.
 
-## Super-admin: reset NIE loguje
+Pole adresu w formularzu nowego hasła jest `readonly`, nigdy `disabled`: wyłączonego pola przeglądarka nie
+wysyła, a wtedy nie da się ustawić hasła. Strażnik: `AdminPasswordResetEntryTest::test_the_form_sends_every_field_the_reset_needs`
+(testy wysyłające `POST` wprost tego nie widzą).
+
+## Admin firmy i super-admin: reset NIE loguje
 
 Reset dowodzi kontroli nad **skrzynką**, nie nad kontem. Stock `ResetsPasswords::resetPassword()` kończy się
 `guard()->login()`, więc przejęcie skrzynki super-admina = przejęcie całej platformy (token wystarczał, bez znajomości
 starego hasła), a od #286 link do resetu jest też na ekranie `/platform/login`.
 
-`ResetPasswordController::resetPassword()` dla roli `super-admin` ustawia hasło, rotuje `remember_token`, wysyła
+`ResetPasswordController::resetPassword()` dla ról `super-admin` i `admin` (`mustSignInAgain()`) ustawia hasło, rotuje `remember_token`, wysyła
 `PasswordReset` i **nie woła `login()`** (zalogować i wylogować byłoby gorzej: okno + zdarzenia `Login`/`Logout`).
-Odsyła na `filament.platform.auth.login` z komunikatem `passwords.reset_sign_in` — jako flash `status` **i** jako
+Odsyła na ekran logowania (super-admin: platforma; admin: panel jego firmy) z komunikatem `passwords.reset_sign_in` — jako flash `status` **i** jako
 `Filament\Notifications\Notification` (login Filamenta nie renderuje flasha `status`, bez notyfikacji komunikat
 byłby ustawiony i niewidoczny). Zdarzenie trafia do `audit_logs` (`password_reset`, `auditable_type=authentication`,
 `new_values = {role, signed_in:false}`, bez hasła i tokenu).
 
-**To jest złagodzenie, nie domknięcie.** Atakujący, który kontroluje skrzynkę, nadal może ustawić hasło i się
-zalogować — w dwóch krokach (reset, potem zwykły login, który jest throttlowany i zostawia ślad w `audit_logs`),
-a nie w jednym. Domyka to dopiero 2FA dla `/platform` oraz mail do właściciela platformy o resecie konta
-super-admina; oba to otwarte follow-upy.
+Gdy telefon jest ustawiony, samo hasło super-admina niczego nie otwiera: potrzebny jest jeszcze kod (niżej). O nowym haśle
+super-admina dowiadują się właściciel konta i operator (`SuperAdminPasswordResetNotification`, szablon
+`super-admin-password-reset`; adres operatora: `platform.new_tenant_notification_email`, a gdy pusty,
+`account.closure_request_email`). Link resetu dla super-admina prowadzi zawsze pod adres platformy, także gdy
+prośba wyszła ze strony firmy. Kolejka nie zna żądania, więc adres IP, czas i linki liczy listener.
 
 Decyzja „czy logować” zapada w `sendResetResponse()` z roli użytkownika odczytanej z żądania (`broker()->getUser()`),
 a nie z pola kontrolera: Laravel cache'uje instancję kontrolera na trasie, więc stan z jednego resetu przeżyłby do
@@ -43,7 +50,39 @@ i kończyła się 500 po zmianie hasła. Test: `SuperAdminPasswordResetPinnedSta
 bez zmian.
 
 Jedyna ścieżka resetu to `password.*` (Filament `->passwordReset()` jest wyłączony, patrz niżej), więc nie ma drugiej
-do pilnowania. Poza zakresem (osobne zgłoszenia): mail do właściciela platformy o resecie konta super-admina, 2FA.
+do pilnowania.
+
+## Kod z telefonu dla super-admina
+
+Kroki dla logującego się: `app/docs/deployment/logowanie-do-platformy.md`.
+
+Wbudowane 2FA Filamenta pyta o kod **tylko na ekranie logowania swojego panelu**, a jego middleware sprawdza
+wyłącznie, czy kod jest skonfigurowany. Wejście przez `/login`, `/admin/login` albo ciasteczko „zapamiętaj mnie"
+dawałoby sesję bez pytania. Dlatego sesja pamięta, że kod został podany:
+
+| Element | Rola |
+|---|---|
+| `App\Support\Auth\SecondFactor` | czy konto musi podać kod i czy ta sesja go podała. Znacznik zależy od konta i od sekretu, więc zmiana telefonu go unieważnia |
+| `App\Http\Middleware\RequireSecondFactor` | oba panele, także `POST /livewire/update` (middleware trwałe) |
+| `App\Filament\Auth\SecondFactorChallenge` | `/platform/second-factor`, `/admin/second-factor`: pyta otwartą sesję |
+| `App\Filament\Platform\Auth\Login` | logowanie platformy; po sprawdzeniu kodu stawia znacznik |
+| `App\Support\Auth\PlatformAppAuthentication` | dostawca Filamenta: okno jednej minuty w obie strony i **jedno pole naraz**. Filament sprawdza kod i kod odzyskiwania razem, więc po błędnym kodzie dobry kod odzyskiwania był odrzucany i zużywany |
+| `App\Support\Auth\SecondFactorLimiter` | 5 prób na 15 minut na konto, wspólne dla obu ekranów. Liczy przed sprawdzeniem kodu. Licznik leży w pamięci podręcznej, dlatego na stacku współdzielonym czyści ją z panelu tylko `super-admin` (`CacheClearWidget`) |
+| `App\Filament\Platform\Auth\SetUpSecondFactor` | strona ustawienia telefonu z własnymi tekstami |
+
+Reset hasła `admin` i `super-admin` kończy też sesję przeglądarki, w której go zrobiono; pozostałe kończy
+`AuthenticateSession`.
+
+Poza panelami o to samo pytają: Horizon, pobranie eksportu firmy i protokoły zamówień. **Nowe miejsce, które daje
+coś roli `super-admin` poza panelem, musi zawołać `SecondFactor::isSatisfiedFor($user)`.**
+
+Stack dedykowany: `isRequiredFor()` zwraca `false`, nic się tam nie zmienia. Zdarzenia w `audit_logs`:
+`second_factor_enabled`, `_disabled`, `_failed`, `_reset`, `_recovery_used`.
+
+Nowych kodów odzyskiwania nie wydaje osobny przycisk: Filament robi to za samo hasło. Nowy komplet daje
+wyłączenie (hasło i kod) i ponowne ustawienie. Ominięcie strony przerwy technicznej nie wymaga kodu. Testy: `SuperAdminSecondFactorTest`,
+`SuperAdminPasswordResetMailTest`; w testach wchodzących do panelu jako super-admin użyj
+`Tests\Support\PassesSecondFactor`.
 
 ## Wejście z paneli (ClickUp 86cbb28m7, 2026-10-04)
 
@@ -88,11 +127,11 @@ więc drugie żądanie zdradziłoby konto. Limit per IP na trasie (`throttle:3,1
 
 `tests/Feature/Auth/AdminPasswordResetEntryTest.php` — prawdziwy `ResolveTenant`, prawdziwe hosty:
 link na loginie admina (host tenanta) i platformy (root), pełny przebieg admina (login → formularz → mail
-w `email_sends` → tokenizowany URL → nowe hasło → `/admin`, 200) i super-admina (→ `/platform/login`, bez sesji).
+w `email_sends` → tokenizowany URL → nowe hasło → `/admin/login`, bez sesji) i super-admina (→ `/platform/login`, bez sesji).
 Brak wyliczania kont: `PasswordResetEnumerationTest` (istniejący, powtórzony = throttled i nieznany dają ten sam
 status, `Location`, klucz sesji i brak błędów; wariant JSON; wysyłka tylko do realnych kont).
 Link w mailu: `PasswordResetEmailTest`; miejsce docelowe: `PasswordResetRedirectTest`.
-Super-admin bez logowania, audyt, klient i admin bez zmian: `SuperAdminPasswordResetTest`.
+Super-admin i admin bez logowania, audyt, klient i `staff` bez zmian: `SuperAdminPasswordResetTest`.
 
 Znane, zastane: własna wersja szablonu `password-reset` tenanta nie obowiązuje wysyłkom z kolejki
 (`EmailTemplate::resolveActive()` czyta tenanta z otoczenia) — patrz `.claude/rules/auth-redirects.md`.
