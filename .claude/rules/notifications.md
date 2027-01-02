@@ -413,7 +413,7 @@ i NIE owija drugi raz (uniknięcie `<html>` w `<html>`).
 Każda notyfikacja o `Order` używa traitu `ShowsOrderSteps`: `rememberSteps($order)` w konstruktorze (worker czyta zamówienie
 od nowa, a ono mogło pójść dalej), `steps: $this->stepsFor(OrderParty::…)` przy wysyłce, `customerAddress()` zamiast
 `$notifiable->email` i `customerName()` zamiast sklejania imienia. Pilnuje tego `OrderStepsInMessagesTest`. Nowy krok
-zamówienia to wpis w `OrderJourney::stepsOf()`, nie tekst w szablonie. Właściwość dodana do notyfikacji musi mieć wartość
+zamówienia to wpis w `OrderJourney::stepsOf()` i jego zdania w `lang/{pl,en}/order_steps.php`, nie tekst w szablonie. Właściwość dodana do notyfikacji musi mieć wartość
 domyślną: wiadomości z kolejki sprzed wdrożenia jej nie mają. Opis: `app/docs/features/order-notifications.md`.
 
 ## Nowy odbiorca istniejącej notyfikacji = sprawdź czy szablon niesie potrzebne dane

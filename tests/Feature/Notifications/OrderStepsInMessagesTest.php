@@ -89,16 +89,16 @@ class OrderStepsInMessagesTest extends TestCase
     public static function customerMessages(): array
     {
         return [
-            'accepted' => ['pending_payment', fn (self $t, Order $o) => new OrderAcceptedOfflineNotification($o), 'Krok 2 z 4', 'Step 2 of 4'],
-            'paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o), 'Krok 2 z 4', 'Step 2 of 4'],
-            'confirmed' => ['confirmed', fn (self $t, Order $o) => new OrderConfirmedNotification($o), 'Krok 3 z 4', 'Step 3 of 4'],
-            'cancelled' => ['cancelled', fn (self $t, Order $o) => new OrderCancelledNotification($o), 'Przerwane w kroku 2 z 4', 'Stopped at step 2 of 4'],
-            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Krok 4 z 4', 'Step 4 of 4'],
-            'returned' => ['completed', fn (self $t, Order $o) => new OrderReturnedNotification($o), 'Wszystkie kroki zakończone', 'All steps completed'],
-            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Krok 4 z 4', 'Step 4 of 4'],
-            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Krok 4 z 4', 'Step 4 of 4'],
-            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Krok 4 z 4', 'Step 4 of 4'],
-            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Krok 4 z 4', 'Step 4 of 4'],
+            'accepted' => ['pending_payment', fn (self $t, Order $o) => new OrderAcceptedOfflineNotification($o), 'Czekamy na potwierdzenie wypożyczalni', 'Waiting for the rental company to confirm'],
+            'paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o), 'Czekamy na potwierdzenie wypożyczalni', 'Waiting for the rental company to confirm'],
+            'confirmed' => ['confirmed', fn (self $t, Order $o) => new OrderConfirmedNotification($o), 'Zamówienie potwierdzone. Odbierz sprzęt', 'Order confirmed. Pick up the equipment'],
+            'cancelled' => ['cancelled', fn (self $t, Order $o) => new OrderCancelledNotification($o), 'Anulowane przed potwierdzeniem', 'Cancelled before the rental company'],
+            'handed over' => ['in_progress', fn (self $t, Order $o) => new OrderHandedOverNotification($o), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'returned' => ['completed', fn (self $t, Order $o) => new OrderReturnedNotification($o), 'Zamówienie zakończone', 'Order completed'],
+            'return tomorrow' => ['in_progress', fn (self $t, Order $o) => new RentalReturnDueSoonNotification($o, $o->items->first()), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'return overdue' => ['in_progress', fn (self $t, Order $o) => new RentalReturnOverdueNotification($o, $o->items->first()), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'extension approved' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionApprovedNotification($t->extensionOf($o)), 'Sprzęt jest u Ciebie', 'You have the equipment'],
+            'extension rejected' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRejectedNotification($t->extensionOf($o)), 'Sprzęt jest u Ciebie', 'You have the equipment'],
         ];
     }
 
@@ -127,8 +127,8 @@ class OrderStepsInMessagesTest extends TestCase
     /** One list of steps above the heading of the template, readable with the images turned off. */
     private function assertStepsComeFirst(EmailSend $send): void
     {
-        $this->assertSame(1, substr_count($send->body_html, '<ol '));
-        $block = strpos($send->body_html, '<ol ');
+        $this->assertSame(1, substr_count($send->body_html, '<table role="list"'));
+        $block = strpos($send->body_html, '<table role="list"');
         $heading = strpos($send->body_html, '<h1');
         $this->assertNotFalse($heading);
         $this->assertLessThan($heading, $block);
@@ -139,10 +139,10 @@ class OrderStepsInMessagesTest extends TestCase
     public static function companyMessages(): array
     {
         return [
-            'new order, pay at pickup' => ['pending_payment', fn (self $t, Order $o) => new OrderAcceptedOfflineNotification($o, 'admin'), 'Teraz Twoja kolej.', 'It is your turn now.'],
-            'new order, paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o, 'admin'), 'Teraz Twoja kolej.', 'It is your turn now.'],
-            'cancelled' => ['cancelled', fn (self $t, Order $o) => new AdminOrderCancelledNotification($o, CancellationReason::Customer), 'Przerwane w kroku 2 z 4', 'Stopped at step 2 of 4'],
-            'extension requested' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRequestedNotification($t->extensionOf($o)), 'Wniosek o przedłużenie czeka na Twoją decyzję.', 'The extension request is waiting for your decision.'],
+            'new order, pay at pickup' => ['pending_payment', fn (self $t, Order $o) => new OrderAcceptedOfflineNotification($o, 'admin'), 'Potwierdź zamówienie', 'Confirm the order'],
+            'new order, paid' => ['paid', fn (self $t, Order $o) => new OrderPaidNotification($o, 'admin'), 'Potwierdź zamówienie', 'Confirm the order'],
+            'cancelled' => ['cancelled', fn (self $t, Order $o) => new AdminOrderCancelledNotification($o, CancellationReason::Customer), 'Anulowane przed potwierdzeniem', 'Cancelled before the rental company'],
+            'extension requested' => ['in_progress', fn (self $t, Order $o) => new RentalExtensionRequestedNotification($t->extensionOf($o)), 'Wniosek o przedłużenie czeka na Twoją decyzję', 'An extension request is waiting for your decision'],
         ];
     }
 
@@ -173,7 +173,7 @@ class OrderStepsInMessagesTest extends TestCase
 
         $order->update(['status' => 'in_progress']);
 
-        $this->assertStringContainsString('Krok 2 z 4', $this->sent(unserialize($queued))->body_html);
+        $this->assertStringContainsString('Czekamy na potwierdzenie wypożyczalni', $this->sent(unserialize($queued))->body_html);
     }
 
     /** Messages waiting in the queue while this version is being installed. */
@@ -187,7 +187,7 @@ class OrderStepsInMessagesTest extends TestCase
         $send = $this->sent(unserialize($queued));
 
         $this->assertSame('sent', $send->status);
-        $this->assertStringNotContainsString('Krok', $send->body_html);
+        $this->assertStringNotContainsString('role="list"', $send->body_html);
     }
 
     public function test_a_company_with_its_own_template_has_the_steps_too(): void
@@ -196,8 +196,8 @@ class OrderStepsInMessagesTest extends TestCase
 
         $send = $this->sent(new OrderConfirmedNotification($this->order('confirmed')));
 
-        $this->assertLessThan(strpos($send->body_html, 'Nasz własny tekst.'), strpos($send->body_html, 'Krok 3 z 4'));
-        $this->assertLessThan(strpos($send->body_text, 'Nasz własny tekst.'), strpos($send->body_text, 'Krok 3 z 4'));
+        $this->assertLessThan(strpos($send->body_html, 'Nasz własny tekst.'), strpos($send->body_html, 'Zamówienie potwierdzone. Odbierz'));
+        $this->assertLessThan(strpos($send->body_text, 'Nasz własny tekst.'), strpos($send->body_text, 'Zamówienie potwierdzone. Odbierz'));
     }
 
     /** @return array<string, array{string, string}> */
@@ -260,8 +260,7 @@ class OrderStepsInMessagesTest extends TestCase
         $owner = User::factory()->create(['preferred_language' => 'pl']);
         $text = $this->sent(new RentalExtensionRequestedNotification($this->extensionOf($this->order('in_progress'))), $owner)->body_text;
 
-        $this->assertStringContainsString('Obecny termin zwrotu: ', $text);
-        $this->assertDoesNotMatchRegularExpression('/^Termin/m', $text);
+        $this->assertStringContainsString("Wniosek o przedłużenie czeka na Twoją decyzję\nTermin zwrotu sprzętu: ", $text);
     }
 
     public function test_a_sentence_typed_as_a_name_is_cut_to_a_few_words(): void

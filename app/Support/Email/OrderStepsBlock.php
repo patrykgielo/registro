@@ -35,8 +35,8 @@ final readonly class OrderStepsBlock
         $wording = $this->wording($language);
         $lines = [$wording->headline(), ...$wording->summary(), ''];
 
-        foreach ($wording->steps() as $index => $step) {
-            $lines[] = ($index + 1).'. '.$step['title'].': '.$step['state'];
+        foreach ($wording->steps() as $step) {
+            $lines[] = $step['mark'].' '.$step['text'];
         }
 
         return implode("\n", $lines)."\n\n---\n\n".$text;

@@ -231,22 +231,28 @@ Wypożyczalnia ma zawsze co najmniej 2 godziny. Gdy w zamówieniu są różne da
 
 ## Kroki w każdym mailu
 
-Każdy mail o zamówieniu zaczyna się od kroków: na którym kroku jest zamówienie, czyja teraz kolej, do kiedy i co będzie
-potem. Tak samo wygląda mail do klienta i do wypożyczalni, także gdy firma ma własną treść maili.
+Każdy mail o zamówieniu zaczyna się od ramki: jedno zdanie mówi, co dzieje się teraz, a lista pod nim pokazuje całą drogę.
+✓ oznacza krok zrobiony, → krok obecny. Ramka jest w mailu do klienta i do wypożyczalni, także gdy firma ma własną treść maili.
 
-| Płatność przy odbiorze | Płatność online |
-|---|---|
-| 1. Złożenie zamówienia | 1. Złożenie zamówienia |
-| 2. Potwierdzenie przez wypożyczalnię | 2. Płatność online |
-| 3. Odbiór sprzętu i zapłata | 3. Potwierdzenie przez wypożyczalnię |
-| 4. Zwrot sprzętu | 4. Odbiór sprzętu |
-| | 5. Zwrot sprzętu |
+Przykład, mail do klienta zaraz po złożeniu zamówienia z płatnością przy odbiorze:
 
-Po anulowaniu mail pokazuje, na którym kroku zamówienie się zatrzymało. Maile do klienta idą na adres podany w zamówieniu,
+> **Czekamy na potwierdzenie wypożyczalni**<br>
+> Odpowiedź przyjdzie mailem najpóźniej 4 stycznia o 13:01. Nie musisz teraz nic robić.
+>
+> ✓ Zamówienie złożone, 2 stycznia<br>
+> **→ Wypożyczalnia potwierdza zamówienie, do 4 stycznia, 13:01**<br>
+> 3\. Sprzęt czeka na odbiór 7 stycznia. Przygotuj ze sobą wyliczoną kwotę: 1 500,00 zł za wynajem i 8 000,00 zł kaucji.<br>
+> 4\. Termin zwrotu sprzętu: 9 stycznia do godziny 16:00
+
+Przy płatności online po złożeniu zamówienia jest jeszcze krok z płatnością, a do odbioru klient przygotowuje samą kaucję.
+
+- **Kwota przy odbiorze** obejmuje tylko to, co zostało do zapłaty. Po odnotowaniu wpłaty albo kaucji znika z maila.
+- **Godzina zwrotu** to godzina zamknięcia oddziału w dniu zwrotu. Żeby klient ją zobaczył, wpisz godziny otwarcia oddziału. Gdy oddział jest tego dnia zamknięty albo pozycje mają różne terminy zwrotu, mail podaje same daty.
+- **Po anulowaniu** mail pokazuje kroki, które się odbyły, i informację, przed czym zamówienie anulowano. Gdy sprzęt jest już u klienta, mail przypomina o zwrocie i jego terminie.
+
+Maile do klienta idą na adres podany w zamówieniu,
 nawet gdy jest inny niż adres konta. Gdy na inny adres niż adres konta złożono w ciągu godziny wiele zamówień, kasa prosi
 o podanie adresu z konta albo odczekanie godziny.
-
-Gdy klient zapłaci przed odbiorem, krok z odbiorem nazywa się „Odbiór sprzętu”, bez zapłaty.
 
 ## Wywoływane powiadomienia
 

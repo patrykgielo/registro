@@ -231,23 +231,30 @@ The company always has at least 2 hours. When an order has different dates, the 
 
 ## The steps in every email
 
-Every email about an order starts with its steps: which step the order is on, whose turn it is, until when, and what
-comes next. The email to the customer and the one to the rental company look the same, also when the company has its own
-email content.
+Every email about an order starts with a box: one sentence says what happens now, and the list below it shows the whole
+way. ✓ marks a finished step, → the current one. The box is in the email to the customer and to the rental company, also
+when the company has its own email content.
 
-| Payment at pickup | Online payment |
-|---|---|
-| 1. Order placed | 1. Order placed |
-| 2. Confirmation by the rental company | 2. Online payment |
-| 3. Equipment pickup and payment | 3. Confirmation by the rental company |
-| 4. Equipment return | 4. Equipment pickup |
-| | 5. Equipment return |
+Example, the email to the customer right after an order with payment at pickup:
 
-After a cancellation the email shows the step at which the order stopped. Emails to the customer go to the address given
+> **Waiting for the rental company to confirm**<br>
+> You will get an answer by email no later than 4 January at 13:01. You do not need to do anything for now.
+>
+> ✓ Order placed, 2 January<br>
+> **→ The rental company confirms the order, by 4 January, 13:01**<br>
+> 3\. The equipment is ready for pickup on 7 January. Please bring the exact amount: 1 500,00 zł for the rental plus a deposit of 8 000,00 zł.<br>
+> 4\. Return the equipment on 9 January by 16:00
+
+With online payment there is one more step, the payment, after the order is placed, and for the pickup the customer
+prepares the deposit only.
+
+- **The amount at pickup** covers only what is still to be paid. Once a payment or the deposit is recorded, it leaves the email.
+- **The return hour** is the closing time of the branch on the return day. To show it to the customer, enter the opening hours of the branch. When the branch is closed that day or the items have different return dates, the email gives the dates only.
+- **After a cancellation** the email shows the steps that took place and what the order was cancelled before. When the customer already has the equipment, the email reminds them of the return and its date.
+
+Emails to the customer go to the address given
 in the order, even when it differs from the address of the account. When many orders within an hour go to an address other
 than the one of the account, the checkout asks for the address of the account or to wait an hour.
-
-When the customer pays before the pickup, the pickup step is called "Equipment pickup", without the payment.
 
 ## Notifications triggered
 

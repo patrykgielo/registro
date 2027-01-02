@@ -6,7 +6,9 @@ namespace App\Support\Rental;
 
 use App\Enums\OrderParty;
 use App\Enums\OrderStepState;
+use App\Models\Location;
 use App\Models\Order;
+use App\Support\Storefront\BranchHours;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -28,10 +30,16 @@ final readonly class OrderJourney
 
     private const RETURN = 'return';
 
-    /** @param non-empty-list<OrderStep> $steps */
+    /**
+     * @param  non-empty-list<OrderStep>  $steps
+     * @param  float  $rentalDue  what the customer still pays for the rental at the pickup; 0 when nothing
+     * @param  float  $depositDue  the deposit not collected yet; 0 when there is none
+     */
     private function __construct(
         public array $steps,
         public bool $isCancelled,
+        public float $rentalDue,
+        public float $depositDue,
     ) {}
 
     public static function of(Order $order): self
@@ -58,7 +66,12 @@ final readonly class OrderJourney
             $steps[] = self::step($order, $key, $state, $days);
         }
 
-        return new self($steps, $isCancelled);
+        return new self(
+            $steps,
+            $isCancelled,
+            $order->awaitsOfflinePayment() ? (float) $order->total_amount : 0.0,
+            $order->deposit_status === 'pending' ? (float) $order->deposit_amount : 0.0,
+        );
     }
 
     /** The step that waits for somebody, or the one the order was cancelled on. Null when everything is done. */
@@ -75,7 +88,7 @@ final readonly class OrderJourney
 
     /**
      * The path of this order. The number of steps and "what comes next" follow from this list, so a new step is
-     * one entry here, its stage in currentStep(), its dates in step() and its name in `order_steps.titles`.
+     * one entry here, its stage in currentStep(), its dates in step() and its words in `order_steps`.
      *
      * @return non-empty-list<string>
      */
@@ -101,7 +114,7 @@ final readonly class OrderJourney
     private static function step(Order $order, string $key, OrderStepState $state, array $days): OrderStep
     {
         if ($state === OrderStepState::Done) {
-            return new OrderStep(self::titleOf($order, $key), self::actorOf($key), $state, self::immutable(match ($key) {
+            return new OrderStep($key, self::actorOf($key), $state, self::immutable(match ($key) {
                 self::PLACED => $order->created_at,
                 self::ONLINE_PAYMENT => $order->paid_at,
                 self::RETURN => $order->completed_at,
@@ -114,14 +127,17 @@ final readonly class OrderJourney
             $until = $days["{$key}_until"];
             $hasPassed = fn (?CarbonImmutable $day): bool => $state === OrderStepState::Now && $day?->isBefore(CarbonImmutable::today()) === true;
 
+            $hasRange = $from !== null && $until !== null && ! $until->isSameDay($from);
+
             return new OrderStep(
-                self::titleOf($order, $key),
+                $key,
                 self::actorOf($key),
                 $state,
                 $from,
-                $from !== null && $until !== null && ! $until->isSameDay($from) ? $until : null,
+                $hasRange ? $until : null,
                 isOverdue: $hasPassed($until ?? $from),
                 isPartlyOverdue: $hasPassed($from) && ! $hasPassed($until ?? $from),
+                closesAt: $key === self::RETURN && $from !== null && ! $hasRange ? self::closingHour($order, $from) : null,
             );
         }
 
@@ -129,7 +145,7 @@ final readonly class OrderJourney
         $deadline = $state === OrderStepState::Now && $order->status === 'pending_payment' ? self::immutable($order->expires_at) : null;
 
         return new OrderStep(
-            self::titleOf($order, $key),
+            $key,
             self::actorOf($key),
             $state,
             $deadline,
@@ -138,9 +154,17 @@ final readonly class OrderJourney
         );
     }
 
-    private static function titleOf(Order $order, string $key): string
+    /** The hour is said only when the company gave it: a guessed one would be a promise. */
+    private static function closingHour(Order $order, CarbonImmutable $day): ?string
     {
-        return $key === self::PICKUP && $order->awaitsOfflinePayment() ? 'pickup_and_payment' : $key;
+        // The id comes from the order, and the order may be read outside the context of its company.
+        $branch = $order->pickup_location_id === null
+            ? null
+            : Location::withoutGlobalScope('organization')->where('organization_id', $order->organization_id)->find($order->pickup_location_id);
+
+        $hours = $branch === null ? null : BranchHours::on($branch, $day);
+
+        return is_array($hours) ? $hours['closes'] : null;
     }
 
     private static function actorOf(string $key): OrderParty

@@ -75,8 +75,13 @@ statuses this side may cancel, what the customer reads, and whether the company 
 
 ### The steps at the top of every order email (2027-01-02)
 
-Every email about an order opens with the same block: "Step 2 of 4: …", whose turn it is, until when, what comes
-next, and the whole list with a word for each state. It is in the HTML and in the text version, in Polish and English.
+Every email about an order opens with the same block: a headline that says what happens now, up to two sentences on
+what the reader does about it (none when the headline says it all), and the whole way as a list (✓ done, → now, a number for what is ahead). It is in the HTML and in
+the text version, in Polish and English.
+
+**The wording is the owner's decision (2027-01-02)**, made after reading the delivered emails: whole sentences instead
+of "Step 2 of 4 / It is your turn / Done, Now, Later"; a date at most twice; the pickup line tells the customer to
+bring the exact amount; the return line has an hour.
 
 | Part | Where |
 |---|---|
@@ -92,11 +97,18 @@ next, and the whole list with a word for each state. It is in the HTML and in th
   complete HTML document, the block goes right after `<body>`. A template with no text version does not get one.
 - **The steps are taken in the constructor.** The queue worker reloads the order, and by then it may have moved on.
   A message queued by an older version has no steps and goes out without the block.
+- **Amount at pickup:** `OrderJourney::$rentalDue` (`Order::awaitsOfflinePayment()`) and `$depositDue` (`deposit_status`
+  is `pending`), so the line names only what is still to be paid. The text says "kaucja", never "zaliczka": a deposit
+  that is returned and an advance are two different things.
+- **Once released, `OrderJourney` and `OrderStep` are a queue format.** They travel serialized: a new constructor
+  property has no value in a message queued earlier, so reading it must allow for that.
+- **Return hour:** the closing time of the pickup branch on the return day (`BranchHours::on()`). Unknown hours, a
+  closed day or items with different dates: no hour. It is never guessed, unlike `PickupSchedule`, which needs one.
 - **Dates:** pickup and return are days, read from the items at that moment. Items with different dates are shown as
   "from … to …, depending on the item". A finished step shows a date only when it was recorded (`created_at`,
   `paid_at`, `completed_at`). `expires_at` is a deadline only while the order is `pending_payment`.
-- **A cancelled order** shows the step it stopped at, read from `state_histories`. When the equipment is still with
-  the customer, the return stays the current step.
+- **A cancelled order** shows the finished steps and what it was cancelled before, read from
+  `state_histories`. When the equipment is still with the customer, the return stays the current step.
 - **There is no "customer confirms the pickup" step yet**, and no email promises one.
 - Also covered: return reminders and the three extension emails. Not covered: `PaymentReconciliationAlertNotification`
   (an internal alert on the plain `mail` channel) and `RentalCancelledNotification` (a rental entered by hand, with

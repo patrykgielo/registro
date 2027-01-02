@@ -1,5 +1,7 @@
-{{-- Inline styles and a table around: mail clients drop anything else. No images, every state is a word.
-     Contrast on #f9fafb: #111827 17:1, #4b5563 7.2:1. Outlook on Windows ignores max-width and table margins. --}}
+{{-- Inline styles and tables only: mail clients drop anything else. No images; the headline says what is now, a finished
+     step has its own words, and every mark has a name for a screen reader. The list is a table, not <ol>: mail clients
+     cannot change the number of one item into a mark. Outlook on Windows ignores max-width and table margins, and passes
+     no font into a nested table. Contrast on #f9fafb: #111827 17:1, #4b5563 7.2:1. --}}
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
 <table role="presentation" width="100%" align="center" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;border-collapse:separate;">
 <tr>
@@ -8,11 +10,18 @@
 @foreach($wording->summary() as $sentence)
 <p style="margin:0 0 4px;color:#111827;">{{ $sentence }}</p>
 @endforeach
-<ol style="margin:12px 0 0 24px;padding:0;">
+<div style="height:12px;line-height:12px;font-size:1px;">&nbsp;</div>
+<table role="list" width="100%" cellpadding="0" cellspacing="0">
+<tbody role="presentation">
 @foreach($wording->steps() as $step)
-<li style="margin:0 0 6px;padding:0;color:{{ $step['isCurrent'] ? '#111827;font-weight:bold' : '#4b5563' }};">{{ $step['title'] }}: {{ $step['state'] }}</li>
+@php($look = 'font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;text-align:left;'.($step['isCurrent'] ? 'color:#111827;font-weight:bold' : 'color:#4b5563'))
+<tr role="listitem"@if($step['isCurrent']) aria-current="step"@endif>
+<td valign="top" style="width:24px;padding:0 0 8px;{{ $look }};">@if($step['markName'])<span role="img" aria-label="{{ $step['markName'] }}">{{ $step['mark'] }}</span>@else{{ $step['mark'] }}@endif</td>
+<td valign="top" style="padding:0 0 8px;{{ $look }};">{{ $step['text'] }}</td>
+</tr>
 @endforeach
-</ol>
+</tbody>
+</table>
 </td>
 </tr>
 </table>
