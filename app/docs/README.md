@@ -65,7 +65,7 @@ Modules gatują widoczność Resources w Filament, Features gatują pola w formu
 | **Decisions** | `decisions/` | Architecture Decision Records (ADR) |
 | **Security** | `security/` | Review guide, protection patterns, history of fixed issues |
 | **Legal** | `legal/` | GDPR assessments (analytics-gdpr-lia.md) |
-| **Deployment** | `deployment/` | Deploy scripts, pre-deployment checks. **Start here for installing a tenant: [`deployment/instalacja-tenanta-od-zera.md`](deployment/instalacja-tenanta-od-zera.md)** — the operator path from an unprepared server to a working client, in Polish, one line of explanation per command. Signing in to the platform panel, for the owner: [`deployment/logowanie-do-platformy.md`](deployment/logowanie-do-platformy.md). Every other deployment doc is a deep-dive on one piece of it. |
+| **Deployment** | `deployment/` | Deploy scripts, pre-deployment checks. **Start here for installing a tenant: [`deployment/instalacja-tenanta-od-zera.md`](deployment/instalacja-tenanta-od-zera.md)** — the operator path from an unprepared server to a working client, in Polish, one line of explanation per command. Signing in to the platform panel, for the owner: [`deployment/logowanie-do-platformy.md`](deployment/logowanie-do-platformy.md). What a server receives for a release: [`deployment/server-package.md`](deployment/server-package.md). Every other deployment doc is a deep-dive on one piece of it. |
 | **Dependencies** | `dependencies.md` | External packages i wersje |
 
 ### Architecture

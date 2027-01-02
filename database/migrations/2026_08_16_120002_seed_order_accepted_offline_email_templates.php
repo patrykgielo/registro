@@ -11,8 +11,8 @@ return new class extends Migration
      * Same reason as 2026_08_12_120000_seed_order_handover_return_email_templates.php /
      * 2026_08_14_160000_seed_rental_return_reminder_email_templates.php: EmailTemplateSeeder
      * only ever runs once per stack, at first-tenant provisioning
-     * (ProvisionTenantCommand::runGlobalSeedersOnce()). Every already-provisioned stack —
-     * including UAT's `budowlana` — would otherwise never receive this key, and the first
+     * (ProvisionTenantCommand::runGlobalSeedersOnce()). Every already-provisioned stack
+     * would otherwise never receive this key, and the first
      * offline-settlement checkout would fail sending its acceptance email with "template
      * not found" straight into failed_jobs, unmonitored.
      *

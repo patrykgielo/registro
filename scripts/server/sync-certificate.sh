@@ -8,9 +8,9 @@
 #
 # WHY THIS EXISTS, AND WHY IT'S SANs AND NOT A WILDCARD (YET)
 #
-# The app domain is registrolabs.com, a domain we own -- we control its DNS
+# The app domain (say example.com) is a domain we own -- we control its DNS
 # zone, so a wildcard IS technically obtainable (Let's Encrypt issues wildcards
-# via the DNS-01 challenge, which needs _acme-challenge.registrolabs.com TXT
+# via the DNS-01 challenge, which needs _acme-challenge.example.com TXT
 # published, and nothing stops us from publishing it). It just isn't
 # implemented yet: the zone is parked on Hostinger, and Hostinger is supported
 # by neither certbot's DNS plugins nor acme.sh's dnsapi (checked directly
@@ -20,7 +20,7 @@
 # deleting by name+type, so the hooks are plausible, just not written.
 #
 # What IS implemented, and what this script does: one certificate carrying
-# every tenant subdomain as a SAN, validated over HTTP-01. registrolabs.com
+# every tenant subdomain as a SAN, validated over HTTP-01. That domain
 # publishes a wildcard A/AAAA record, so every <slug>.<domain> already resolves
 # to this machine and nginx answers the ACME path from the catch-all server
 # block. Cost of staying on this approach: a new tenant has a ~15-minute window
@@ -28,7 +28,7 @@
 # next reconcile), and every tenant slug that has ever existed is permanently
 # visible in public Certificate Transparency logs. A wildcard would remove both.
 #
-# registrolabs.com is on Let's Encrypt's own registered-domain boundary (it is
+# Such a domain is on Let's Encrypt's own registered-domain boundary (it is
 # the registered domain, not a suffix inside someone else's), so the rate
 # limits are this server's alone rather than shared with anything else on
 # Hostinger. Budget is 50 new orders per week and 100 names per certificate --
@@ -70,7 +70,7 @@ die() {
 cd "$APP_DIR" || die "$APP_DIR not found"
 
 CERT_DIR="$(grep -m1 '^CERT_DIR=' .env 2>/dev/null | cut -d= -f2- || true)"
-[ -n "${CERT_DIR:-}" ] || die "CERT_DIR not set in .env -- run deploy-init.sh first"
+[ -n "${CERT_DIR:-}" ] || die "CERT_DIR not set in .env -- it names the certificate; see instalacja-tenanta-od-zera.md, step 10.3"
 
 # Which container to `nginx -t`/`-s reload`. Defaults to today's hardcoded
 # name so the live single-stack deployment (docker-compose.prod.yml) keeps
@@ -190,10 +190,10 @@ fi
 # architecture, where baseDomain is the bare app domain and org slugs are
 # subdomains OF it. Neither holds on a dedicated stack: apply.sh sets
 # APP_DOMAIN to the tenant's own PRIMARY_HOST (already e.g.
-# "acme.registrolabs.com", not "registrolabs.com"), and the one organization
+# "acme.example.com", not "example.com"), and the one organization
 # row inside that stack's own database carries the SAME tenant slug again
 # ("acme", set by registro:tenant-provision --slug). Pointing tenants:hostnames
-# at a dedicated stack would therefore emit "acme.acme.registrolabs.com" -- a
+# at a dedicated stack would therefore emit "acme.acme.example.com" -- a
 # name nothing serves and the single-level wildcard A record does not cover,
 # which would fail HTTP-01 validation for that one name and (Let's Encrypt
 # rejects the WHOLE order on any single failed name) break certificate
@@ -251,8 +251,8 @@ if [ -d "$STACKS_ROOT" ]; then
 
         if [ ! -f "${stack_dir}/${COMPOSE_FILE}" ]; then
             # Not a provisioned stack -- either genuine clutter under
-            # STACKS_ROOT, or a `git clone` (apply.sh's own first step) that
-            # died before checkout finished. Nothing here could plausibly
+            # STACKS_ROOT, or a first apply that died before it placed the
+            # release files. Nothing here could plausibly
             # contribute a hostname yet, so this is a quiet skip, never an
             # abort -- unlike a directory that DOES have a compose file and
             # still has no readable TENANT_HOSTS, below.

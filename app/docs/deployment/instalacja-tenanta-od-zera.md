@@ -86,21 +86,33 @@ ssh root@srv1342834.hstgr.cloud 'loginctl enable-linger deploy && loginctl show-
 
 Powinieneś zobaczyć `Linger=yes`.
 
-### 0.4 — Zainstaluj skrypty operatora
+### 0.4 — Zainstaluj paczkę wydania
 
-> Kopiuje cztery skrypty z repo na serwer, jako własność roota, żeby nikt inny ich nie podmienił.
-> Uruchom to z katalogu repo na swojej maszynie.
+> Serwer dostaje jedno archiwum z plikami **jednego, nazwanego wydania**: compose, nginx i komplet
+> skryptów operatora. Nie kopiuj pojedynczych skryptów — wtedy na serwerze leżą wersje z różnych
+> dni i nikt nie wie jakie. Opis: `server-package.md`.
+
+Na swojej maszynie, w katalogu repo. Wersję wpisujesz jawnie; musi to być wydanie **nowsze niż
+`v0.13.0-rc48`** (starsze nie mają spisu plików paczki):
 
 ```bash
-cd /var/www/projects/registro/app
-for f in apply.sh tenant-check.sh tenant-backup.sh check-certificate-expiry.sh; do
-  scp scripts/server/$f root@srv1342834.hstgr.cloud:/tmp/$f
-  ssh root@srv1342834.hstgr.cloud "install -m 755 -o root -g root /tmp/$f /opt/registro/$f && rm /tmp/$f"
-done
-ssh root@srv1342834.hstgr.cloud 'ls -l /opt/registro/'
+WERSJA=vX.Y.Z
+git fetch --tags
+bash scripts/release/build-server-package.sh "$WERSJA" /tmp
+scp "/tmp/registro-server-$WERSJA.tar.gz" root@srv1342834.hstgr.cloud:/root/
 ```
 
-Powinieneś zobaczyć cztery pliki `-rwxr-xr-x root root`.
+Skrypt wypisze sumę kontrolną i gotowe polecenia na serwer. Wykonaj je jako root. Na tej maszynie
+działa też stack legacy, dlatego z opcją `--shared-stack`:
+
+```bash
+cd /root && echo "SUMA_Z_WYDRUKU  registro-server-vX.Y.Z.tar.gz" | sha256sum -c && tar -xzf registro-server-vX.Y.Z.tar.gz
+bash /root/registro-server-vX.Y.Z/scripts/server/install-release.sh --shared-stack
+cat /opt/registro/TOOLS_VERSION
+```
+
+Powinieneś zobaczyć `Release vX.Y.Z is ready`, a potem tę samą wersję z pliku `TOOLS_VERSION`.
+Jeśli w paczce czegokolwiek brakuje, instalator kończy się błędem i **niczego nie zmienia**.
 
 ### 0.4a — Zegarek na wygasanie certyfikatu (`check-certificate-expiry.sh`)
 
@@ -144,12 +156,12 @@ sekretny token) — jeśli ping zawiedzie, log mówi tylko że ping zawiódł, n
 
 > `apply` pobiera obraz aplikacji z GHCR. Bez zalogowania pobranie padnie w połowie instalacji.
 
-> Użyj **istniejącego** tagu, nie `latest` — tag `latest` powstaje dopiero przy wydaniu przez
+> Wpisz wersję z kroku 0.4, nie `latest` — tag `latest` powstaje dopiero przy wydaniu przez
 > GitHub Actions, a ten workflow nigdy nie był uruchomiony. Pobranie `latest` padnie z
 > `manifest unknown` i wyślesz się na fałszywy trop.
 
 ```bash
-ssh deploy@srv1342834.hstgr.cloud 'docker pull ghcr.io/patrykgielo/registro:v0.13.0-rc9 >/dev/null && echo "dostep do rejestru OK"'
+ssh deploy@srv1342834.hstgr.cloud 'docker pull ghcr.io/patrykgielo/registro:vX.Y.Z >/dev/null && echo "dostep do rejestru OK"'
 ```
 
 Rozróżniaj dwa błędy: `unauthorized` znaczy brak logowania — zrób `docker login ghcr.io` jako
@@ -244,7 +256,7 @@ ssh deploy@srv1342834.hstgr.cloud 'cd /var/www/registro && \
 
 Tu jest cała nagroda za poprzednie części: **instalacja klienta to jedna komenda.**
 
-`apply` sam robi wszystko po kolei: warunki wstępne, pobranie kodu, wygenerowanie sekretów,
+`apply` sam robi wszystko po kolei: warunki wstępne, pliki wydania, wygenerowanie sekretów,
 przydzielenie portów i podsieci, **utworzenie sieci dockerowej**, migracje, postawienie sześciu
 kontenerów, seedy, podpięcie do brzegu, sprawdzenie izolacji, backup i dopiero na końcu zapisanie
 wersji.
@@ -264,6 +276,9 @@ Dozwolone: małe litery, cyfry, myślnik. Bez polskich znaków, bez kropek.
 > Jedna komenda instaluje całego klienta. `--foreground` sprawia, że **widzisz to na żywo** —
 > a o to Ci chodzi przy pierwszym razie. Bez tej flagi proces odczepia się od terminala.
 
+> **Wersja jest jawna i musi być już na serwerze** (krok 0.4). `apply.sh` bierze pliki z
+> `/opt/registro/releases/<wersja>/` i odmawia (kod 2), gdy tego katalogu nie ma.
+
 > **Bez trzeciego argumentu (`[hosts]`)** — celowo, poniżej. Domena, na której odpowie klient,
 > to **właściwość tej maszyny**, nie coś, co operator wpisuje przy każdym wywołaniu. `apply.sh`
 > czyta ją z `APP_DOMAIN` w `.env` legacy checkoutu (tej samej wartości, którą
@@ -274,7 +289,7 @@ Dozwolone: małe litery, cyfry, myślnik. Bez polskich znaków, bez kropek.
 > jest ustawione w `.env`, komenda odmawia z komunikatem, co ustawić — nie zgaduje.
 
 ```bash
-ssh -t deploy@srv1342834.hstgr.cloud '/opt/registro/apply.sh nazwaklienta v0.13.0-rc9 \
+ssh -t deploy@srv1342834.hstgr.cloud '/opt/registro/apply.sh nazwaklienta vX.Y.Z \
   --name="Pełna Nazwa Sp. z o.o." \
   --owner-email=wlasciciel@example.com \
   --owner-name="Jan Kowalski" \
@@ -291,7 +306,7 @@ To jest ten moment, o który pytałeś — widać, jak powstaje cały stack klie
 |---|---|---|
 | `0` | sukces | nic |
 | `1` | zły argument | popraw komendę |
-| `2` | warunki wstępne | DNS nie rozwiązuje albo brak miejsca na dysku |
+| `2` | warunki wstępne | DNS nie rozwiązuje, brak miejsca na dysku albo tej wersji nie ma na serwerze (krok 0.4) |
 | `3` | instalacja padła | czytaj log, patrz Część 5 |
 | `4` | już działa inna instalacja tego klienta | poczekaj |
 | `5` | **DEGRADED** — aplikacja działa, ale backup padł | klient działa, napraw backup |
@@ -510,9 +525,30 @@ ssh deploy@srv1342834.hstgr.cloud 'ls -t /var/log/registro-*.log && tail -50 /va
 > Ta sama komenda co instalacja. `apply` jest reconcilerem — nie ma osobnej ścieżki „aktualizuj",
 > bo ścieżka używana raz na klienta gnije niezauważona.
 
+Dwa kroki. Najpierw paczka nowej wersji na serwer, dokładnie jak w 0.4 — to ona aktualizuje też
+skrypty operatora. Potem klient:
+
 ```bash
-ssh deploy@srv1342834.hstgr.cloud '/opt/registro/apply.sh nazwaklienta v0.14.0'
+ssh deploy@srv1342834.hstgr.cloud '/opt/registro/apply.sh nazwaklienta vX.Y.Z'
 ```
+
+**Powrót do poprzedniej wersji** to to samo polecenie ze starszym numerem. Działa od razu, jeśli
+katalog `/opt/registro/releases/<starsza wersja>/` jest na serwerze; jeśli go nie ma, zbuduj
+i zainstaluj paczkę tamtej wersji. Skrypty operatora zostają wtedy w nowszej wersji. Migracje bazy
+się nie cofają.
+
+Wersje od `v0.13.0-rc10` do `v0.13.0-rc48` mają paczkę bez skryptów. Zbuduj ją, skopiuj i rozpakuj jak w 0.4, ale
+zainstaluj skryptem, który już jest na serwerze:
+
+```bash
+/opt/registro/install-release.sh /root/registro-server-v0.13.0-rc48
+```
+
+**Klient postawiony wcześniej z repozytorium** przechodzi na paczkę sam, przy pierwszym `apply`:
+znika kod i historia repozytorium, `.env`, sekrety i dane zostają nietknięte. Gdyby ktoś poprawiał
+na serwerze pliki z repozytorium ręcznie, te zmiany czekają w
+`/opt/stacks/<slug>/local-changes-before-package.patch`. Jeśli ktoś zrobił tam własny commit albo
+odłożył zmiany w gicie, `apply` zatrzyma się i powie, co znalazł — niczego wtedy nie zmienia.
 
 ### Backup ręcznie
 
@@ -1453,7 +1489,7 @@ następnym wydaniu (np. w notatce operatora przy tym kliencie) — nie polegaj n
    domena PreProd). Musi już rozwiązywać się, zanim pójdziesz dalej — `apply.sh`'s `check_dns()`
    i tak to wymusi.
 2. ```bash
-   ssh deploy@<ta-maszyna> '/opt/registro/apply.sh nazwaklienta v0.14.0 klient.pl'
+   ssh deploy@<ta-maszyna> '/opt/registro/apply.sh nazwaklienta vX.Y.Z klient.pl'
    ```
    Ten sam `apply`, jedyna różnica to jawny `[hosts]` zamiast pominięcia go. Porty, podsieć,
    `TRUSTED_PROXIES_CIDR`, dane — wszystko zostaje, bo to ten sam `STACK_DIR`/sieć/wolumeny (patrz
@@ -1463,7 +1499,7 @@ następnym wydaniu (np. w notatce operatora przy tym kliencie) — nie polegaj n
    ręcznie jako root, żeby nie czekać — certyfikat rozszerzy się o `klient.pl`. **Stara nazwa
    (`nazwaklienta.registroapps.com`) znika z `TENANT_HOSTS` w tym samym momencie** (argument
    `[hosts]` PODMIENIA całą listę, nie dokleja) — jeśli chcesz okno przejściowe, w którym obie
-   nazwy działają, podaj obie, przecinkiem: `nazwaklienta v0.14.0 nazwaklienta.registroapps.com,klient.pl`.
+   nazwy działają, podaj obie, przecinkiem: `nazwaklienta vX.Y.Z nazwaklienta.registroapps.com,klient.pl`.
 4. Zweryfikuj jak w 9.5 (punkty 4-6 nie dotyczą — nic się nie przeniosło; punkty 1-2 owszem, pod
    nowym adresem).
 
@@ -1487,16 +1523,13 @@ rsync -a deploy@<źródło>:/opt/registro/tenant-backups/nazwaklienta/ ./nazwakl
 `password`. **To jest jedyna kopia tych danych poza maszyną źródłową w tym momencie** — sprawdź, że
 `rsync` faktycznie się powiódł, zanim pójdziesz dalej.
 
-**Krok 3 — na maszynie docelowej, sklonuj PRZED pierwszym `apply`, nie po.** Pułapka: `apply.sh`
-klonuje tylko wtedy, gdy `${STACK_DIR}/.git` nie istnieje, a `git clone` odmawia klonowania do
-NIEPUSTEGO katalogu — jeśli wgrasz `.env.secrets` jako pierwszy plik w świeżym `/opt/stacks/
-nazwaklienta/`, `apply.sh`'s własny `git clone` padnie na "destination path already exists and is
-not an empty directory". Klonuj ręcznie najpierw, dokładnie tak jak zrobiłby to `apply.sh`:
+**Krok 3 — na maszynie docelowej: paczka wydania i pusty katalog klienta.** Zainstaluj paczkę tej
+samej wersji, na której klient działa u źródła (krok 0.4), a potem utwórz katalog na sekrety:
 ```bash
-ssh deploy@<maszyna-docelowa> 'git clone https://github.com/patrykgielo/registro.git /opt/stacks/nazwaklienta'
+ssh deploy@<maszyna-docelowa> 'mkdir -p /opt/stacks/nazwaklienta'
 ```
 
-**Krok 4 — wgraj sekrety, TERAZ, do już sklonowanego katalogu:**
+**Krok 4 — wgraj sekrety, zanim uruchomisz `apply`:**
 ```bash
 scp ./nazwaklienta.env.secrets deploy@<docelowa>:/opt/stacks/nazwaklienta/.env.secrets
 ssh deploy@<docelowa> 'chmod 600 /opt/stacks/nazwaklienta/.env.secrets'
@@ -1510,7 +1543,7 @@ migrowanych sekretach, ale baza jest na razie PUSTA (świeży wolumen, migracje 
 schemacie). Pominięcie flag właściciela jest celowe — `apply.sh` sam to rozpozna i NIE odpali
 `registro:tenant-provision` (który stworzyłby drugą, fałszywą organizację):
 ```bash
-ssh deploy@<docelowa> '/opt/registro/apply.sh nazwaklienta v0.14.0 klient.pl'
+ssh deploy@<docelowa> '/opt/registro/apply.sh nazwaklienta vX.Y.Z klient.pl'
 ```
 Log powinien pokazać dokładnie: `Not yet provisioned and no --name/--owner-email/--owner-name
 given -- infra is up, organization is not.` — to jest oczekiwany, POŚREDNI stan, nie błąd.
@@ -1609,7 +1642,7 @@ deweloperskiej bazy ani działających kontenerów deweloperskich tego repo (`re
    (`repo/` + `password`, przez pomocniczy kontener root, jak w 8.5/8.7 — pliki restica są
    root-owned) na symulowaną maszynę docelową. `restic check --read-data-subset=100%` na
    PRZENIESIONEJ kopii repo: `no errors were found`.
-6. Ręczny `git clone` PRZED pierwszym `apply` (krok 9.4.3), potem `apply` z nowym `[hosts]`
+6. Ręczny `git clone` PRZED pierwszym `apply` (tak było do stycznia 2027; dziś krok 9.4.3 go nie wymaga), potem `apply` z nowym `[hosts]`
    (`migdrillmoved.registrolabs.com`) i BEZ flag właściciela — log potwierdził dokładnie:
    `Not yet provisioned and no --name/--owner-email/--owner-name given -- infra is up, organization
    is not.` Alokacja portu na docelowej maszynie: `18090`, różna od źródłowej `18080` —
@@ -1726,8 +1759,8 @@ ceremonia.
 **Różnica względem każdej innej części tego dokumentu:** wszystkie poprzednie części zakładają
 maszynę, na której `/var/www/registro` już jest pełnym, działającym stackiem legacy (`docker-compose.
 prod.yml` w górze, `.env` z sekretami). PreProd **nigdy nie ma** tego stacka w górze — `/var/www/
-registro` istnieje tam wyłącznie jako katalog sterujący: coś, z czego `apply.sh` klonuje kod dla
-tenantów i czyta dwie wartości (`APP_DOMAIN`, `CERT_DIR`). Pomylenie tych dwóch ról (uruchomienie
+registro` istnieje tam wyłącznie jako katalog sterujący: pliki brzegu z paczki wydania i `.env`,
+z którego `apply.sh` czyta dwie wartości (`APP_DOMAIN`, `CERT_DIR`). Pomylenie tych dwóch ról (uruchomienie
 `deploy-init.sh` tutaj, "żeby było jak na UAT") postawiłoby drugi, nikomu niepotrzebny stack legacy,
 z własną bazą, własnym certyfikatem i własnymi portami 80/443 walczącymi o te same porty co brzeg —
 stąd ta część istnieje jako osobna, nie jako wariant Części 0/1.
@@ -1752,34 +1785,44 @@ PHP-FPM i mastera Horizona — to się nie dzieli między tenantami tak jak na m
 Minimum na produkcję klientów: **4 rdzenie**. Dysk (dziś 100 GB) do policzenia osobno, gdy będą
 znane realne rozmiary wolumenów ze zdjęciami sprzętu — rosną szybciej niż baza.
 
-## 10.1 — `setup-production-server.sh` jest identyczny na obu maszynach
+## 10.1 — Paczka wydania i `setup-production-server.sh`
 
-Cały skrypt (pakiety, swap, Docker, użytkownik `deploy`, `/opt/stacks`, cron `tenant-check`/
-`sync-certificate`, SSH hardening, ufw) **nie różni się w niczym** między UAT a PreProd — obie
-maszyny potrzebują dokładnie tej samej infrastruktury bazowej, żeby `apply.sh`/`tenant-check.sh`/
-`sync-certificate.sh` mogły działać. Jedyna różnica leży w komunikacie na końcu skryptu: krok 3
-rozgałęzia się na **3a** (stack legacy — dziś jedynie UAT) i **3b** (tylko control plane — PreProd).
-Świadomie NIE flaga trybu: skrypt sam nie wie i nie musi wiedzieć, którą rolę ta maszyna dostanie —
-to decyzja operatora podejmowana PO zakończeniu skryptu, przy tworzeniu `.env`, tak samo jak dziś.
-Dodanie flagi dodałoby stan do zapamiętania bez żadnej korzyści — obie ścieżki i tak są jawnie opisane
-w wydruku, każda z osobną, sprawdzalną komendą.
+Zbuduj paczkę jak w 0.4 i skopiuj ją na nową maszynę. Tu **bez** `--shared-stack`: ta maszyna nie
+ma stacka legacy.
 
 ```bash
-scp scripts/setup-production-server.sh scripts/server/deploy.sh root@<preprod-host>:/root/
-ssh root@<preprod-host> 'bash /root/setup-production-server.sh'
+scp "/tmp/registro-server-$WERSJA.tar.gz" root@<preprod-host>:/root/
 ```
 
-Powinieneś zobaczyć ten sam ciąg `[+]` co przy pierwszym uruchomieniu na UAT, kończący się blokiem
-"Remaining manual steps" z krokami 3a/3b poniżej.
-
-## 10.2 — Sklonuj checkout sterujący (ścieżka 3b, bez stacka legacy)
+Na serwerze, jako root (pierwszą linię, z sumą kontrolną, wypisał skrypt budujący):
 
 ```bash
-ssh deploy@<preprod-host> 'git clone https://github.com/patrykgielo/registro.git /var/www/registro'
+cd /root && echo "SUMA_Z_WYDRUKU  registro-server-vX.Y.Z.tar.gz" | sha256sum -c && tar -xzf registro-server-vX.Y.Z.tar.gz
+bash /root/registro-server-vX.Y.Z/scripts/setup-production-server.sh
 ```
 
-**Nie uruchamiaj tu `deploy-init.sh`.** Ten skrypt buduje i startuje `docker-compose.prod.yml`,
-prosi o certyfikat dla TEGO stacka i zakłada bazę — dokładnie to, czego ta maszyna nie ma robić.
+Zanim skrypt cokolwiek zmieni, sprawdza dwie rzeczy i kończy się błędem, gdy któraś zawiedzie:
+
+- **paczka jest kompletna** — każdy skrypt operatora jest na miejscu i zgadza się z sumą,
+- **root ma wgrany klucz bez ograniczeń** — dalej skrypt wyłącza logowanie hasłem. Klucz
+  z `from=`, datą ważności albo wymuszonym poleceniem się nie liczy. Jeśli pojawi się ten błąd,
+  dodaj swój klucz (`ssh-copy-id root@<preprod-host>`), zaloguj się nim raz i uruchom ponownie.
+
+Na końcu zobaczysz `Server ready. Scripts: vX.Y.Z` i listę kroków ręcznych. Zostaw drugą,
+otwartą sesję SSH, dopóki nie sprawdzisz nowym połączeniem, że logowanie kluczem działa.
+
+## 10.2 — Katalog sterujący jest już gotowy
+
+Instalator sam położył pliki brzegu w `/var/www/registro`. Nie klonuj tam repozytorium: serwer go
+nie potrzebuje. Sprawdź:
+
+```bash
+ssh deploy@<preprod-host> 'ls /var/www/registro; ls -d /var/www/registro/.git 2>/dev/null || echo "bez repozytorium - dobrze"'
+```
+
+**Nie uruchamiaj tu `deploy-init.sh`** (i nie ma go w paczce). Ten skrypt stawia stack legacy:
+buduje i startuje `docker-compose.prod.yml`, prosi o certyfikat dla TEGO stacka i zakłada bazę —
+dokładnie to, czego ta maszyna nie ma robić.
 
 ## 10.3 — Minimalny `.env` — dokładnie te klucze, żaden więcej
 
@@ -1788,10 +1831,10 @@ prosi o certyfikat dla TEGO stacka i zakłada bazę — dokładnie to, czego ta 
 
 | klucz | wymagany? | kto czyta | co się stanie bez niego |
 |---|---|---|---|
-| `APP_DOMAIN` | tak (gdy `apply.sh` wywołany bez `[hosts]` — czyli zawsze w rutynowej pracy) | `apply.sh:205`, `sync-certificate.sh:301` (opcjonalnie, sprawdzenie `www.`) | `apply.sh` odmawia natychmiast z jasnym komunikatem, zanim dotknie dysku |
-| `CERT_DIR` | tak | `apply.sh:956`, `sync-certificate.sh:72` | oba skrypty `die()` natychmiast |
-| `NGINX_RELOAD_CONTAINER` | **tak, na TEJ ścieżce** (opcjonalny formalnie, ale domyślna wartość jest tu błędna — patrz 10.6) | `sync-certificate.sh:86` | reload po pierwszym certyfikacie trafi w `registro-nginx`, kontener którego na tej maszynie NIGDY nie było — `die()` PO udanym wystawieniu certyfikatu |
-| `MAIL_FROM_ADDRESS` | nie | `sync-certificate.sh:89` | pada z powrotem na `admin@${CERT_DIR}`. To adres, na który Let's Encrypt wysyła powiadomienia o zbliżającym się wygaśnięciu — **nie sprawdziliśmy, czy ta skrzynka w ogóle odbiera pocztę**. Nie blokuje wystawienia certyfikatu, ale traci się ostrzeżenie przed wygaśnięciem |
+| `APP_DOMAIN` | tak (gdy `apply.sh` wywołany bez `[hosts]` — czyli zawsze w rutynowej pracy) | `apply.sh`, `sync-certificate.sh` (opcjonalnie, sprawdzenie `www.`) | `apply.sh` odmawia natychmiast z jasnym komunikatem, zanim dotknie dysku |
+| `CERT_DIR` | tak | `apply.sh`, `sync-certificate.sh` | oba skrypty `die()` natychmiast |
+| `NGINX_RELOAD_CONTAINER` | **tak, na TEJ ścieżce** (opcjonalny formalnie, ale domyślna wartość jest tu błędna — patrz 10.6) | `sync-certificate.sh` | reload po pierwszym certyfikacie trafi w `registro-nginx`, kontener którego na tej maszynie NIGDY nie było — `die()` PO udanym wystawieniu certyfikatu |
+| `MAIL_FROM_ADDRESS` | nie | `sync-certificate.sh` | pada z powrotem na `admin@${CERT_DIR}`. To adres, na który Let's Encrypt wysyła powiadomienia o zbliżającym się wygaśnięciu — **nie sprawdziliśmy, czy ta skrzynka w ogóle odbiera pocztę**. Nie blokuje wystawienia certyfikatu, ale traci się ostrzeżenie przed wygaśnięciem |
 
 Każdy inny klucz z `.env.production.example` (`APP_KEY`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`,
 `REDIS_PASSWORD`, `MAIL_*` poza `MAIL_FROM_ADDRESS`, `P24_*`, ...) należy do kontenerów, które ta
@@ -1897,7 +1940,7 @@ działającego stanu do utraty (10.4), więc to jest strzał bez presji czasu, i
 ## 10.8 — Domknij pętlę: `apply.sh` potwierdza TLS
 
 ```bash
-ssh -t deploy@<preprod-host> '/opt/registro/apply.sh <slug> v0.13.0-rc9 --foreground'
+ssh -t deploy@<preprod-host> '/opt/registro/apply.sh <slug> vX.Y.Z --foreground'
 ```
 
 W logu szukaj: `Edge is terminating TLS (edge-tls.local.conf) -- NGINX_RELOAD_CONTAINER set to
@@ -1937,6 +1980,7 @@ część jako dobrze uzasadnioną hipotezę, nie jako dowód.
 
 | temat | plik |
 |---|---|
+| Paczka wydania: co zawiera, instalacja, powrót, przejście z klona | `server-package.md` |
 | Jak działa `apply`, `check`, backup | `tenant-apply.md` |
 | Brzeg, sieci, pełna procedura przełączenia | `edge-stack.md` |
 | Compose per tenant, prefiksy, twardnienie | `tenant-compose-stack.md` |
@@ -1958,3 +2002,4 @@ część jako dobrze uzasadnioną hipotezę, nie jako dowód.
 | 2026-08-10 | Faza 4 planu dwóch maszyn: nowa Część 10 — postawienie maszyny PreProd od zera, legacy-free (checkout jako katalog sterujący, minimalny `.env`, pierwszy certyfikat i przełączenie brzegu bez cutoveru, bo nie ma starego nginxa do zwolnienia), sizing zapisany jako decyzja. `setup-production-server.sh`'s domykający wydruk rozdzielony na ścieżki 3a (legacy)/3b (control-plane-only). **Nic z Części 10 nigdy nie zostało uruchomione** — maszyna nie istnieje. |
 | 2026-08-12 | Dodano `scripts/server/tenant-restore.sh` — do teraz Część 8 była prozą do ręcznego przepisania, nic w repo nie CZYTAŁO snapshota restica. Nowa Część 8.0 (opis), 8.7a (drill end-to-end: build lokalny obrazu, prawdziwy 6-kontenerowy stack, backup → zniszczenie CAŁEGO stacka (kontenery+wolumeny) → `--restore-live` → `sha256sum` identyczna, `audit_logs` odszyfrowany przez żywą aplikację, cztery bramki bezpieczeństwa zweryfikowane, naprawa własności dowiedziona NIEZALEŻNIE od zbieżności UID hosta z UID aplikacji). `RESTIC_PASSWORD_FILE` nadpisywalne (jak `RESTIC_REPOSITORY` już było) w `tenant-backup.sh`/`apply.sh`/`tenant-restore.sh` — Część 6 zaktualizowana z krokami do faktycznego domknięcia disaster recovery (kopia hasła poza maszyną). Krok 6+7 Części 9 skrócony do jednego wywołania skryptu. Trzy nowe testy `tests/shell/cases/13-15` (confirm-slug, target-db≠live, chown 1000:1000), wszystkie dowiedzione czerwone-potem-zielone. |
 | 2026-08-12 | Drugi przegląd tego samego dnia znalazł cztery realne luki w `tenant-restore.sh`'s `--restore-live`, wszystkie potwierdzone reprodukcją: tryb konserwacji zagnieżdżony tylko w bloku bazy (`artisan up` przed plikami; `--skip-db` wypakowywał pliki bez ŻADNEGO trybu konserwacji), brak bramki fazy plików na awarię fazy bazy, brak pułapek na sygnał, brak zapisu `STATE_DIR/apply-status` (fałszywie zdrowy tenant w `tenant-check.sh`). Naprawione: jedno okno konserwacji na obie fazy, gate na awarię, `on_exit`/`on_signal` wzorem `apply.sh` (`clear_maintenance()` celowo NIGDY nie auto-leczy — restore ma dwie zależne fazy, `apply.sh` ma jedną). Trzy nowe testy pinujące SEKWENCJĘ, nie same bramki (`tests/shell/cases/16-18`), każdy dowiedziony czerwono-potem-zielono przez podstawienie dokładnej starej wersji. Nowa Część 8.7b (opis luk) i 8.7c (druga, realna weryfikacja: happy path z poprawną kolejnością w logu, prawdziwa awaria auth MySQL potwierdzająca brak dotknięcia plików i status `FAILED`, odzyskanie przez ponowienie). |
+| 2027-01-02 | Serwer dostaje paczkę wydania zamiast klona repozytorium i pojedynczych skryptów: przepisane 0.4, 2.2, Część 6 (aktualizacja i powrót), 9.4.3, 10.1, 10.2, 10.8; wersja podawana jawnie. Sprawdzone lokalnie testami powłoki, **nie na prawdziwym serwerze**. |

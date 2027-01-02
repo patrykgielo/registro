@@ -68,9 +68,11 @@ fake_exe() {
     local path="$FAKEBIN/$name"
     {
         printf '#!/bin/bash\n'
-        printf 'printf %%s %q >>"$CALL_LOG"\n' "$name"
-        printf 'for a in "$@"; do printf '"'"' %%q'"'"' "$a" >>"$CALL_LOG"; done\n'
-        printf 'printf '"'"'\\n'"'"' >>"$CALL_LOG"\n'
+        # One write per call: two fakes in a pipeline log at the same time, and
+        # a line written in pieces gets mixed with the other one's.
+        printf 'printf -v fake_exe_line "%%s" %q\n' "$name"
+        printf 'for a in "$@"; do printf -v fake_exe_line "%%s %%q" "$fake_exe_line" "$a"; done\n'
+        printf 'printf "%%s\\n" "$fake_exe_line" >>"$CALL_LOG"\n'
         cat
     } >"$path"
     chmod +x "$path"
@@ -273,4 +275,65 @@ new_repo() {
     git -C "$dir" add f.txt
     git -C "$dir" commit -qm init >/dev/null
     git -C "$dir" checkout -q -B "$branch" >/dev/null 2>&1
+}
+
+# --- Server package helpers (cases 77-81) -------------------------------------
+
+# manifest_paths [CLASS] -- paths listed in the real package manifest.
+manifest_paths() {
+    awk -v c="${1:-}" '$1 != "" && $1 !~ /^#/ && (c == "" || $1 == c) { print $2 }' \
+        "$SCRIPTS_DIR/package.manifest"
+}
+
+# new_package_repo DIR TAG -- a throwaway git repo holding the CURRENT text of
+# every packaged file plus the builder, committed and tagged. The builder reads
+# tags, never the working tree, so this is how a case packages uncommitted work.
+new_package_repo() {
+    local dir="$1" tag="$2" path
+    new_repo "$dir" main
+    for path in $(manifest_paths) scripts/release/build-server-package.sh; do
+        mkdir -p "$dir/$(dirname "$path")"
+        cp -p "$REPO_ROOT/$path" "$dir/$path"
+    done
+    # Files that exist in the repository and must never reach a server.
+    mkdir -p "$dir/app/docs" "$dir/.github/workflows"
+    echo "ssh deploy@srv1234567.hstgr.cloud" >"$dir/app/docs/runbook.md"
+    echo "on: push" >"$dir/.github/workflows/ci.yml"
+    tag_package_repo "$dir" "$tag"
+}
+
+tag_package_repo() {
+    git -C "$1" add -A
+    git -C "$1" commit -qm "$2" --allow-empty
+    git -C "$1" tag "$2"
+}
+
+# build_package REPO TAG DEST -- builds TAG and unpacks it under DEST; prints
+# the unpacked directory.
+build_package() {
+    mkdir -p "$3"
+    bash "$1/scripts/release/build-server-package.sh" "$2" "$3" >"$3/build.log" 2>&1 \
+        || { cat "$3/build.log" >&2; return 1; }
+    tar -xzf "$3/registro-server-$2.tar.gz" -C "$3"
+    echo "$3/registro-server-$2"
+}
+
+# install_fake_root -- install-release.sh insists on root and drops to `deploy`
+# for the control directory. Both accounts are this user in the sandbox.
+install_fake_root() {
+    install_fake_id_root
+    fake_exe chown <<'EOS'
+exit 0
+EOS
+    fake_exe runuser <<'EOS'
+while [ "$1" != "--" ]; do shift; done
+shift
+exec "$@"
+EOS
+}
+
+# tree_sum DIR -- one checksum over every path, mode and content below DIR.
+tree_sum() {
+    (cd "$1" && find . -printf '%p %m %l\n' | LC_ALL=C sort \
+        && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) | sha256sum
 }

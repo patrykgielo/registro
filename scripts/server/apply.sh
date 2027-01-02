@@ -57,14 +57,17 @@ set -euo pipefail
 # sandbox without a real /opt/stacks or /var/www/registro, per this task's
 # own validation requirement. Never set these in production.
 readonly STACKS_ROOT="${REGISTRO_STACKS_ROOT:-/opt/stacks}"
-# Where the legacy stack's own checkout lives -- the edge (docker-compose.edge.yml,
-# docker/nginx/edge/**) is part of THAT repo, not duplicated per tenant. This
-# script never touches the legacy stack's own containers or .env; it only reads
-# two things from that checkout: its git remote (so a brand-new tenant checkout
-# doesn't need a second hardcoded URL/credential) and CERT_DIR from its .env
-# (the certificate directory sync-certificate.sh already maintains -- the same
-# value edge-tls.local.conf was rendered with, per edge-stack.md).
+# The control directory: the edge (docker-compose.edge.yml, docker/nginx/edge/**)
+# lives there once per machine, not once per tenant. install-release.sh fills it
+# from the server package; on a machine that also runs the legacy shared stack
+# it is that stack's own git checkout. From its .env this script reads
+# APP_DOMAIN and CERT_DIR (the certificate directory sync-certificate.sh
+# maintains, the same value edge-tls.local.conf was rendered with).
 readonly LEGACY_APP_DIR="${REGISTRO_LEGACY_APP_DIR:-/var/www/registro}"
+# Unpacked releases, one directory per tag, written by install-release.sh.
+readonly RELEASES_ROOT="${REGISTRO_RELEASES_ROOT:-/opt/registro/releases}"
+TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly TOOLS_DIR
 readonly EDGE_COMPOSE_FILE="docker-compose.edge.yml"
 # Generated, NEVER git-tracked -- see the edge-sync step below for why hand-
 # editing docker-compose.edge.yml (as edge-stack.md's manual runbook currently
@@ -201,10 +204,10 @@ if [ -z "$HOSTS" ]; then
     # for it and writes it, for the legacy stack's own subdomain routing
     # (config/app.php's baseDomain) -- this reuses that exact value rather
     # than inventing a new key, so the live UAT machine (APP_DOMAIN already
-    # set to registrolabs.com) needs no new configuration to keep working.
+    # set) needs no new configuration to keep working.
     EDGE_DOMAIN="$(grep -m1 '^APP_DOMAIN=' "${LEGACY_APP_DIR}/.env" 2>/dev/null | cut -d= -f2- || true)"
     [ -n "$EDGE_DOMAIN" ] \
-        || die "APP_DOMAIN not set in ${LEGACY_APP_DIR}/.env -- this machine's domain must be configured (run deploy-init.sh on the legacy stack) before a tenant can be provisioned without an explicit [hosts] argument" 2
+        || die "APP_DOMAIN not set in ${LEGACY_APP_DIR}/.env -- this machine's domain must be configured (see instalacja-tenanta-od-zera.md, step 10.3) before a tenant can be provisioned without an explicit [hosts] argument" 2
     HOSTS="${SLUG}.${EDGE_DOMAIN}"
 fi
 IFS=',' read -r -a HOST_ARRAY <<<"$HOSTS"
@@ -214,13 +217,10 @@ readonly SLUG TAG HOSTS PRIMARY_HOST ORG_NAME OWNER_EMAIL OWNER_NAME INDUSTRY FO
 readonly STACK_DIR="${STACKS_ROOT}/${SLUG}"
 # This script's OWN bookkeeping (lock, log, status, pre-apply safety dumps) --
 # deliberately a SEPARATE directory from STACK_DIR, not dotfiles dropped
-# inside it. STACK_DIR is a live `git` working tree (the tenant's own
-# checkout); found by actually running the first-apply path that anything
-# written into it before `git clone` (a lock file, a log file) makes the
-# directory non-empty, and `git clone` refuses to clone into a non-empty
-# directory. Keeping this reconciler's runtime state out of the git tree
-# sidesteps that permanently, rather than special-casing the order lock/log
-# writes are allowed to happen in relative to the clone.
+# inside it. STACK_DIR holds the release's files and the tenant's own
+# configuration; a lock, a log or a database dump is neither. It also must not
+# exist before the release is known to be installable: tenant-check.sh reports
+# a directory without containers as an orphan.
 readonly STATE_DIR="${STACKS_ROOT}/.state/${SLUG}"
 readonly TENANT_PREFIX="tenant-${SLUG}"
 readonly TENANT_NETWORK="tenant-${SLUG}-edge"
@@ -297,7 +297,7 @@ fi
 # concurrently; deploy.sh's single global lock would serialize them for no
 # reason, since each tenant is an independent stack in an independent
 # directory). Lives in STATE_DIR, never inside STACK_DIR -- see that
-# variable's own comment for why (git clone + a non-empty target directory).
+# variable's own comment for why.
 ###############################################################################
 
 mkdir -p "$STATE_DIR"
@@ -307,11 +307,11 @@ flock -n 9 || die "another apply is already running for ${SLUG}" 4
 ###############################################################################
 # Maintenance-mode safety net AND signal traps -- deliberately set up here,
 # as the very first thing after the lock, BEFORE the "RUNNING" status write
-# below and before any real work (git clone, .env.secrets, anything).
+# below and before any real work (release files, .env.secrets, anything).
 #
 # Found necessary by actually testing signal delivery, not by inspection:
 # an earlier version of this script defined these further down, after
-# "RUNNING" was already written, git-cloned, and .env.secrets handled. A
+# "RUNNING" was already written and .env.secrets handled. A
 # SIGTERM landing in THAT window hit bash's own default disposition instead
 # of on_signal below (no trap existed yet to catch it) -- the core
 # guarantee (the file can never read OK after being interrupted) still held,
@@ -433,7 +433,7 @@ log "=== apply ${SLUG} ${TAG} ==="
 # Step: preconditions -- dig + disk space
 #
 # First, before ANYTHING else touches disk or Docker, so a box that is not
-# ready fails in milliseconds instead of after a partial clone/pull. Re-run is
+# ready fails in milliseconds instead of after a partial install/pull. Re-run is
 # free: nothing has been created yet on this path.
 ###############################################################################
 
@@ -467,36 +467,42 @@ check_disk_space() {
     log "Disk space: ${avail_opt}MB free on ${STACKS_ROOT}"
 }
 
+# Everything this tag needs must already be on this machine: there is no
+# repository to fetch it from, on purpose -- see server-package.md.
+readonly RELEASE_DIR="${RELEASES_ROOT}/${TAG}"
+
+check_release() {
+    [ -f "${RELEASE_DIR}/RELEASE" ] \
+        || die "release ${TAG} is not on this server (${RELEASE_DIR}) -- copy its server package here and run install-release.sh as root first" 2
+    [ "$(cat "${RELEASE_DIR}/RELEASE")" = "$TAG" ] \
+        || die "${RELEASE_DIR} holds a different release than its name says -- install the ${TAG} package again" 2
+    (cd "$RELEASE_DIR" && sha256sum --quiet --strict -c SHA256SUMS) >>"$LOG_FILE" 2>&1 \
+        || die "${RELEASE_DIR} is damaged (see ${LOG_FILE}) -- install the ${TAG} package again" 2
+    [ -f "${LEGACY_APP_DIR}/${EDGE_COMPOSE_FILE}" ] \
+        || die "${LEGACY_APP_DIR}/${EDGE_COMPOSE_FILE} is missing -- the edge files were not installed on this server (install-release.sh)" 2
+    log "Release ${TAG}: complete (scripts: $(cat "${TOOLS_DIR}/TOOLS_VERSION" 2>/dev/null || echo unknown))"
+}
+
 check_dns
 check_disk_space
+check_release
 
 ###############################################################################
-# Step: repository checkout
+# Step: release files
 #
-# One checkout PER TENANT (${STACK_DIR} itself), not a shared one. A shared
-# checkout would mean this tenant's `git checkout --force tags/X` mutates the
-# working tree every OTHER co-located tenant's compose file/nginx templates
-# also read from mid-apply -- the exact hazard this project already
-# encountered with the legacy stack being the only thing pointed at APP_DIR
-# (see deploy.sh's own header). Cloned from the LEGACY checkout's own origin
-# so this script needs no separate hardcoded URL/credential to maintain.
+# Copied into ${STACK_DIR}, not used in place: two tenants on one machine may
+# run different releases, and the compose file's relative bind mounts must
+# point at THIS tenant's rendered nginx config. A stack directory that is still
+# a git clone (from before the server package) is converted by the same step --
+# place-release-files.sh describes what stays and what goes.
 ###############################################################################
 
-if [ ! -d "${STACK_DIR}/.git" ]; then
-    [ -d "${LEGACY_APP_DIR}/.git" ] \
-        || die "${LEGACY_APP_DIR} is not a git checkout -- cannot determine origin to clone from" 2
-    ORIGIN="$(git -C "$LEGACY_APP_DIR" remote get-url origin)"
-    log "Cloning ${ORIGIN} into ${STACK_DIR}..."
-    git clone --quiet "$ORIGIN" "$STACK_DIR" || die "git clone failed" 3
-fi
-
+log "Placing ${TAG} files in ${STACK_DIR}..."
+mkdir -p "$STACK_DIR"
+PLACED="$("${TOOLS_DIR}/place-release-files.sh" stack "$RELEASE_DIR" "$STACK_DIR" 2>&1)" \
+    || die "could not place the release files: ${PLACED}" 3
+[ -z "$PLACED" ] || log "$PLACED"
 cd "$STACK_DIR"
-log "Fetching tags..."
-git fetch --tags --prune origin || die "git fetch failed" 3
-git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null \
-    || die "tag ${TAG} does not exist on origin" 3
-log "Checking out ${TAG}..."
-git checkout --quiet --force "tags/${TAG}" || die "git checkout failed" 3
 
 ###############################################################################
 # Step: render this tenant's nginx vhost
@@ -737,9 +743,9 @@ if [ -f "${STACK_DIR}/.env.bak-manual" ]; then
 fi
 
 # Per-tenant network attachment, generated -- NEVER hand-edited into
-# docker-compose.prod.yml itself. That file is git-tracked and every apply
-# runs `git checkout --force` against it a few lines above; an in-place edit
-# there would be silently reverted on the very next apply. Compose's default
+# docker-compose.prod.yml itself. Every apply replaces that file with the
+# release's copy a few lines above, so an in-place edit there would be
+# silently reverted on the very next apply. Compose's default
 # merge behaviour APPENDS list fields like this nginx `networks:` list across
 # `-f` files (confirmed in tenant-compose-stack.md while investigating the
 # unrelated `ports:` conflict) and UNIONS top-level `networks:` map keys, so a
@@ -954,7 +960,7 @@ fi
 (
     cd "$LEGACY_APP_DIR"
     CERT_DIR="$(grep -m1 '^CERT_DIR=' .env 2>/dev/null | cut -d= -f2- || true)"
-    [ -n "$CERT_DIR" ] || die "CERT_DIR not set in ${LEGACY_APP_DIR}/.env -- run deploy-init.sh on the legacy stack first" 3
+    [ -n "$CERT_DIR" ] || die "CERT_DIR not set in ${LEGACY_APP_DIR}/.env -- see instalacja-tenanta-od-zera.md, step 10.3" 3
 
     mkdir -p "docker/nginx/edge/tenant-pages/${SLUG}"
     cp -n "docker/nginx/edge/tenant-pages/_default/"*.html "docker/nginx/edge/tenant-pages/${SLUG}/" 2>/dev/null || true
@@ -989,8 +995,8 @@ fi
     # Regenerated from the ground truth (the vhost files actually present),
     # not hand-maintained -- see this file's own header for why hand-editing
     # docker-compose.edge.yml (as edge-stack.md's manual runbook currently
-    # describes) does not survive this same checkout's own `git checkout
-    # --force` on the legacy stack's next deploy. Every OTHER tenant's
+    # describes) does not survive the next release, which replaces that file
+    # (install-release.sh, or the legacy stack's deploy.sh). Every OTHER tenant's
     # attachment is preserved automatically because it is re-derived from
     # its own still-present vhost file, not carried over by hand.
     {

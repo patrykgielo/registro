@@ -1,0 +1,36 @@
+# Files that make up the server package: everything a server needs to run and
+# update a tenant, and nothing else. Read by scripts/release/build-server-package.sh
+# (what goes in) and by scripts/server/install-release.sh (what must be there).
+#
+# class    who uses it
+# stack    copied into every tenant directory (/opt/stacks/<slug>)
+# control  copied into the control directory (/var/www/registro): the edge
+# tool     installed in /opt/registro
+# shared   installed in /opt/registro only on a machine that runs the shared stack
+# setup    used from the unpacked package, not installed
+#
+# A new script in scripts/server/ or a new bind mount in the two compose files
+# has to be added here; tests/shell/cases/77_* fails until it is.
+
+stack    docker-compose.prod.yml
+stack    docker/nginx/production/app.tenant.conf
+
+control  docker-compose.edge.yml
+control  docker/nginx/edge/edge.conf
+control  docker/nginx/edge/edge-tls.conf
+control  docker/nginx/edge/tenants.d/_example.conf.disabled
+control  docker/nginx/edge/tenant-pages/_default/503.html
+
+tool     scripts/server/apply.sh
+tool     scripts/server/check-certificate-expiry.sh
+tool     scripts/server/install-release.sh
+tool     scripts/server/place-release-files.sh
+tool     scripts/server/sync-certificate.sh
+tool     scripts/server/tenant-backup.sh
+tool     scripts/server/tenant-check.sh
+tool     scripts/server/tenant-restore.sh
+
+shared   scripts/server/deploy.sh
+
+setup    scripts/setup-production-server.sh
+setup    scripts/server/package.manifest

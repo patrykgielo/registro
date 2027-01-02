@@ -14,7 +14,6 @@ COPY resources ./resources
 COPY vite.config.js ./
 COPY design-system.json ./
 COPY public ./public
-COPY scripts ./scripts
 
 # Build frontend assets
 RUN npm run build

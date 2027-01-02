@@ -1,3 +1,30 @@
+# ---------------------------------------------------------------------------
+# The image runs on servers that belong to our customers, who have root there:
+# everything in it is handed over. Documentation, tooling and example
+# configuration name our own machines and procedures, and nothing in the
+# application reads them. Guarded by tests/shell/cases/82_*.
+# ---------------------------------------------------------------------------
+app/docs
+docs
+docs-site
+scripts
+.claude
+.github
+.githooks
+.gitguardian.yaml
+.gitattributes
+.editorconfig
+*.md
+*.txt
+**/README.md
+resources/**/*.md
+component-registry.json
+add-hosts-entry.sh
+docker-init.sh
+docker/nginx
+docker/node
+docker/ssl
+
 # Dependencies (built inside Docker stages, not copied from host)
 node_modules
 vendor
@@ -9,18 +36,24 @@ public/storage
 storage/*.key
 dist
 
-# Environment files
+# Environment files, examples included
 .env
-.env.local
-.env.*.local
-.env.backup
-.env.production
+.env.*
+**/.env
+**/.env.*
+auth.json
+.local-setup
 
 # Log files
 storage/logs/*.log
 *.log
 
 # Runtime data (regenerated in container)
+storage/app/**
+!storage/app/.gitignore
+!storage/app/public/.gitignore
+!storage/app/private/.gitignore
+bootstrap/cache/*.php
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
@@ -51,5 +84,6 @@ Thumbs.db
 .gitignore
 
 # Docker
-Dockerfile
+Dockerfile*
 docker-compose*.yml
+.dockerignore

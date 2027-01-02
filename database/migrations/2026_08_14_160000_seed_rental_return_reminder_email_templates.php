@@ -14,7 +14,7 @@ return new class extends Migration
      * EmailTemplateSeeder only ever runs once per stack, at first-tenant provisioning
      * (ProvisionTenantCommand::runGlobalSeedersOnce(), gated by TenantProvisioningState
      * so a re-run never overwrites a tenant's customized templates). Every
-     * already-provisioned stack — including UAT's `budowlana` — would otherwise never
+     * already-provisioned stack would otherwise never
      * receive these two keys, and the first reminder send would fail with "template not
      * found" straight into failed_jobs, unmonitored.
      *

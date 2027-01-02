@@ -10,6 +10,18 @@ paths:
 
 Kroniki incydentów. Zasady zawsze-obowiązujące: `deployment.md`.
 
+## Nowy plik potrzebny na serwerze → `scripts/server/package.manifest`
+
+Serwer firmy nie ma repozytorium, tylko paczkę wydania (`app/docs/deployment/server-package.md`).
+Skrypt, konfiguracja nginx albo plik compose spoza manifestu **nigdy tam nie trafi**. Trzy rzeczy,
+których nie widać z samego pliku:
+
+- nazwa naszej maszyny, domeny lub repozytorium w takim pliku (także w komentarzu) zatrzyma budowanie paczki,
+- plik dodany w korzeniu repo wchodzi do obrazu aplikacji, dopóki nie wykluczy go `.dockerignore`,
+- paczka starszego taga ma **inny kształt** (bez skryptów). Test, który ją tylko buduje, przeszedł,
+  a instalacja padała zawsze — każdy kształt, który powstaje, test musi też zainstalować,
+- `deploy.sh` (stos wspólny) nadal działa z klona — nie przenoś go na paczkę przy okazji.
+
 ## Incydent 2026-02-15: Docker API version incompatibility
 
 ### Problem
